@@ -60,3 +60,11 @@
 
 - [x] 5.1 执行冒烟 4 格并编写 `evaluation/smoke_report.md`：Path 2 = S 组 `evo-align-codefix-skip-reason-enum` 与 R 组 `fix-provider-transient-backoff` 各跑 baseline 一次；Path 1 = `django__django-15863` 与 `sympy__sympy-23950` 各跑 baseline 一次。报告记录每格成败/判定/token/wallclock、判定一致性核对、暴露并修复的基架缺陷清单；重放判定不过不视为基架失败（记录为保真度信号），基架失败定义=运行记录缺失/判定器无法产出/沙箱构建不完整。
 - [x] 5.2 编写 `evaluation/README.md`（模块用法、目录约定、退出码约定、消融臂表）并将 `docs/help/guides/ablation-protocol.md`、`docs/help/reference/metrics-dictionary.md` 与实现差异同步定稿：协议以实现为准修订目录/命令/字段名/卫生条件操作化条目，度量文档给出 P0 字段字典与口径。
+
+## 验证修复（原地打回第 1 轮）
+
+- [ ] 先复核失败有效性：逐条核对 `spec/changes/build-ablation-eval-harness/verification-report.md` 中失败场景的期望断言（状态字面量/选择器/前置数据）与产品实际行为是否相符——断言与产品不符属场景缺陷，修场景文件；确属产品行为不符才修产品代码
+- [ ] 按复核结论修复：场景缺陷改场景文件，真实产品 Bug 改产品代码
+- [ ] 修复后重跑验证确认通过
+- 派单失败指纹（受理比对基线）：replay-baseline-s-align-codefix=3d1805d2ddc1、replay-baseline-r-fix-provider=0a3cb1fc17ae、aggregate-metrics-p0-fields=375c40bd9693、swebench-sympy-23950=2214614ff6d8 等共9项
+- 修复申报探针义务（judge-repair-claim-gate）：product 修复申报前MUST 对被修场景做最小真机探针（针对修复后产物——重建/重载后实例或构建，不得对未加载修复的旧实例取证），并按 .fenix-run-result.json `verification.repair_probe` 字段（scenario_id/fingerprint/matches_dispatch）附探针签名与上述派单指纹的一致性标注；探针复现派单指纹不得申报成功（受理指纹门将拒收）
