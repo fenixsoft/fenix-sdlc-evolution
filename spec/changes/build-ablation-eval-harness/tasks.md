@@ -49,7 +49,7 @@
 
 ## 3. SWE-bench 执行器
 
-- [ ] 3.1 编写 `evaluation/run_swebench.py`：读 `data/path1/selected30.json`，子命令 `--instance <instance_id>`、`--timeout <秒>`、`--keep-sandbox`。流程：base_commit worktree 检出到 `evaluation/sandboxes/swe/<instance_id>/` → 按 environment_setup_commit 装配依赖（pip 安装，装配日志落沙箱 setup.log；Python 版本按任务 version 字段探测可用解释器 `python3.x`，不可用时记录降级）→ 将 problem_statement 经外科医生车道走 fenix-new 简化流程（需求→SPEC→实现→验证）→ 按 FAIL_TO_PASS/PASS_TO_PASS 跑 pytest 判定（F2P 全过且 P2P 零回归才 verdict=pass）→ 结果 JSON 写 `evaluation/runs/<instance_id>.baseline.<ts>.json`（字段 instance_id/fail_to_pass_result/pass_to_pass_result/verdict/tokens/wallclock/setup_commit）。退出码约定与重放调度器一致。
+- [x] 3.1 编写 `evaluation/run_swebench.py`：读 `data/path1/selected30.json`，子命令 `--instance <instance_id>`、`--timeout <秒>`、`--keep-sandbox`。流程：base_commit worktree 检出到 `evaluation/sandboxes/swe/<instance_id>/` → 按 environment_setup_commit 装配依赖（pip 安装，装配日志落沙箱 setup.log；Python 版本按任务 version 字段探测可用解释器 `python3.x`，不可用时记录降级）→ 将 problem_statement 经外科医生车道走 fenix-new 简化流程（需求→SPEC→实现→验证）→ 按 FAIL_TO_PASS/PASS_TO_PASS 跑 pytest 判定（F2P 全过且 P2P 零回归才 verdict=pass）→ 结果 JSON 写 `evaluation/runs/<instance_id>.baseline.<ts>.json`（字段 instance_id/fail_to_pass_result/pass_to_pass_result/verdict/tokens/wallclock/setup_commit）。退出码约定与重放调度器一致。
 
 ## 4. 度量聚合器与统计工具
 
