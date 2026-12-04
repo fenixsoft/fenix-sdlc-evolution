@@ -14,10 +14,12 @@
 # - serve/ready 整段省略：本项目无可服务实例，验证场景集为纯 cli kind
 #              （契约形态按场景集反推，verify-runner-engine——纯 cli 场景集
 #              serve/ready 合法省略，不回退 commands.start）。
-# - regression 整段省略：项目根无测试体系，探测不出可产出 JUnit XML 的
-#              全量回归命令（臆造命令会让周期回归每天 parse_error 空转，
-#              比不配更糟——省略即「未配置」，周期检查点跳过、分面显示
-#              引导态）。后续若补建 pytest 套件，再补本段。
+# - regression 增补（SPEC add-evaluation-regression-suite，2026-12-05）：
+#              项目已补建 tests/ pytest 回归套件（黑盒 CLI 契约测试），本段
+#              随之按手册落位——此前因项目根无测试体系整段省略（臆造命令
+#              会让周期回归每天 parse_error 空转，比不配更糟）。cmd 一键
+#              产出 JUnit XML，code-fix 车道 D5 门与周期回归检查点自此获得
+#              真实回归防线。
 # =============================================================================
 
 prepare:
@@ -27,3 +29,14 @@ prepare:
       files else [ast.parse(p.read_text(encoding='utf-8'), filename=str(p))
       for p in files]"
     cwd: .
+
+# =============================================================================
+# regression — 全量回归契约（SPEC add-evaluation-regression-suite 落位）
+# tests/ pytest 套件一键产出 JUnit XML；timeout_seconds 按实测套件耗时
+# （两遍复跑均 <1s）× 充分余量设值，兜底负载波动与慢机环境。
+# =============================================================================
+regression:
+  cmd: python3 -m pytest tests/ -q --junit-xml=.fenix/regression/junit.xml
+  output: .fenix/regression/junit.xml
+  format: junit
+  timeout_seconds: 600

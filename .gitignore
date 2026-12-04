@@ -27,3 +27,8 @@ evaluation/sandboxes/
 evaluation/runs/
 evaluation/metrics.json
 .fenix-run-result.json
+
+# 回归测试产物（junit.xml 每轮回归重写，防散件复发；SPEC
+# add-evaluation-regression-suite。.fenix/* 已整体排除，此处显式点名，
+# 防未来 ! 例外规则误放行）
+.fenix/regression/
