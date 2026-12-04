@@ -35,7 +35,7 @@ evaluation/
 | wo_attribution | patch：planner-judge 归因退化为二元 pass/fail，撤销证据要件门 | R/A 组 20 |
 | wo_verify_engine | patch：场景执行改走 LLM 判定路径 | 全部 Path 2 |
 | wo_regression | cfg：admin.regression.enabled=false | 有下游触碰任务 |
-| wo_distill | patch：归档蒸馏停用 | knowledge_n>0 的 20 条 Path 2 |
+| wo_distill | patch：归档蒸馏停用 | knowledge_n>0 的 18 条 Path 2（按 data/path2/snapshot_manifest.json 实测计数） |
 | vanilla_fasttrack | cfg：全部派发走 fast-track（无并行出题/无 spec-review 车道） | 全部 |
 
 臂补丁以 `git apply --check` 幂等校验；配置型臂用 cfg 覆盖片段合并进沙箱 config.yaml。arms.yaml 是唯一臂清单事实源，run_replay.py 消费它。

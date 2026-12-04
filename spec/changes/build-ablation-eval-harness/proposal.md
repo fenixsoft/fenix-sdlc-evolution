@@ -19,7 +19,7 @@ fenixd 已积累 593 条 SPEC 归档（fenixd 主树）与两篇外部论文（a
 
 - `evaluation/` 下交付五个可独立运行的模块：患者沙箱构建器、重放调度器（含消融臂机制）、SWE-bench 执行器、度量聚合器、bootstrap 统计工具。
 - 完成冒烟验证：baseline 臂跑通 2 条 Path 2 重放（1 条 S 组 + 1 条 R 组）与 2 条 Path 1 任务，产出 smoke_report.md，证明基架端到端可用。
-- `docs/protocol.md` 与 `docs/metrics.md` 与实现同步定稿。
+- `docs/help/guides/ablation-protocol.md` 与 `docs/help/reference/metrics-dictionary.md` 与实现同步定稿。
 
 ## 非目标
 
