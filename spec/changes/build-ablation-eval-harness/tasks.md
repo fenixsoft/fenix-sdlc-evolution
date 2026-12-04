@@ -40,7 +40,7 @@
 
 ## 1. 患者沙箱构建器
 
-- [ ] 1.1 编写 `evaluation/build_sandboxes.py`：读 `data/path2/snapshot_manifest.json`，对每条目在 `evaluation/sandboxes/<spec>/` 构建患者沙箱——`git worktree add` 到 manifest 的 patient 提交、从 fenixd 主树归档 `spec/archive/<dir>/` 复制四件套（proposal.md/design.md/specs//tasks.md，归档目录名为日期前缀，经 snapshot_manifest 条目的 `dir` 字段映射；归档中无 request.md，不复制）进沙箱 `spec/changes/<spec>/`、按条目 knowledge_tree 回置 P 期知识快照（knowledge_n=0 的 Sep 患者写 `knowledge_absent: true` 跳过）、生成沙箱 `.fenix/config.yaml`（复制工程根 `.fenix/config.yaml`，改写 project.root 指向沙箱、worktree.base_dir 用沙箱内路径）。支持 `--group R|A|S`、`--only <逗号分隔 spec>`、`--force`（删除重建）、`--validate`（校验已有沙箱完整性：HEAD 提交一致 + 四件套存在 + config 可解析）。已存在且完整时默认跳过输出 `skipped`。患者只读纪律写进文件头注释：患者树不得手改，一切改动经外科医生车道。构建摘要 JSON 输出 stdout（built/skipped/failed 计数与失败原因）。
+- [x] 1.1 编写 `evaluation/build_sandboxes.py`：读 `data/path2/snapshot_manifest.json`，对每条目在 `evaluation/sandboxes/<spec>/` 构建患者沙箱——`git worktree add` 到 manifest 的 patient 提交、从 fenixd 主树归档 `spec/archive/<dir>/` 复制四件套（proposal.md/design.md/specs//tasks.md，归档目录名为日期前缀，经 snapshot_manifest 条目的 `dir` 字段映射；归档中无 request.md，不复制）进沙箱 `spec/changes/<spec>/`、按条目 knowledge_tree 回置 P 期知识快照（knowledge_n=0 的 Sep 患者写 `knowledge_absent: true` 跳过）、生成沙箱 `.fenix/config.yaml`（复制工程根 `.fenix/config.yaml`，改写 project.root 指向沙箱、worktree.base_dir 用沙箱内路径）。支持 `--group R|A|S`、`--only <逗号分隔 spec>`、`--force`（删除重建）、`--validate`（校验已有沙箱完整性：HEAD 提交一致 + 四件套存在 + config 可解析）。已存在且完整时默认跳过输出 `skipped`。患者只读纪律写进文件头注释：患者树不得手改，一切改动经外科医生车道。构建摘要 JSON 输出 stdout（built/skipped/failed 计数与失败原因）。
 
 ## 2. 重放调度器与消融臂
 
