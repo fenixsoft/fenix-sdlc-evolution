@@ -8,24 +8,23 @@
 - 知识快照：P 上 spec/knowledge/ 全目录清单（重放环境用 P 期知识态）
 - 重放轮数信号：同名 merge implementer branch 提交数（恢复 run_count 死信号）
 """
+import argparse
 import json
 import subprocess
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 FENIXD = Path('/root/fenixd')
-SEL = json.load(open(HERE / 'selected30.json'))
+SEL = json.loads((HERE / 'selected30.json').read_text(encoding='utf-8'))
 
 
-def git(*args, cwd=FENIXD):
-    r = subprocess.run(['git'] + list(args), cwd=cwd, capture_output=True, text=True)
+def git(*args, cwd=None):
+    r = subprocess.run(['git'] + list(args), cwd=cwd or FENIXD, capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else ''
 
 
 def merge_commits(spec):
     """该 spec 的全部 merge implementer branch 提交（最早在前）"""
-    out = git('log', '--all', '--format=%H %cI %s', '--grep=f"merge implementer branch fenix/{spec}-"')
-    # --grep 不支持 f-string，用精确 pattern 重跑
     out = git('log', '--all', '--format=%H %cI %s', '--grep=merge implementer branch fenix/%s-' % spec)
     rows = []
     for line in out.splitlines():
@@ -42,6 +41,11 @@ def blob_at(commit, path):
 
 
 def main():
+    global FENIXD
+    ap = argparse.ArgumentParser(description='为 30 个选中 SPEC 解析快照锚点')
+    ap.add_argument('--fenixd-root', default=str(FENIXD), help='fenixd 仓库根目录（默认 %(default)s）')
+    args = ap.parse_args()
+    FENIXD = Path(args.fenixd_root).resolve()
     first = git('rev-list', '--max-parents=0', 'HEAD').splitlines()
     print('仓库根提交:', first)
     manifest = []

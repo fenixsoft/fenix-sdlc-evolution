@@ -12,6 +12,7 @@
 import json
 import random
 import re
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -26,10 +27,18 @@ def domains(e):
         out.add('/'.join(parts[:2]) if len(parts) > 1 else parts[0])
     return out
 
+# 近期优先月份权重窗口（2026-09..2026-12）：窗外月份近期加分按 0 计，按月去重告警一次
+MONTH_WEIGHTS = {'2026-09': 0, '2026-10': 1, '2026-11': 2, '2026-12': 3}
+_warned_months = set()
+
 def score_common(e):
     s = 0.0
-    # 近期优先（2026-09=1 → 2026-12=4）
-    s += {'2026-09': 0, '2026-10': 1, '2026-11': 2, '2026-12': 3}.get(e['date'][:7], 0)
+    # 近期优先（2026-09=1 → 2026-12=4）；窗外月份记 0 并去重告警一次
+    month = e['date'][:7]
+    if month not in MONTH_WEIGHTS and month not in _warned_months:
+        _warned_months.add(month)
+        print('警告: 近期优先月份权重表未覆盖 %s，该月条目近期加分按 0 计' % month, file=sys.stderr)
+    s += MONTH_WEIGHTS.get(month, 0)
     # 下游触碰越多，回归闸门与蒸馏信号越有戏
     s += min(e['downstream_touch'], 5) * 0.3
     # 交付物数量适中（2–12：太小无回归面，太大重放贵）
@@ -104,6 +113,7 @@ for tag, cond in (('S', lambda e: not e['adjudication_n']), ('A', lambda e: True
         rest.sort(key=lambda e: (-score_common(e), rng.random()))
         e = rest[0]
         e['group'] = tag
+        e['fallback'] = True  # 兜底填充标记：非正常路径入组（A 组兜底允许无裁决信号条目）
         picked.append(e)
         for d in domains(e):
             used_domains[d] += 1
@@ -118,7 +128,8 @@ out = [{
     'verify_rounds': e['verify_rounds'],
     'adjudication_signals': e['adjudication_signals'], 'adjudication_n': e['adjudication_n'],
     'pick_reason': ('失败场景=%s 产品Bug=%s 验证轮=%s' % ((e['report'] or {}).get('failed'), (e['report'] or {}).get('product_bug'), e['verify_rounds']) if e['group'] == 'R'
-                    else '裁决信号=%s n=%s' % (','.join(e['adjudication_signals'][:3]), e['adjudication_n']) if e['group'] == 'A'
+                    else ('兜底填充（无裁决信号）' if e.get('fallback')
+                          else '裁决信号=%s n=%s' % (','.join(e['adjudication_signals'][:3]), e['adjudication_n'])) if e['group'] == 'A'
                     else '绿地=%s 验证轮=%s 下游=%s' % (e['greenfield'], e['verify_rounds'], e['downstream_touch'])),
 } for e in picked]
 (HERE / 'selected30.json').write_text(json.dumps(out, ensure_ascii=False, indent=1))

@@ -41,6 +41,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -210,16 +211,38 @@ def read_spec_state(sandbox: Path, spec: str) -> dict:
     return entry
 
 
+def _terminate_proc_group(proc: subprocess.Popen) -> None:
+    """daemon 收口：先向其进程组 SIGTERM（start_new_session 独立成组，子进程
+    一并收到传播，不留孤儿），宽限 30s 后 SIGKILL 兜底；进程组不可达时回落
+    到主进程 terminate/kill。"""
+    try:
+        os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+    except (ProcessLookupError, PermissionError):
+        proc.terminate()
+    try:
+        proc.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            proc.kill()
+
+
 def drive_daemon(sandbox: Path, spec: str, timeout_s: int, log_path: Path):
     """启动沙箱 daemon 并轮询至终态/超时。返回 (终态, stats, timed_out)。"""
     log_f = open(log_path, "wb")
-    proc = subprocess.Popen(
-        [sys.executable, ".fenix/fenixd.py"],
-        cwd=str(sandbox),
-        stdout=log_f,
-        stderr=subprocess.STDOUT,
-        env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"},
-    )
+    try:
+        proc = subprocess.Popen(
+            [sys.executable, ".fenix/fenixd.py"],
+            cwd=str(sandbox),
+            stdout=log_f,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,  # 独立进程组：收口时 killpg 可传播到子进程
+            env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"},
+        )
+    except OSError:
+        log_f.close()
+        raise
     deadline = time.monotonic() + timeout_s
     timed_out = False
     try:
@@ -238,11 +261,7 @@ def drive_daemon(sandbox: Path, spec: str, timeout_s: int, log_path: Path):
                 break
     finally:
         if proc.poll() is None:
-            proc.terminate()
-            try:
-                proc.wait(timeout=30)
-            except subprocess.TimeoutExpired:
-                proc.kill()
+            _terminate_proc_group(proc)
         log_f.close()
     entry = read_spec_state(sandbox, spec)
     stats = {
@@ -389,9 +408,12 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
         from evaluation.build_sandboxes import check_complete
     finally:
         sys.path.remove(str(REPO_ROOT))
-    manifest = json.loads(
-        (REPO_ROOT / "data" / "path2" / "snapshot_manifest.json").read_text(encoding="utf-8")
-    )
+    manifest_path = REPO_ROOT / "data" / "path2" / "snapshot_manifest.json"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except OSError as e:
+        print(f"snapshot_manifest 读取失败: {e}", file=sys.stderr)
+        return 1
     entry = next((e for e in manifest if e["name"] == spec), None)
     if entry is None:
         print(f"spec 不在 snapshot_manifest: {spec}", file=sys.stderr)
@@ -399,6 +421,14 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
     ok, reason = check_complete(sandbox, spec, entry["patient"])
     if not ok:
         print(f"沙箱不完整: {reason}", file=sys.stderr)
+        return 1
+    # 沙箱新鲜性校验必须先于 prepare_surgeon（后者会改写沙箱 config.yaml）：
+    # 否则换臂重放时注册失败、用户清理 STATE.md 重试，上一 cfg 臂的
+    # config_overrides 会残留在 config.yaml，污染 baseline 对照臂的基线读数。
+    # register_spec_ready 的既有拒绝语义保持不变（作为兜底第二道闸）。
+    if read_spec_state(sandbox, spec):
+        print(f"SPEC {spec} 已存在于沙箱状态机（沙箱非新鲜，拒绝重放）",
+              file=sys.stderr)
         return 1
 
     ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
@@ -411,8 +441,9 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
         print(f"外科医生准备失败: {e}", file=sys.stderr)
         return 1
     try:
-        register_spec_ready(sandbox, spec, surgeon.get("surgeon_checkout")
-                            and Path(surgeon["surgeon_checkout"]) or fenixd_root)
+        surgeon_code_root = (Path(surgeon["surgeon_checkout"])
+                             if surgeon.get("surgeon_checkout") else fenixd_root)
+        register_spec_ready(sandbox, spec, surgeon_code_root)
     except Exception as e:  # noqa: BLE001 — 注册失败=基架错误
         print(f"SPEC 注册失败: {e}", file=sys.stderr)
         return 1
@@ -487,9 +518,12 @@ def cmd_rejudge(run_record_path: str, fenixd_root: Path) -> int:
         return 1
     rec = json.loads(src.read_text(encoding="utf-8"))
     spec, arm = rec["spec"], rec["arm"]
-    manifest = json.loads(
-        (REPO_ROOT / "data" / "path2" / "snapshot_manifest.json").read_text(encoding="utf-8")
-    )
+    manifest_path = REPO_ROOT / "data" / "path2" / "snapshot_manifest.json"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except OSError as e:
+        print(f"snapshot_manifest 读取失败: {e}", file=sys.stderr)
+        return 1
     entry = next((e for e in manifest if e["name"] == spec), None)
     if entry is None:
         print(f"spec 不在 snapshot_manifest: {spec}", file=sys.stderr)
@@ -537,7 +571,11 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
 
     fenixd_root = Path(args.fenixd_root).resolve()
-    base_commit, arms = load_arms()
+    try:
+        base_commit, arms = load_arms()
+    except OSError as e:
+        print(f"arms.yaml 读取失败: {e}", file=sys.stderr)
+        return 1
 
     if args.list_arms:
         return cmd_list_arms(base_commit, arms)
