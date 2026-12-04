@@ -55,6 +55,37 @@ python3 evaluation/bootstrap_ci.py --a 1,0,1,1 --b 0,0,1,0
 - `0` 判定过 · `3` 判定不过（有效信号，非基架失败） · `1` 基架错误 · `2` infra 失败
   （协议允许替换重跑一次，重跑记录带 rerun 标记）。
 
+## 回归测试（tests/）
+
+`tests/` 提供黑盒 CLI 契约回归套件（pytest），锁定 evaluation/*.py 的公共
+契约：`--validate` / `--demo` / `--list-arms` 自检模式、退出码约定、关键容错
+语义（坏记录跳过 + stderr 警告、空 runs 目录报错）与幂等性（`--demo` 重复
+运行输出一致）。
+
+```bash
+# 本地全跑（11 用例，约 1s）
+python3 -m pytest tests/ -q
+
+# 一键带回归报告（verify.yaml regression 契约同款命令）
+python3 -m pytest tests/ -q --junit-xml=.fenix/regression/junit.xml
+```
+
+- 产物：`.fenix/regression/junit.xml`（JUnit XML，运行产物不入 git）。
+- 与 verify 契约的关系：`.fenix/verify.yaml` regression 段引用上述一键命令
+  （cmd + output 同路径 + format: junit），`python3 .fenix/bin/fenix_verify_contract.py`
+  自证时实跑该命令并解析 JUnit XML；code-fix 车道 D5 门与周期回归检查点
+  以该段为回归防线依据（段在场 + 自证通过即放行）。
+- 新增用例的准入标准（SPEC add-evaluation-regression-suite design D1/D3）：
+  1. **黑盒 CLI 契约**：subprocess 驱动 `evaluation/<tool>.py`，断言退出码 /
+     stderr 关键词 / stdout 产物；不写白盒 import 级单测（不锁内部实现，
+     抗重构）；
+  2. **墙钟预算**：单用例 ≤10s，整套件 <60s；
+  3. **禁触真实路径清单**：真实重放（`run_replay.py --arm …` 真跑）、
+     SWE-bench 真实任务执行（`run_swebench.py --instance …` 真跑）、患者
+     沙箱真实构建（`build_sandboxes.py` 非 validate 路径）、任何网络依赖
+     ——一律不得进入用例；夹具样本自造于 pytest tmp，不依赖
+     `evaluation/runs/`、`evaluation/sandboxes/` 实验残留。
+
 ## 消融臂表（arms/arms.yaml 为唯一事实源）
 
 | 臂 | 机制关闭方式 | 类型 | 可度量任务集 |
