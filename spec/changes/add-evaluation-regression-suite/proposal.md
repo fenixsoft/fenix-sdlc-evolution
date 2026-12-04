@@ -35,3 +35,15 @@
 - `.fenix/verify.yaml`：追加 regression 段（cmd + output + format: junit），使 code-fix D5 门与周期回归检查点获得真实回归防线。
 - `evaluation/README.md`：增补「回归测试」段（如何跑、产物路径、与 verify 契约的关联）。
 - `.gitignore`：追加 `.fenix/regression/`（junit.xml 为运行产物，防散件复发）。
+
+## Docs Impact
+
+```yaml
+no_impact: >-
+  本 SPEC 新增 tests/ 回归套件并按手册仅补 .fenix/verify.yaml 的 regression
+  段，不改动 evaluation/*.py 工具行为与评测协议语义；evaluation/README.md
+  增补属项目内自述文档，不在 docs/help/ 或 spec/knowledge/ 校验范围。
+  docs/help/ 两页（guides/ablation-protocol.md、reference/metrics-dictionary.md）
+  与 spec/knowledge/ ablation-evaluation 域各能力页描述的规则、契约与度量
+  口径均不受测试套件新增影响，无需同步修订。
+```

@@ -16,11 +16,11 @@
 - path: tests/test_run_swebench.py
   kind: new
 - path: .fenix/verify.yaml
-  kind: modified
+  kind: modify
 - path: .gitignore
-  kind: modified
+  kind: modify
 - path: evaluation/README.md
-  kind: modified
+  kind: modify
 ```
 
 ## 1. pytest 基建与度量工具契约用例
