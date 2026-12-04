@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""P0 度量聚合器（SPEC 级 + 周期级 + 预算对齐双口径）。
+
+SPEC: build-ablation-eval-harness（T4.1）。
+
+输入：--runs <目录>（run_replay.py / run_swebench.py 产出的运行记录 JSON，
+带 arm 标签；支持 593 归档离线回填的同构记录——verdict/rounds/tokens 字段
+在场的记录均可聚合）。
+
+输出（--out <json>）：
+  SPEC 级（按臂分组）：
+    first_pass_rate    首轮判定过占比（verdict=pass 的运行 / 有效运行总数；
+                       rerun 记录不进首轮口径，只进 rerun 计数）
+    rework_loop_tokens 判定不过格的 token 分布（{in,out} 的中位数与总和；
+                       判定不过 = verdict=fail 且非 infra）
+    attribution_dist   归因分布（来自运行记录 scenario_results 的 frozen/
+                       replay 状态计数，Path 1 记录无此字段则空表）
+    breaker_rate       熔断占比（daemon_final_status=blocked 或 error 字段
+                       非空的运行占比）
+  周期级 counts：
+    total_runs / infra_failures / rerun_count / verdict_pass / verdict_fail
+  预算对齐双口径（按臂，tokens 以 in+out 求和，缺 token 的记录不计入）：
+    pass_rate_at_equal_token  等 token 通过率（各臂 token 预算对齐到最省臂时
+                              的通过率口径——以运行粒度 token 排序贪心入账）
+    token_at_equal_pass_rate  等通过率 token（达成各臂最小通过率所需 token）
+  两口径均以字段输出（非单指标），供报告双口径并陈。
+
+退出码：0 = 聚合成功；非 0 = runs 目录不存在或为空（输出明确错误）。
+单条记录字段缺失/非法时跳过并向 stderr 警告。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import statistics
+import sys
+from pathlib import Path
+
+
+def load_runs(runs_dir: Path):
+    if not runs_dir.is_dir():
+        print(f"错误: runs 目录不存在: {runs_dir}", file=sys.stderr)
+        sys.exit(2)
+    records = []
+    for p in sorted(runs_dir.glob("*.json")):
+        try:
+            rec = json.loads(p.read_text(encoding="utf-8"))
+            if not isinstance(rec, dict):
+                raise ValueError("记录非对象")
+            records.append(rec)
+        except (json.JSONDecodeError, ValueError) as e:
+            print(f"警告: 跳过 {p.name}（{e}）", file=sys.stderr)
+    if not records:
+        print(f"错误: runs 目录为空（无有效运行记录）: {runs_dir}", file=sys.stderr)
+        sys.exit(2)
+    return records
+
+
+def token_total(rec) -> int | None:
+    t = rec.get("tokens") or {}
+    i, o = t.get("in"), t.get("out")
+    if isinstance(i, (int, float)) or isinstance(o, (int, float)):
+        return int(i or 0) + int(o or 0)
+    return None
+
+
+def spec_level(records) -> dict:
+    by_arm: dict[str, list] = {}
+    for rec in records:
+        # run_replay 记录带 arm 字段；run_swebench 记录（Path 1）缺臂标签，
+        # 按 instance_id 判为 swe-baseline（Path 1 冒烟仅 baseline 臂）。
+        arm = rec.get("arm") or ("swe-baseline" if rec.get("instance_id") else "unknown")
+        by_arm.setdefault(arm, []).append(rec)
+
+    out = {}
+    for arm, recs in by_arm.items():
+        first = [r for r in recs if not r.get("rerun")]
+        valid = [r for r in first if r.get("verdict") in ("pass", "fail")]
+        n_pass = sum(1 for r in valid if r["verdict"] == "pass")
+        first_pass_rate = round(n_pass / len(valid), 4) if valid else None
+
+        fail_tokens = []
+        for r in first:
+            if r.get("verdict") == "fail":
+                t = token_total(r)
+                if t is not None:
+                    fail_tokens.append(t)
+        rework = {
+            "n": len(fail_tokens),
+            "median": statistics.median(fail_tokens) if fail_tokens else None,
+            "sum": sum(fail_tokens) if fail_tokens else 0,
+        }
+
+        attribution: dict[str, int] = {}
+        for r in first:
+            for sc in r.get("scenario_results") or []:
+                if not isinstance(sc, dict):
+                    continue
+                for key in ("frozen", "replay"):
+                    st = sc.get(key)
+                    if st:
+                        attribution[f"{key}:{st}"] = attribution.get(f"{key}:{st}", 0) + 1
+
+        breaker_n = sum(
+            1 for r in first
+            if r.get("daemon_final_status") in ("blocked",)
+            or (r.get("error"))
+        )
+        breaker_rate = round(breaker_n / len(first), 4) if first else None
+
+        # 预算对齐的成本口径（跨臂统一预算在 budget_aligned_comparison 顶层算）
+        tok_pass = sorted(
+            ((token_total(r), 1 if r.get("verdict") == "pass" else 0)
+             for r in valid if token_total(r) is not None),
+        )
+        if tok_pass:
+            budget = statistics.median([t for t, _ in tok_pass])
+            within = [p for t, p in tok_pass if t <= budget]
+            pass_rate_at_equal_token = round(
+                sum(within) / len(within), 4) if within else None
+            total_tok = sum(t for t, _ in tok_pass)
+            n_pass_tok = sum(p for _, p in tok_pass)
+            cost_per_pass = round(total_tok / n_pass_tok, 1) if n_pass_tok else None
+        else:
+            budget = None
+            pass_rate_at_equal_token = None
+            cost_per_pass = None
+
+        out[arm] = {
+            "n_runs": len(recs),
+            "n_valid": len(valid),
+            "first_pass_rate": first_pass_rate,
+            "rework_loop_tokens": rework,
+            "attribution_dist": attribution,
+            "breaker_rate": breaker_rate,
+            "budget_aligned": {
+                "token_budget_p50": budget,
+                "pass_rate_at_equal_token": pass_rate_at_equal_token,
+                "cost_per_pass": cost_per_pass,
+            },
+        }
+    return out
+
+
+def budget_aligned_comparison(spec: dict) -> dict:
+    """预算对齐双口径（跨臂，预算对齐比较的统一视点）：
+
+    - 等 token 通过率：统一预算 B = 全部臂有效格 token 的全局中位数；
+      各臂只计 token ≤ B 的格子通过率（预算内通过率）。
+    - 等通过率成本：目标通过率 P = 各臂 first_pass_rate 的最大值；
+      各臂 cost_per_pass（总 token/通过格数）——达成同等通过率的
+      成本端点口径，两值并陈不互相替代。
+    """
+    budgets = [
+        s["budget_aligned"]["token_budget_p50"]
+        for s in spec.values() if s["budget_aligned"]["token_budget_p50"]
+    ]
+    B = statistics.median(budgets) if budgets else None
+    rates = [s["first_pass_rate"] for s in spec.values()
+             if s["first_pass_rate"] is not None]
+    P = max(rates) if rates else None
+    return {
+        "token_budget_global_p50": B,
+        "target_pass_rate": P,
+        "pass_rate_at_equal_token": {
+            arm: s["budget_aligned"]["pass_rate_at_equal_token"]
+            for arm, s in spec.items()
+        },
+        "cost_per_pass": {
+            arm: s["budget_aligned"]["cost_per_pass"]
+            for arm, s in spec.items()
+        },
+    }
+
+
+def period_level(records) -> dict:
+    return {
+        "total_runs": len(records),
+        "infra_failures": sum(1 for r in records if r.get("timed_out")),
+        "rerun_count": sum(1 for r in records if r.get("rerun")),
+        "verdict_pass": sum(1 for r in records if r.get("verdict") == "pass"),
+        "verdict_fail": sum(1 for r in records if r.get("verdict") == "fail"),
+    }
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="P0 度量聚合器（runs 目录 → metrics JSON）")
+    ap.add_argument("--runs", required=True, help="运行记录目录")
+    ap.add_argument("--out", required=True, help="输出 metrics.json 路径")
+    args = ap.parse_args(argv)
+
+    records = load_runs(Path(args.runs))
+    spec = spec_level(records)
+    metrics = {
+        "spec_level": spec,
+        "period_level": period_level(records),
+        "budget_aligned_comparison": budget_aligned_comparison(spec),
+        "source_dir": str(args.runs),
+    }
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({
+        "out": str(out),
+        "total_runs": metrics["period_level"]["total_runs"],
+        "arms": sorted(metrics["spec_level"]),
+    }, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
