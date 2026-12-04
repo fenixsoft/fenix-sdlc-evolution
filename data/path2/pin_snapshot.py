@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""为 30 个选中 SPEC 解析快照锚点（患者提交 + 交付路径前态 + 知识快照）。
+
+协议（docs/protocol.md 详述）：
+- 患者（patient）= SPEC 合并提交 M 的父提交 P：git 历史完整，冷启动重放在 P 检出
+- 外科医生（surgeon）= 当前 fenixd 检出（钉扎 commit）+ 消融臂补丁
+- 前态：每个交付路径在 P 的 blob（null = SPEC 新增文件）
+- 知识快照：P 上 spec/knowledge/ 全目录清单（重放环境用 P 期知识态）
+- 重放轮数信号：同名 merge implementer branch 提交数（恢复 run_count 死信号）
+"""
+import json
+import subprocess
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+FENIXD = Path('/root/fenixd')
+SEL = json.load(open(HERE / 'selected30.json'))
+
+
+def git(*args, cwd=FENIXD):
+    r = subprocess.run(['git'] + list(args), cwd=cwd, capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else ''
+
+
+def merge_commits(spec):
+    """该 spec 的全部 merge implementer branch 提交（最早在前）"""
+    out = git('log', '--all', '--format=%H %cI %s', '--grep=f"merge implementer branch fenix/{spec}-"')
+    # --grep 不支持 f-string，用精确 pattern 重跑
+    out = git('log', '--all', '--format=%H %cI %s', '--grep=merge implementer branch fenix/%s-' % spec)
+    rows = []
+    for line in out.splitlines():
+        parts = line.split(' ', 2)
+        if len(parts) == 3:
+            rows.append({'commit': parts[0], 'date': parts[1], 'subject': parts[2]})
+    rows.reverse()  # 最早在前
+    return rows
+
+
+def blob_at(commit, path):
+    out = git('rev-parse', '--quiet', f'{commit}:{path}')
+    return out or None
+
+
+def main():
+    first = git('rev-list', '--max-parents=0', 'HEAD').splitlines()
+    print('仓库根提交:', first)
+    manifest = []
+    for e in SEL:
+        spec = e['name']
+        merges = merge_commits(spec)
+        if not merges:
+            # 兜底：取最早含 spec 名的提交的父提交（近似，标记 approximate）
+            out = git('log', '--all', '--format=%H %cI', '--grep=' + spec)
+            lines = out.splitlines()
+            if lines:
+                c = lines[-1].split(' ')[0]
+                parent = git('rev-parse', f'{c}^')
+                entry = {'approximate': True, 'patient': parent, 'anchor_commit': c,
+                         'merge_commits': [], 'replay_rounds': 0}
+            else:
+                entry = {'approximate': True, 'patient': None, 'anchor_commit': None,
+                         'merge_commits': [], 'replay_rounds': 0, 'unresolvable': True}
+        else:
+            first_merge = merges[0]
+            parent = git('rev-parse', f'{first_merge["commit"]}^')
+            entry = {'approximate': False, 'patient': parent,
+                     'anchor_commit': first_merge['commit'], 'anchor_date': first_merge['date'],
+                     'merge_commits': merges, 'replay_rounds': len(merges)}
+        if entry.get('patient'):
+            pre = {}
+            for p in e['deliverables']:
+                pre[p] = blob_at(entry['patient'], p)
+            entry['pre_state'] = pre
+            entry['knowledge_tree'] = [l for l in git('ls-tree', '-r', '--name-only', entry['patient'], '--', 'spec/knowledge').splitlines() if l]
+            entry['knowledge_n'] = len(entry['knowledge_tree'])
+            entry['patient_tree_files'] = len(git('ls-tree', '-r', '--name-only', entry['patient']).splitlines())
+        manifest.append({**{k: e[k] for k in ('group', 'name', 'dir', 'date')}, **entry})
+    (HERE / 'snapshot_manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=1))
+    ok = sum(1 for m in manifest if m.get('patient') and not m['approximate'])
+    approx = sum(1 for m in manifest if m.get('approximate') and m.get('patient'))
+    dead = sum(1 for m in manifest if m.get('unresolvable'))
+    print('锚点解析: 精确=%d 近似=%d 失败=%d' % (ok, approx, dead))
+    for m in manifest:
+        flag = 'OK' if not m['approximate'] else ('~' if m.get('patient') else 'X')
+        print(f"[{flag}] {m['group']} {m['name']} 患者={str(m.get('patient'))[:10]} 前态文件={len(m.get('pre_state', {}))} 重放轮={m['replay_rounds']} P期知识页={m.get('knowledge_n', '-')}")
+
+
+if __name__ == '__main__':
+    main()

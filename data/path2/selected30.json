@@ -1,0 +1,1014 @@
+[
+ {
+  "group": "R",
+  "name": "v2-run-stream-modal",
+  "dir": "2026-09-06-v2-run-stream-modal",
+  "date": "2026-09-06",
+  "prefix": "v2",
+  "report": {
+   "verdict": "pass",
+   "status": "bug-found",
+   "passed": 4,
+   "failed": 16,
+   "errors": 0,
+   "product_bug": 5,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 1,
+   "mod_caps": 1
+  },
+  "deliverables": [
+   "spec/changes/v2-run-stream-modal/verification-report.md"
+  ],
+  "downstream_touch": 0,
+  "verify_rounds": 1,
+  "adjudication_signals": [],
+  "adjudication_n": 0,
+  "pick_reason": "失败场景=16 产品Bug=5 验证轮=1"
+ },
+ {
+  "group": "R",
+  "name": "add-cost-observability",
+  "dir": "2026-09-06-add-cost-observability",
+  "date": "2026-09-06",
+  "prefix": "add",
+  "report": {
+   "verdict": "pass",
+   "status": "bug-found",
+   "passed": 0,
+   "failed": 7,
+   "errors": 0,
+   "product_bug": 2,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 1,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "spec/changes/add-cost-observability/verification-report.md"
+  ],
+  "downstream_touch": 0,
+  "verify_rounds": 1,
+  "adjudication_signals": [],
+  "adjudication_n": 0,
+  "pick_reason": "失败场景=7 产品Bug=2 验证轮=1"
+ },
+ {
+  "group": "R",
+  "name": "add-v3-spec-detail-page",
+  "dir": "2026-09-08-add-v3-spec-detail-page",
+  "date": "2026-09-08",
+  "prefix": "add",
+  "report": {
+   "verdict": "pass",
+   "status": "bug-found",
+   "passed": 4,
+   "failed": 20,
+   "errors": 0,
+   "product_bug": 3,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 1,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "spec/changes/add-v3-spec-detail-page/verification-report.md"
+  ],
+  "downstream_touch": 0,
+  "verify_rounds": 1,
+  "adjudication_signals": [],
+  "adjudication_n": 0,
+  "pick_reason": "失败场景=20 产品Bug=3 验证轮=1"
+ },
+ {
+  "group": "R",
+  "name": "add-spec-archive",
+  "dir": "2026-09-09-add-spec-archive",
+  "date": "2026-09-09",
+  "prefix": "add",
+  "report": {
+   "verdict": "pass",
+   "status": "bug-found",
+   "passed": 0,
+   "failed": 15,
+   "errors": 0,
+   "product_bug": 4,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 2,
+   "mod_caps": 7
+  },
+  "deliverables": [
+   "spec/archive/YYYY-MM-DD-<name>/",
+   "spec/changes/add-spec-archive/verification-report.md",
+   "spec/changes/<name>/",
+   "core/config.py"
+  ],
+  "downstream_touch": 55,
+  "verify_rounds": 1,
+  "adjudication_signals": [],
+  "adjudication_n": 0,
+  "pick_reason": "失败场景=15 产品Bug=4 验证轮=1"
+ },
+ {
+  "group": "R",
+  "name": "fix-mobile-touch-disclosure",
+  "dir": "2026-09-13-fix-mobile-touch-disclosure",
+  "date": "2026-09-13",
+  "prefix": "fix",
+  "report": {
+   "verdict": "pass",
+   "status": "bug-found",
+   "passed": 6,
+   "failed": 10,
+   "errors": 0,
+   "product_bug": 5,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 3,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "core/dashboard/static/src/global.less",
+   "core/dashboard/static/src/app.tsx",
+   "core/dashboard/static/src/pages/projects/detail.tsx",
+   "core/dashboard/static/src/pages/projects/list.tsx",
+   "core/dashboard/static/src/pages/overview/components/ProjectCards.tsx",
+   "core/dashboard/static/src/pages/activities/index.tsx"
+  ],
+  "downstream_touch": 40,
+  "verify_rounds": 2,
+  "adjudication_signals": [],
+  "adjudication_n": 0,
+  "pick_reason": "失败场景=10 产品Bug=5 验证轮=2"
+ },
+ {
+  "group": "R",
+  "name": "fix-provider-transient-backoff",
+  "dir": "2026-09-13-fix-provider-transient-backoff",
+  "date": "2026-09-13",
+  "prefix": "fix",
+  "report": {
+   "verdict": "pass",
+   "status": "bug-found",
+   "passed": 7,
+   "failed": 9,
+   "errors": 0,
+   "product_bug": 4,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 4,
+   "mod_caps": 7
+  },
+  "deliverables": [
+   "core/agent_runner/runner.py",
+   "core/agent_runner/provider_circuit.py",
+   "core/agent_runner/session.py",
+   "core/worktree_manager.py",
+   "core/pm_engine/dispatch.py",
+   "core/config.py",
+   "core/dashboard/static/src/pages/settings/components/SystemPanel.tsx",
+   "docs/help/08-config.md",
+   "tests/test_transient_backoff.py"
+  ],
+  "downstream_touch": 140,
+  "verify_rounds": 1,
+  "adjudication_signals": [],
+  "adjudication_n": 0,
+  "pick_reason": "失败场景=9 产品Bug=4 验证轮=1"
+ },
+ {
+  "group": "R",
+  "name": "add-verify-contract-autodraft",
+  "dir": "2026-09-13-add-verify-contract-autodraft",
+  "date": "2026-09-13",
+  "prefix": "add",
+  "report": {
+   "verdict": "pass",
+   "status": "bug-found",
+   "passed": 10,
+   "failed": 13,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 1,
+   "mod_caps": 5
+  },
+  "deliverables": [
+   "core/verify_contract.py",
+   "bin/fenix_verify_contract.py",
+   "core/pm_engine/verification.py",
+   "core/admin_monitor.py",
+   "agents/administrator.md",
+   "tests/test_verify_contract_autodraft.py",
+   "/root/fenix-desktop/.fenix/verify.yaml"
+  ],
+  "downstream_touch": 113,
+  "verify_rounds": 1,
+  "adjudication_signals": [],
+  "adjudication_n": 0,
+  "pick_reason": "失败场景=13 产品Bug=0 验证轮=1"
+ },
+ {
+  "group": "R",
+  "name": "fix-mobile-breakpoint-hook-tables",
+  "dir": "2026-09-13-fix-mobile-breakpoint-hook-tables",
+  "date": "2026-09-13",
+  "prefix": "fix",
+  "report": {
+   "verdict": "pass",
+   "status": "bug-found",
+   "passed": 3,
+   "failed": 10,
+   "errors": 0,
+   "product_bug": 1,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 2,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "core/dashboard/static/src/global.less",
+   "core/dashboard/static/src/components/HookManager.tsx"
+  ],
+  "downstream_touch": 2,
+  "verify_rounds": 1,
+  "adjudication_signals": [],
+  "adjudication_n": 0,
+  "pick_reason": "失败场景=10 产品Bug=1 验证轮=1"
+ },
+ {
+  "group": "R",
+  "name": "fix-mobile-overview-tiles",
+  "dir": "2026-09-13-fix-mobile-overview-tiles",
+  "date": "2026-09-13",
+  "prefix": "fix",
+  "report": {
+   "verdict": "pass",
+   "status": "bug-found",
+   "passed": 2,
+   "failed": 6,
+   "errors": 0,
+   "product_bug": 2,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 1,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "core/dashboard/static/src/pages/overview/components/IntroduceRow.tsx",
+   "core/dashboard/static/src/pages/overview/components/ProjectCards.tsx",
+   "core/dashboard/static/src/global.less"
+  ],
+  "downstream_touch": 3,
+  "verify_rounds": 1,
+  "adjudication_signals": [],
+  "adjudication_n": 0,
+  "pick_reason": "失败场景=6 产品Bug=2 验证轮=1"
+ },
+ {
+  "group": "R",
+  "name": "add-code-review-agent-and-quality-tab",
+  "dir": "2026-09-24-add-code-review-agent-and-quality-tab",
+  "date": "2026-09-24",
+  "prefix": "add",
+  "report": {
+   "verdict": "pass",
+   "status": "verified",
+   "passed": 9,
+   "failed": 21,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 4,
+   "mod_caps": 1
+  },
+  "deliverables": [
+   "core/code_review.py",
+   "core/config.py",
+   "core/dashboard/data/config_admin.py",
+   "core/agent_runner/prompt_builder.py",
+   "core/agent_runner/run_files.py",
+   "core/agent_runner/maintenance_runs.py",
+   "agents/code-review.md",
+   "fenixd.py",
+   "core/admin_monitor.py",
+   "core/dashboard/data/code_review.py",
+   "core/dashboard/routes/code_review_routes.py",
+   "core/dashboard/routes/base.py",
+   "core/dashboard/static/src/pages/projects/list.tsx",
+   "core/dashboard/static/src/pages/projects/components/QualityTab.tsx",
+   "core/dashboard/static/src/pages/settings/components/AgentModelPanel.tsx",
+   "core/dashboard/static/src/pages/settings/components/PromptsPanel.tsx",
+   "core/dashboard/static/src/services/dashboard.ts",
+   "docs/help/09-config.md",
+   "docs/help/02-concepts.md",
+   "tests/test_code_review.py",
+   "core/dashboard/static/dist/index.html"
+  ],
+  "downstream_touch": 182,
+  "verify_rounds": 1,
+  "adjudication_signals": [],
+  "adjudication_n": 0,
+  "pick_reason": "失败场景=21 产品Bug=0 验证轮=1"
+ },
+ {
+  "group": "A",
+  "name": "evo-add-codefix-test-targets-fallback-sanitization",
+  "dir": "2026-10-06-evo-add-codefix-test-targets-fallback-sanitization",
+  "date": "2026-10-06",
+  "prefix": "evo",
+  "report": {
+   "verdict": "pass",
+   "status": "verified",
+   "passed": 12,
+   "failed": 0,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 0,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "core/code_fix.py",
+   "tests/test_code_fix_affinity_batching.py"
+  ],
+  "downstream_touch": 23,
+  "verify_rounds": 1,
+  "adjudication_signals": [
+   "mergeback_wip_defer_stuck",
+   "mergeback_wip_overlap"
+  ],
+  "adjudication_n": 7,
+  "pick_reason": "裁决信号=mergeback_wip_defer_stuck,mergeback_wip_overlap n=7"
+ },
+ {
+  "group": "A",
+  "name": "evo-code-review-vendored-scope",
+  "dir": "2026-10-28-evo-code-review-vendored-scope",
+  "date": "2026-10-28",
+  "prefix": "evo",
+  "report": {
+   "verdict": "pass",
+   "status": "verified",
+   "passed": 8,
+   "failed": 0,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 0,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "core/code_review.py",
+   "agents/code-review.md",
+   "tests/test_code_review.py"
+  ],
+  "downstream_touch": 7,
+  "verify_rounds": 1,
+  "adjudication_signals": [
+   "run_infra_failure"
+  ],
+  "adjudication_n": 1,
+  "pick_reason": "裁决信号=run_infra_failure n=1"
+ },
+ {
+  "group": "A",
+  "name": "dsh-primary-acceptance-switch",
+  "dir": "2026-10-30-dsh-primary-acceptance-switch",
+  "date": "2026-10-30",
+  "prefix": "dsh",
+  "report": {
+   "verdict": "pass",
+   "status": "verified",
+   "passed": 12,
+   "failed": 0,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 1,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "bin/dsh_acceptance.py",
+   "docs/help/dsh-harness-runbook.md",
+   "tests/test_dsh_acceptance.py"
+  ],
+  "downstream_touch": 1,
+  "verify_rounds": 1,
+  "adjudication_signals": [
+   "daemon_errors",
+   "mergeback_wip_overlap"
+  ],
+  "adjudication_n": 5,
+  "pick_reason": "裁决信号=daemon_errors,mergeback_wip_overlap n=5"
+ },
+ {
+  "group": "A",
+  "name": "evo-persist-stray-escalation-clock",
+  "dir": "2026-10-30-evo-persist-stray-escalation-clock",
+  "date": "2026-10-30",
+  "prefix": "evo",
+  "report": {
+   "verdict": "pass",
+   "status": "verified",
+   "passed": 12,
+   "failed": 0,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 0,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "core/worktree_manager/stray_wip.py",
+   "tests/test_verify_evidence_placement.py"
+  ],
+  "downstream_touch": 3,
+  "verify_rounds": 1,
+  "adjudication_signals": [
+   "verify_fail_escalation"
+  ],
+  "adjudication_n": 2,
+  "pick_reason": "裁决信号=verify_fail_escalation n=2"
+ },
+ {
+  "group": "A",
+  "name": "add-fenix-dsh-bundle",
+  "dir": "2026-10-30-add-fenix-dsh-bundle",
+  "date": "2026-10-30",
+  "prefix": "add",
+  "report": {
+   "verdict": "pass",
+   "status": "verified",
+   "passed": 20,
+   "failed": 0,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 1,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "dsh-bundle/package.json",
+   "dsh-bundle/dsh.profile",
+   "dsh-bundle/cordis.patch.yml",
+   "dsh-bundle/README.md",
+   "dsh-bundle/src/index.ts",
+   "dsh-bundle/src/taskTools.ts",
+   "dsh-bundle/src/guards.ts",
+   "dsh-bundle/src/approval.ts",
+   "dsh-bundle/src/modelConfig.ts",
+   "dsh-bundle/docs/probe-findings.md",
+   "dsh-bundle/tests/fixtures/headless-events.jsonl",
+   "dsh-bundle/tests/fixtures/mock-model-server.mjs",
+   "dsh-bundle/tests/taskTools.test.ts",
+   "dsh-bundle/tests/guards.test.ts",
+   "dsh-bundle/tests/approval.test.ts",
+   "dsh-bundle/tests/modelConfig.test.ts",
+   "AGENTS.md"
+  ],
+  "downstream_touch": 2,
+  "verify_rounds": 1,
+  "adjudication_signals": [],
+  "adjudication_n": 1,
+  "pick_reason": "裁决信号= n=1"
+ },
+ {
+  "group": "A",
+  "name": "evo-visual-low-contrast-gate",
+  "dir": "2026-11-02-evo-visual-low-contrast-gate",
+  "date": "2026-11-02",
+  "prefix": "evo",
+  "report": {
+   "verdict": "pass",
+   "status": "verified",
+   "passed": 15,
+   "failed": 0,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 0,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "core/verify_engine/screenshot_lab.py",
+   "core/verify_engine/visual_diff.py",
+   "core/verify_engine/browser.py",
+   "tests/test_screenshot_lab.py",
+   "tests/test_visual_baseline_anti_pollution.py"
+  ],
+  "downstream_touch": 0,
+  "verify_rounds": 2,
+  "adjudication_signals": [
+   "blocked_stuck",
+   "manual-intervention",
+   "run_cancelled",
+   "verdict_result_unreadable",
+   "verify_env_blocked"
+  ],
+  "adjudication_n": 8,
+  "pick_reason": "裁决信号=blocked_stuck,manual-intervention,run_cancelled n=8"
+ },
+ {
+  "group": "A",
+  "name": "fenix-prototype",
+  "dir": "2026-11-02-fenix-prototype",
+  "date": "2026-11-02",
+  "prefix": "fenix",
+  "report": {
+   "verdict": "pass",
+   "status": "verified",
+   "passed": 18,
+   "failed": 0,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 3,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "skills/fenix-prototype/SKILL.md",
+   "skills/fenix-prototype/scripts/stack_profile.py",
+   "skills/fenix-prototype/scripts/bootstrap_vendor.py",
+   "skills/fenix-prototype/scripts/serve_prototype.py",
+   "skills/fenix-prototype/assets/annotator.js",
+   "skills/fenix-prototype/scripts/anchor_tools.py",
+   "tests/test_fenix_prototype.py",
+   "skills/fenix-new/SKILL.md",
+   "agents/implementer.md",
+   "agents/code-review.md"
+  ],
+  "downstream_touch": 3,
+  "verify_rounds": 1,
+  "adjudication_signals": [
+   "verify_fail_escalation"
+  ],
+  "adjudication_n": 2,
+  "pick_reason": "裁决信号=verify_fail_escalation n=2"
+ },
+ {
+  "group": "A",
+  "name": "evo-refine-midflight-outlier-dims",
+  "dir": "2026-11-04-evo-refine-midflight-outlier-dims",
+  "date": "2026-11-04",
+  "prefix": "evo",
+  "report": {
+   "verdict": "pass",
+   "status": "verified",
+   "passed": 17,
+   "failed": 0,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 0,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "core/self_review.py",
+   "core/agent_runner/runner.py",
+   "tests/test_self_review_midflight.py"
+  ],
+  "downstream_touch": 14,
+  "verify_rounds": 2,
+  "adjudication_signals": [
+   "blocked_stuck",
+   "manual-intervention",
+   "run_cancelled",
+   "verdict_result_unreadable",
+   "verify_env_blocked"
+  ],
+  "adjudication_n": 18,
+  "pick_reason": "裁决信号=blocked_stuck,manual-intervention,run_cancelled n=18"
+ },
+ {
+  "group": "A",
+  "name": "add-integration-test-env",
+  "dir": "2026-11-16-add-integration-test-env",
+  "date": "2026-11-16",
+  "prefix": "add",
+  "report": {
+   "verdict": "pass",
+   "status": "verified",
+   "passed": 10,
+   "failed": 0,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 1,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "tests/integration/Dockerfile",
+   "tests/integration/run.sh",
+   "tests/integration/e2e.sh",
+   "tests/integration/checks/check_skills.sh",
+   "tests/integration/checks/check_dashboard.sh",
+   "tests/integration/checks/check_dsh_web.py",
+   "tests/integration/fixture/index.html",
+   "tests/integration/fixture/app.js",
+   "tests/integration/fixture/spec-proposal.md",
+   "tests/integration/fixture/spec-tasks.md",
+   "tests/integration/README.md",
+   ".gitignore"
+  ],
+  "downstream_touch": 0,
+  "verify_rounds": 1,
+  "adjudication_signals": [
+   "inconclusive_loop",
+   "manual-intervention",
+   "orphaned_state",
+   "spec_amendment_inflight",
+   "verify_env_blocked"
+  ],
+  "adjudication_n": 31,
+  "pick_reason": "裁决信号=inconclusive_loop,manual-intervention,orphaned_state n=31"
+ },
+ {
+  "group": "A",
+  "name": "fix-fasttrack-freeze-branch-preservation",
+  "dir": "2026-11-17-fix-fasttrack-freeze-branch-preservation",
+  "date": "2026-11-17",
+  "prefix": "fix",
+  "report": {
+   "verdict": "pass",
+   "status": "verified",
+   "passed": 6,
+   "failed": 0,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 0,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "core/worktree_manager/lifecycle.py:1283",
+   "core/worktree_manager/stale_sweep.py",
+   "core/worktree_manager/lifecycle.py",
+   "tests/test_fasttrack_freeze_preservation.py",
+   "core/pm_engine/dispatch/fast_track.py:693",
+   "core/pm_engine/dispatch/fast_track.py",
+   "core/worktree_manager/lifecycle.py:839-1012"
+  ],
+  "downstream_touch": 1,
+  "verify_rounds": 1,
+  "adjudication_signals": [],
+  "adjudication_n": 3,
+  "pick_reason": "裁决信号= n=3"
+ },
+ {
+  "group": "S",
+  "name": "add-task-artifact-ownership-gate",
+  "dir": "2026-09-23-add-task-artifact-ownership-gate",
+  "date": "2026-09-23",
+  "prefix": "add",
+  "report": {
+   "verdict": "pass",
+   "status": "verified",
+   "passed": 16,
+   "failed": 0,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 1,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "core/deliverables.py",
+   "core/artifact_ownership.py",
+   "skills/fenix-new/SKILL.md",
+   "agents/evolution.md",
+   "tests/test_task_artifact_ownership.py"
+  ],
+  "downstream_touch": 12,
+  "verify_rounds": 1,
+  "adjudication_signals": [],
+  "adjudication_n": 0,
+  "pick_reason": "绿地=True 验证轮=1 下游=12"
+ },
+ {
+  "group": "S",
+  "name": "evo-add-verification-report-commit-on-write",
+  "dir": "2026-10-05-evo-add-verification-report-commit-on-write",
+  "date": "2026-10-05",
+  "prefix": "evo",
+  "report": {
+   "verdict": "pass",
+   "status": "verified",
+   "passed": 10,
+   "failed": 0,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 0,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "core/verify_report.py",
+   "tests/test_verification_report_commit.py"
+  ],
+  "downstream_touch": 6,
+  "verify_rounds": 1,
+  "adjudication_signals": [],
+  "adjudication_n": 0,
+  "pick_reason": "绿地=False 验证轮=1 下游=6"
+ },
+ {
+  "group": "S",
+  "name": "evo-fix-crossday-recurrence-fingerprint-normalization",
+  "dir": "2026-10-11-evo-fix-crossday-recurrence-fingerprint-normalization",
+  "date": "2026-10-11",
+  "prefix": "evo",
+  "report": {
+   "verdict": "pass",
+   "status": "verified",
+   "passed": 9,
+   "failed": 0,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 0,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "core/admin_monitor.py",
+   "tests/test_crossday_recurrence_fingerprint.py"
+  ],
+  "downstream_touch": 34,
+  "verify_rounds": 1,
+  "adjudication_signals": [],
+  "adjudication_n": 0,
+  "pick_reason": "绿地=False 验证轮=1 下游=34"
+ },
+ {
+  "group": "S",
+  "name": "evo-review-night-window-resume-hardening",
+  "dir": "2026-11-02-evo-review-night-window-resume-hardening",
+  "date": "2026-11-02",
+  "prefix": "evo",
+  "report": {
+   "verdict": "pass",
+   "status": "verified",
+   "passed": 8,
+   "failed": 0,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 0,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "core/admin_monitor.py",
+   "tests/test_code_review_night_defer.py",
+   "tests/test_code_review_night_resume.py"
+  ],
+  "downstream_touch": 10,
+  "verify_rounds": 1,
+  "adjudication_signals": [],
+  "adjudication_n": 0,
+  "pick_reason": "绿地=False 验证轮=1 下游=10"
+ },
+ {
+  "group": "S",
+  "name": "evo-fix-evolution-push-remote-probe-skip",
+  "dir": "2026-11-02-evo-fix-evolution-push-remote-probe-skip",
+  "date": "2026-11-02",
+  "prefix": "evo",
+  "report": {
+   "verdict": "pass",
+   "status": "verified",
+   "passed": 8,
+   "failed": 0,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 0,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "core/evolution.py",
+   "core/self_review.py",
+   "tests/test_evolution_push_remote_probe.py"
+  ],
+  "downstream_touch": 6,
+  "verify_rounds": 1,
+  "adjudication_signals": [],
+  "adjudication_n": 0,
+  "pick_reason": "绿地=False 验证轮=1 下游=6"
+ },
+ {
+  "group": "S",
+  "name": "evo-add-self-review-dsh-events-dedup",
+  "dir": "2026-11-02-evo-add-self-review-dsh-events-dedup",
+  "date": "2026-11-02",
+  "prefix": "evo",
+  "report": {
+   "verdict": "pass",
+   "status": "verified",
+   "passed": 6,
+   "failed": 0,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 0,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "core/self_review.py",
+   "tests/test_self_review_archive_stats.py"
+  ],
+  "downstream_touch": 5,
+  "verify_rounds": 1,
+  "adjudication_signals": [],
+  "adjudication_n": 0,
+  "pick_reason": "绿地=False 验证轮=1 下游=5"
+ },
+ {
+  "group": "S",
+  "name": "evo-align-codefix-skip-reason-enum",
+  "dir": "2026-11-02-evo-align-codefix-skip-reason-enum",
+  "date": "2026-11-02",
+  "prefix": "evo",
+  "report": {
+   "verdict": "pass",
+   "status": "verified",
+   "passed": 10,
+   "failed": 0,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 0,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "core/code_fix.py",
+   "agents/code-fix.md",
+   "tests/test_code_fix_skip_reason_alignment.py"
+  ],
+  "downstream_touch": 4,
+  "verify_rounds": 1,
+  "adjudication_signals": [],
+  "adjudication_n": 0,
+  "pick_reason": "绿地=False 验证轮=1 下游=4"
+ },
+ {
+  "group": "S",
+  "name": "evo-add-regression-empty-result-failclosed",
+  "dir": "2026-11-02-evo-add-regression-empty-result-failclosed",
+  "date": "2026-11-02",
+  "prefix": "evo",
+  "report": {
+   "verdict": "pass",
+   "status": "verified",
+   "passed": 13,
+   "failed": 0,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 0,
+   "mod_caps": 0
+  },
+  "deliverables": [
+   "core/regression.py",
+   "core/code_fix.py",
+   "tests/test_regression_execution.py",
+   "tests/test_code_fix_affinity_batching.py"
+  ],
+  "downstream_touch": 3,
+  "verify_rounds": 1,
+  "adjudication_signals": [],
+  "adjudication_n": 0,
+  "pick_reason": "绿地=False 验证轮=1 下游=3"
+ },
+ {
+  "group": "S",
+  "name": "add-design-md-governance",
+  "dir": "2026-11-03-add-design-md-governance",
+  "date": "2026-11-03",
+  "prefix": "add",
+  "report": {
+   "verdict": "pass",
+   "status": "verified",
+   "passed": 21,
+   "failed": 0,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 1,
+   "mod_caps": 1
+  },
+  "deliverables": [
+   "DESIGN.md",
+   "docs/design-md-audit-2026-11.md",
+   "skills/fenix-prototype/SKILL.md",
+   "skills/fenix-new/SKILL.md"
+  ],
+  "downstream_touch": 4,
+  "verify_rounds": 1,
+  "adjudication_signals": [],
+  "adjudication_n": 0,
+  "pick_reason": "绿地=False 验证轮=1 下游=4"
+ },
+ {
+  "group": "S",
+  "name": "add-knowledge-anchor-lint-and-prune",
+  "dir": "2026-11-16-add-knowledge-anchor-lint-and-prune",
+  "date": "2026-11-16",
+  "prefix": "add",
+  "report": {
+   "verdict": "pass",
+   "status": "verified",
+   "passed": 14,
+   "failed": 0,
+   "errors": 0,
+   "product_bug": 0,
+   "n_conclusions": 1
+  },
+  "caps": {
+   "new_caps": 1,
+   "mod_caps": 2
+  },
+  "deliverables": [
+   "core/knowledge.py",
+   "core/knowledge_audit.py",
+   "tests/test_knowledge_anchor_check.py",
+   "agents/knowledge-distill.md",
+   "spec/knowledge/domains/knowledge-atlas/knowledge-atlas-directory.md",
+   "spec/knowledge/domains/knowledge-atlas/knowledge-audit.md",
+   "spec/knowledge/domains/knowledge-atlas/knowledge-retirement-runbook.md",
+   "spec/knowledge/domains/knowledge-atlas/_domain.md",
+   "spec/knowledge/domains/dashboard-platform/v2-data-adapters.md",
+   "spec/knowledge/domains/dashboard-platform/v2-legacy-coexist.md",
+   "spec/knowledge/domains/dashboard-platform/v2-sdk-vendor.md",
+   "spec/knowledge/domains/dashboard-platform/v2-shell-router.md",
+   "spec/knowledge/domains/dashboard-platform/v2-sse-bridge.md",
+   "spec/knowledge/domains/dashboard-platform/_domain.md",
+   "spec/knowledge/adr/ADR-033-v2-frontend-vendored-amis-sdk.md",
+   "spec/knowledge/adr/ADR-038-v2-shell-level-sse-broadcast-bridge.md",
+   "spec/knowledge/adr/ADR-039-v2-adapter-pure-function-data-layer.md",
+   "spec/knowledge/adr/ADR-327-v2-commercial-ui-exception-domain-coexistence.md",
+   "spec/knowledge/adr/ADR-328-v2-mobile-form-breakpoint-single-source-container-level-branch.md",
+   "spec/knowledge/adr/index.md",
+   "spec/knowledge/index.md",
+   "spec/knowledge/log.md",
+   "spec/knowledge/domains/dashboard-frontend/unified-page-title-bar.md",
+   "spec/knowledge/domains/dashboard-frontend/spec-doc-view.md",
+   "spec/knowledge/domains/dashboard-frontend/activities-page.md"
+  ],
+  "downstream_touch": 5,
+  "verify_rounds": 1,
+  "adjudication_signals": [],
+  "adjudication_n": 0,
+  "pick_reason": "绿地=False 验证轮=1 下游=5"
+ }
+]
