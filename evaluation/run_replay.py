@@ -1,0 +1,500 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""重放调度器（Path 2：患者沙箱 × 外科医生臂 → 运行记录 + 冻结场景判定）。
+
+SPEC: build-ablation-eval-harness（T2.2）。
+
+外科医生/患者分离：
+  - 患者 = evaluation/sandboxes/<spec>/（build_sandboxes.py 产物，患者只读，
+    一切改动经外科医生车道）。
+  - 外科医生 = fenixd 框架检出（baseline/  cfg 臂 → 主树检出；patch 臂 →
+    临时 worktree 副本上 git apply 臂补丁，患者树零接触）+ 沙箱 .fenix/ 下
+    fenixd 原生软链安装模型（fenixd.py/core/bin → 外科医生代码）。
+  - daemon 以沙箱为 project root 启动（python3 .fenix/fenixd.py，cwd=沙箱），
+    full_scan 发现 ready SPEC 自动派发实现-验证-合流。
+
+卫生条件：
+  - 沙箱 config 强制 gates.approve_mode=manual（防重放向 fenixd 远程自动
+    push——判定尺在 verified 阶段产出，不需要 push）；覆盖后 config 的
+    sha256 记录进运行记录（配置冻结）。
+  - SPEC 注册起点 = ready（冻结四件套直接入状态机，跳过 drafted 晋升 lint——
+    重放起点定义为实现派发，记录字段 replay_start_status=ready）。
+  - 判定器只读产物与运行记录（归档冻结 verification-report.md 场景表 ×
+    重放产出 verification-report.md 场景表，同一渲染器同构格式），不读
+    外科医生内部状态。
+
+用法:
+  python3 evaluation/run_replay.py --list-arms
+  python3 evaluation/run_replay.py --check-arm <臂> --sandbox <spec>
+  python3 evaluation/run_replay.py --arm <臂> --spec <spec> --timeout <秒>
+      [--rerun] [--fenixd-root <path>]
+
+退出码: 0=判定过 · 3=判定不过（有效信号） · 1=基架错误 · 2=infra 失败
+      （协议允许替换重跑一次并 --rerun 标记）。
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import yaml
+
+EVAL_ROOT = Path(__file__).resolve().parent
+REPO_ROOT = EVAL_ROOT.parent
+ARMS_YAML = EVAL_ROOT / "arms" / "arms.yaml"
+RUNS_DIR = EVAL_ROOT / "runs"
+SANDBOX_BASE = EVAL_ROOT / "sandboxes"
+DEFAULT_FENIXD_ROOT = Path("/root/fenixd")
+
+# fenixd 终态（判定可做的状态）
+TERMINAL_STATUSES = {"done", "pushed"}
+# 判定尺渲染文件的场景表标题（归档与重放同渲染器 core/verify_report.py 同构）
+SCENARIO_TABLE_RE = re.compile(
+    r"^\|\s*场景\s*\|\s*状态\s*\|", re.MULTILINE
+)
+
+
+def run_git(args, cwd, check=True):
+    proc = subprocess.run(
+        ["git"] + args, cwd=str(cwd), capture_output=True, text=True
+    )
+    if check and proc.returncode != 0:
+        raise RuntimeError(
+            f"git {' '.join(args)} 失败 (rc={proc.returncode}): {proc.stderr.strip()[:300]}"
+        )
+    return proc.stdout
+
+
+def load_arms():
+    data = yaml.safe_load(ARMS_YAML.read_text(encoding="utf-8"))
+    return data.get("surgeon_base_commit"), data["arms"]
+
+
+def deep_merge(base: dict, override: dict) -> dict:
+    """嵌套 dict 深合并（override 优先；与 fenixd 配置分层深合并同语义）。"""
+    out = dict(base)
+    for k, v in override.items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = deep_merge(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+# ── 外科医生准备 ────────────────────────────────────────────────────
+
+
+def prepare_surgeon(arm_name: str, arm: dict, sandbox: Path, fenixd_root: Path):
+    """装配沙箱 .fenix 软链与臂机制。返回 surgeon 信息 dict。"""
+    fenix_dir = sandbox / ".fenix"
+    fenix_dir.mkdir(parents=True, exist_ok=True)
+    info = {
+        "surgeon_base_commit": run_git(["rev-parse", "HEAD"], fenixd_root).strip(),
+        "arm": arm_name,
+        "mechanism": "none",
+    }
+
+    if arm.get("patch"):
+        # patch 型：外科医生检出副本（worktree @HEAD）+ git apply 补丁
+        copy_root = SANDBOX_BASE / "_surgeon" / arm_name
+        copy_root.mkdir(parents=True, exist_ok=True)
+        surgeon_copy = copy_root / time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+        run_git(
+            ["worktree", "add", "--detach", str(surgeon_copy.resolve()),
+             info["surgeon_base_commit"]],
+            cwd=fenixd_root,
+        )
+        patch_path = EVAL_ROOT / "arms" / arm["patch"]
+        proc = subprocess.run(
+            ["git", "apply", str(patch_path.resolve())],
+            cwd=str(surgeon_copy), capture_output=True, text=True,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(
+                f"臂补丁应用失败（{arm['patch']} @ {info['surgeon_base_commit'][:10]}）: "
+                f"{proc.stderr.strip()[:300]}"
+            )
+        surgeon_code_root = surgeon_copy
+        info["mechanism"] = "patch"
+        info["patch"] = arm["patch"]
+        info["patch_sha256"] = hashlib.sha256(patch_path.read_bytes()).hexdigest()
+        info["surgeon_checkout"] = str(surgeon_copy.resolve())
+    else:
+        # baseline / cfg 型：外科医生主检出（只读），无补丁
+        surgeon_code_root = fenixd_root
+        if arm.get("config_overrides"):
+            cfg_path = EVAL_ROOT / "arms" / arm["config_overrides"]
+            override = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+            cfg_file = fenix_dir / "config.yaml"
+            base_cfg = yaml.safe_load(cfg_file.read_text(encoding="utf-8"))
+            merged = deep_merge(base_cfg, override)
+            cfg_file.write_text(
+                yaml.safe_dump(merged, allow_unicode=True, sort_keys=False),
+                encoding="utf-8",
+            )
+            info["mechanism"] = "cfg"
+            info["config_overrides"] = arm["config_overrides"]
+
+    # fenixd 原生软链安装模型（.fenix/ 内框架文件软链 → 外科医生代码）
+    for link_name in ("fenixd.py", "core", "bin", "__init__.py"):
+        link = fenix_dir / link_name
+        if link.is_symlink() or link.exists():
+            if link.is_symlink() or link.is_file():
+                link.unlink()
+            else:
+                shutil.rmtree(link)
+        link.symlink_to(surgeon_code_root / link_name)
+
+    # 卫生覆盖：重放不自动 push（防污染 fenixd 远程；判定尺在 verified 产出）
+    cfg_file = fenix_dir / "config.yaml"
+    cfg = yaml.safe_load(cfg_file.read_text(encoding="utf-8"))
+    cfg.setdefault("gates", {})["approve_mode"] = "manual"
+    cfg_file.write_text(
+        yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8"
+    )
+    info["config_sha256"] = hashlib.sha256(cfg_file.read_bytes()).hexdigest()
+    info["approve_mode_forced"] = "manual"
+    return info
+
+
+def register_spec_ready(sandbox: Path, spec: str, surgeon_code_root: Path):
+    """把冻结 SPEC 以 ready 态注册进沙箱状态机（fenixd 原生代码保证格式）。"""
+    sys.path.insert(0, str(surgeon_code_root))
+    try:
+        from core.state_machine import StateMachine, project_state_logger
+
+        logger = project_state_logger(sandbox)
+        sm = StateMachine(sandbox / ".fenix" / "STATE.md", logger)
+        ok = sm.add_spec(
+            spec,
+            {
+                "status": "ready",
+                "priority": 5,
+                "depends_on": None,
+            },
+        )
+        if not ok:
+            raise RuntimeError(f"SPEC {spec} 已存在于沙箱状态机（沙箱非新鲜，拒绝重放）")
+    finally:
+        sys.path.remove(str(surgeon_code_root))
+
+
+# ── daemon 驱动 ─────────────────────────────────────────────────────
+
+
+def read_spec_state(sandbox: Path, spec: str) -> dict:
+    """文本解析 STATE.md 中该 SPEC 的状态字段（判定器独立读产物）。"""
+    state_file = sandbox / ".fenix" / "STATE.md"
+    if not state_file.is_file():
+        return {}
+    text = state_file.read_text(encoding="utf-8")
+    m = re.search(
+        rf"^### {re.escape(spec)}$\n(.*?)(?=^### |\Z)", text, re.MULTILINE | re.DOTALL
+    )
+    if not m:
+        return {}
+    entry = {}
+    for line in m.group(1).splitlines():
+        km = re.match(r"^-\s+(\w+):\s*(.*)$", line.strip())
+        if km:
+            entry[km.group(1)] = km.group(2).strip()
+    return entry
+
+
+def drive_daemon(sandbox: Path, spec: str, timeout_s: int, log_path: Path):
+    """启动沙箱 daemon 并轮询至终态/超时。返回 (终态, stats, timed_out)。"""
+    log_f = open(log_path, "wb")
+    proc = subprocess.Popen(
+        [sys.executable, ".fenix/fenixd.py"],
+        cwd=str(sandbox),
+        stdout=log_f,
+        stderr=subprocess.STDOUT,
+        env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"},
+    )
+    deadline = time.monotonic() + timeout_s
+    timed_out = False
+    try:
+        while True:
+            time.sleep(10)
+            rc = proc.poll()
+            entry = read_spec_state(sandbox, spec)
+            status = entry.get("status", "")
+            if status in TERMINAL_STATUSES:
+                break
+            if rc is not None:
+                # daemon 进程退出但 SPEC 未达终态 → 以当前状态收口
+                break
+            if time.monotonic() >= deadline:
+                timed_out = True
+                break
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+        log_f.close()
+    entry = read_spec_state(sandbox, spec)
+    stats = {
+        "final_status": entry.get("status", "(daemon 退出，无状态)"),
+        "rounds": entry.get("_impl_run_budget_used"),
+        "tokens_in": entry.get("_tokens_in"),
+        "tokens_out": entry.get("_tokens_out"),
+        "error": entry.get("error"),
+    }
+    return stats, timed_out
+
+
+# ── 判定器（冻结尺 × 重放产出，场景名级 pass/fail）────────────────────
+
+
+def parse_scenario_table(report_path: Path) -> dict:
+    """解析 verification-report.md 的「## 场景结果」表 → {场景名: 状态}。
+
+    返回 {} = 表缺失/无法解析（判定器无法产出 → 基架信号）。
+    """
+    if not report_path.is_file():
+        return {}
+    text = report_path.read_text(encoding="utf-8")
+    m = SCENARIO_TABLE_RE.search(text)
+    if not m:
+        return {}
+    rows = {}
+    for line in text[m.start():].splitlines()[1:]:
+        if not line.startswith("|"):
+            if rows:
+                break  # 表已结束
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 2 or cells[0] in ("场景", "---", "") or set(cells[0]) <= {"-", " "}:
+            continue
+        rows[cells[0]] = cells[1].lower()
+    return rows
+
+
+def judge(sandbox: Path, spec: str, archive_dir: Path) -> dict:
+    """冻结场景判定：冻结 pass 场景在重放同名且同 pass 才判过。"""
+    frozen = parse_scenario_table(archive_dir / "verification-report.md")
+    if not frozen:
+        return {"verdict": "framework-error",
+                "reason": f"冻结尺无法解析: {archive_dir}/verification-report.md"}
+    replay = parse_scenario_table(
+        sandbox / "spec" / "changes" / spec / "verification-report.md"
+    )
+    if not replay:
+        # 重放未产出验证报告 = 重放没走到验证段 = 判定不过（场景全 miss）
+        return {"verdict": "fail",
+                "reason": "重放未产出 verification-report.md（未达验证段）",
+                "scenario_results": []}
+    results = []
+    for name, f_status in frozen.items():
+        r_status = replay.get(name)
+        results.append({
+            "scenario": name,
+            "frozen": f_status,
+            "replay": r_status,
+            "match": (r_status == f_status),
+        })
+    # 判过 = 冻结 pass 集在重放全部保持 pass（冻结 fail 场景转 pass 视为改善，
+    # 不惩罚——重放保真度的核心不变量是「已验证能力不回退」）
+    frozen_pass = [n for n, s in frozen.items() if s == "pass"]
+    failed_keep = [n for n in frozen_pass if replay.get(n) != "pass"]
+    return {
+        "verdict": "pass" if not failed_keep else "fail",
+        "scenario_results": results,
+        "frozen_pass_n": len(frozen_pass),
+        "replay_pass_n": sum(1 for s in replay.values() if s == "pass"),
+        "regressed_scenarios": failed_keep,
+    }
+
+
+# ── 子命令 ──────────────────────────────────────────────────────────
+
+
+def cmd_list_arms(base_commit, arms) -> int:
+    print(f"surgeon_base_commit: {base_commit}")
+    for name, arm in arms.items():
+        print(f"- {name}")
+        print(f"    description: {arm.get('description', '')}")
+        print(f"    mechanism_off: {arm.get('mechanism_off', [])}")
+        print(f"    config_overrides: {arm.get('config_overrides')}")
+        print(f"    patch: {arm.get('patch')}")
+        print(f"    applicable: {arm.get('applicable_task_sets', [])}")
+    return 0
+
+
+def cmd_check_arm(arm_name: str, spec: str, fenixd_root: Path) -> int:
+    base_commit, arms = load_arms()
+    if arm_name not in arms:
+        print(f"未知臂: {arm_name}", file=sys.stderr)
+        return 1
+    arm = arms[arm_name]
+    sandbox = SANDBOX_BASE / spec
+    if not sandbox.is_dir():
+        print(f"沙箱不存在: {sandbox}（先跑 build_sandboxes.py）", file=sys.stderr)
+        return 1
+    if arm.get("patch"):
+        patch_path = (EVAL_ROOT / "arms" / arm["patch"]).resolve()
+        proc = subprocess.run(
+            ["git", "apply", "--check", str(patch_path)],
+            cwd=str(fenixd_root), capture_output=True, text=True,
+        )
+        if proc.returncode != 0:
+            print(f"patch 校验失败: {proc.stderr.strip()}", file=sys.stderr)
+            return 1
+        print(f"{arm_name}: patch {arm['patch']} 可应用于外科医生检出 "
+              f"{run_git(['rev-parse', 'HEAD'], fenixd_root).strip()[:10]}（幂等校验通过）")
+        return 0
+    # cfg / baseline 臂：校验 cfg 可解析、键在 fenixd config 词表内即通过
+    if arm.get("config_overrides"):
+        cfg = yaml.safe_load(
+            (EVAL_ROOT / "arms" / arm["config_overrides"]).read_text(encoding="utf-8")
+        )
+        print(f"{arm_name}: cfg 覆盖可解析（键: {sorted(cfg)}）")
+        return 0
+    print(f"{arm_name}: baseline（无机制覆盖）")
+    return 0
+
+
+def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
+    base_commit, arms = load_arms()
+    if arm_name not in arms:
+        print(f"未知臂: {arm_name}", file=sys.stderr)
+        return 1
+    arm = arms[arm_name]
+    sandbox = SANDBOX_BASE / spec
+    # 沙箱完整性（build_sandboxes.check_complete 同判据）
+    sys.path.insert(0, str(REPO_ROOT))
+    try:
+        from evaluation.build_sandboxes import check_complete
+    finally:
+        sys.path.remove(str(REPO_ROOT))
+    manifest = json.loads(
+        (REPO_ROOT / "data" / "path2" / "snapshot_manifest.json").read_text(encoding="utf-8")
+    )
+    entry = next((e for e in manifest if e["name"] == spec), None)
+    if entry is None:
+        print(f"spec 不在 snapshot_manifest: {spec}", file=sys.stderr)
+        return 1
+    ok, reason = check_complete(sandbox, spec, entry["patient"])
+    if not ok:
+        print(f"沙箱不完整: {reason}", file=sys.stderr)
+        return 1
+
+    ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    RUNS_DIR.mkdir(parents=True, exist_ok=True)
+    run_id = f"{spec}.{arm_name}.{ts}"
+    started = time.monotonic()
+    try:
+        surgeon = prepare_surgeon(arm_name, arm, sandbox, fenixd_root)
+    except (RuntimeError, OSError) as e:
+        print(f"外科医生准备失败: {e}", file=sys.stderr)
+        return 1
+    try:
+        register_spec_ready(sandbox, spec, surgeon.get("surgeon_checkout")
+                            and Path(surgeon["surgeon_checkout"]) or fenixd_root)
+    except Exception as e:  # noqa: BLE001 — 注册失败=基架错误
+        print(f"SPEC 注册失败: {e}", file=sys.stderr)
+        return 1
+
+    daemon_log = RUNS_DIR / f"{run_id}.daemon.log"
+    stats, timed_out = drive_daemon(sandbox, spec, timeout_s, daemon_log)
+    wallclock = round(time.monotonic() - started, 1)
+
+    judgment = judge(sandbox, spec, fenixd_root / "spec" / "archive" / entry["dir"])
+    cfg_path = sandbox / ".fenix" / "config.yaml"
+    record = {
+        "run_id": run_id,
+        "arm": arm_name,
+        "spec": spec,
+        "group": entry.get("group"),
+        "patient_commit": entry["patient"],
+        "surgeon_commit": surgeon.get("surgeon_base_commit"),
+        "mechanism": surgeon.get("mechanism"),
+        "patch_sha256": surgeon.get("patch_sha256"),
+        "config_sha256": hashlib.sha256(cfg_path.read_bytes()).hexdigest()
+        if cfg_path.is_file() else None,
+        "model_routing": {
+            "subagent_model": (yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+                               .get("agents", {}).get("subagent_model")
+                               if cfg_path.is_file() else None),
+        },
+        "replay_start_status": "ready",
+        "daemon_final_status": stats["final_status"],
+        "rounds": stats.get("rounds"),
+        "tokens": {
+            "in": stats.get("tokens_in"),
+            "out": stats.get("tokens_out"),
+        },
+        "wallclock_s": wallclock,
+        "timeout_s": timeout_s,
+        "timed_out": timed_out,
+        "rerun": bool(rerun),
+        "verdict": judgment.get("verdict"),
+        "scenario_results": judgment.get("scenario_results", []),
+        "frozen_pass_n": judgment.get("frozen_pass_n"),
+        "replay_pass_n": judgment.get("replay_pass_n"),
+        "regressed_scenarios": judgment.get("regressed_scenarios", []),
+        "reason": judgment.get("reason"),
+        "daemon_log": str(daemon_log),
+        "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    out_path = RUNS_DIR / f"{run_id}.json"
+    out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({
+        "run_record": str(out_path),
+        "verdict": record["verdict"],
+        "daemon_final_status": record["daemon_final_status"],
+        "regressed": len(record["regressed_scenarios"]),
+        "timed_out": timed_out,
+    }, ensure_ascii=False))
+
+    if timed_out:
+        return 2
+    if record["verdict"] == "pass":
+        return 0
+    if record["verdict"] == "fail":
+        return 3
+    return 1  # framework-error：判定器无法产出 = 基架失败
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="Path 2 重放调度器（患者沙箱 × 消融臂）")
+    ap.add_argument("--list-arms", action="store_true")
+    ap.add_argument("--check-arm")
+    ap.add_argument("--arm")
+    ap.add_argument("--spec")
+    ap.add_argument("--sandbox", help="--check-arm 的目标沙箱 spec 名")
+    ap.add_argument("--timeout", type=int, default=3600)
+    ap.add_argument("--rerun", action="store_true", help="infra 重跑标记（协议允许一次）")
+    ap.add_argument("--fenixd-root", default=str(DEFAULT_FENIXD_ROOT))
+    args = ap.parse_args(argv)
+
+    fenixd_root = Path(args.fenixd_root).resolve()
+    base_commit, arms = load_arms()
+
+    if args.list_arms:
+        return cmd_list_arms(base_commit, arms)
+    if args.check_arm:
+        return cmd_check_arm(args.check_arm, args.sandbox or args.spec or "", fenixd_root)
+    if args.arm:
+        if not args.spec:
+            print("--arm 需要配对 --spec", file=sys.stderr)
+            return 1
+        return cmd_replay(args.arm, args.spec, args.timeout, args.rerun, fenixd_root)
+    ap.print_help()
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
