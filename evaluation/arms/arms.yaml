@@ -1,0 +1,82 @@
+# arms.yaml — 消融臂唯一事实源（SPEC: build-ablation-eval-harness T2.1）
+#
+# 制作说明：
+#   - patch 型臂在 fenixd 外科医生检出（surgeon_base_commit 钉扎）上制作，
+#     制作方式 = 精确字符串替换 → git diff 导出 → git checkout 还原主树；
+#   - 每个 patch 制作后做「双向幂等校验」：未应用态 `git apply --check` PASS
+#     → 应用 → `git apply --check -R` PASS → 反向还原 → 再次 `git apply --check`
+#     PASS（应用-还原-再应用零残留，主树 core/ 无 dirty 残留）；
+#   - patch 应用后 `python3 -m py_compile` 全部通过（语法级验证）；
+#   - cfg 型臂为 YAML 深合并片段，由 run_replay.py 合并进沙箱 .fenix/config.yaml。
+#
+# 幂等校验记录（2026-12-04，fenixd HEAD = c7bb477bf1792e3a2c24776471714a084bce8e86）：
+#   wo_attribution.patch   sha256=e063b3af4330df6b437204373a9fab84ef7c1a3c7dae326d8aefa2cb32ec2a67  forward=PASS reverse=PASS forward_again=PASS
+#   wo_verify_engine.patch sha256=4820437f1bfb147b6e6a487b6a838d2597c82d606662401da265912c3c9425a4  forward=PASS reverse=PASS forward_again=PASS
+#   wo_distill.patch       sha256=9dbe8e602694f2951ddbf677103213fe99a437e0d0519842dcc9f88a710bb1e3  forward=PASS reverse=PASS forward_again=PASS
+
+version: 1
+surgeon_base_commit: c7bb477bf1792e3a2c24776471714a084bce8e86
+
+arms:
+  baseline:
+    description: 无消融——外科医生原样驱动（对照组）
+    mechanism_off: []
+    config_overrides: null
+    patch: null
+    applicable_task_sets: [全部 60]
+
+  wo_attribution:
+    description: 关闭 planner-judge 四分类归因——退化为二元 pass/fail，撤销证据要件门
+    mechanism_off: [judge 四分类归因, 证据要件门, 逐断言归因门, 分类-状态强制映射]
+    config_overrides: null
+    patch: wo_attribution.patch
+    patch_target: core/verdict_check.py
+    patch_semantics: >-
+      validate_report 直通 ok=True（撤销 classification/evidence 硬门）、
+      triage_violation 恒 None（撤销逐断言归因门）、
+      enforce_status_mapping 不再强制改写（撤销 product-bug/test-defect→failed 映射）。
+      归因输出退化为场景级二元 pass/fail。
+    applicable_task_sets: [R/A 组 20（归因可度量集）]
+
+  wo_verify_engine:
+    description: 关闭零 LLM 确定性验证引擎——场景执行强制走 LLM 判定路径
+    mechanism_off: [零 LLM 验证引擎（verify_engine 三步管线）]
+    config_overrides: null
+    patch: wo_verify_engine.patch
+    patch_target: core/pm_engine/engine.py
+    patch_semantics: >-
+      _run_verification_pipeline 中 use_new_flow = False（原
+      _get_config("agents.use_new_verifier", True)），等价于把
+      agents.use_new_verifier 强制为 False，场景执行走 legacy LLM 判定路径。
+    applicable_task_sets: [全部 Path 2 重放任务]
+
+  wo_regression:
+    description: 关闭回归闸门（下游触碰后的回归验证）
+    mechanism_off: [admin.regression 回归闸门]
+    config_overrides: wo_regression.cfg
+    patch: null
+    cfg_semantics: admin.regression.enabled=false
+    applicable_task_sets: [有下游触碰任务]
+
+  wo_distill:
+    description: 关闭归档蒸馏（pushed 交付确认点的知识蒸馏派发）
+    mechanism_off: [知识蒸馏派发（approve_push 单点 dispatch_distill）]
+    config_overrides: null
+    patch: wo_distill.patch
+    patch_target: core/pm_engine/engine.py
+    patch_semantics: >-
+      approve_push 中蒸馏派发调用替换为 no-op（_ = distill），pushed 落账后
+      不再派发知识蒸馏（move-distill-trigger-to-push 单点摘除）。
+    applicable_task_sets: [knowledge_n>0 的 18 条 Path 2（按 snapshot_manifest 实测）]
+
+  vanilla_fasttrack:
+    description: 派发 vanilla 单线形态——关闭并行出题与 spec-review 车道
+    mechanism_off: [并行出题车道（verify.parallel_planning）, spec-review 车道（gates.spec_review_mode）]
+    config_overrides: vanilla_fasttrack.cfg
+    patch: null
+    cfg_semantics: >-
+      gates.spec_review_mode=never（spec-review 车道完全关闭）+
+      verify.parallel_planning=false（并行出题车道关闭）。fast-track 模式本身由
+      .spec.yaml mode 字段逐 SPEC 声明（无全局强制键），本 cfg 按任务书定义
+      削除 full 模式两条并行化/评审车道逼近 vanilla 单线派发形态。
+    applicable_task_sets: [全部]
