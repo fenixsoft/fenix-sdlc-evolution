@@ -5,3 +5,4 @@
 > backfill/lint），时间随真相源人类可读惯例走本地时区。unix 工具可按日期
 > 前缀 grep；历史行禁删改。
 ## [2026-12-04 22:55 UTC+8] distill | build-ablation-eval-harness（第 2 轮，自动提交落库）
+## [2026-12-04 22:55 UTC+8] lint | audit 体检（修 0 / 转写 0 / 待人工 4 / 过 9）
