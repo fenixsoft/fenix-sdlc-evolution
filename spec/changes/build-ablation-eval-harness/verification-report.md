@@ -1,35 +1,22 @@
 # 验证报告：build-ablation-eval-harness
 
-> ⚠️ 本报告由框架于 2026-12-04T12:41:07Z 自动合成（裁决 Agent 未写报告，已由框架合成），内容为结构化验证产物（report.json / .fenix-run-result.json）的忠实渲染。
-> 报告时效标记（判定本报告是否属上一轮）：合成源轮次指纹：report.json@2026-12-04T12:39:46.927739+00:00+run-result@mtime1796388062856495353
+> ⚠️ 本报告由框架于 2026-12-04T14:45:56Z 自动合成（裁决 Agent 未写报告，已由框架合成），内容为结构化验证产物（report.json / .fenix-run-result.json）的忠实渲染。
+> 报告时效标记（判定本报告是否属上一轮）：合成源轮次指纹：report.json@2026-12-04T14:45:41.721738+00:00+run-result@mtime1796395555108389997
 
-## 结论：❌ 未通过（Bug Found）
+## 结论：✅ 通过（verified）
 
-**状态：bug-found — 18/19 场景通过，1 失败，0 错误（1 个真实产品 Bug）**
+**状态：verified — 19/19 场景通过，0 失败，0 错误（全部场景通过）**
 
-19 场景全部实跑：18 pass、1 fail。唯一失败 aggregate-malformed-record-tolerated 为 product-bug（major）：aggregate_metrics.py load_runs 缺必填字段校验，坏记录被静默计入 metrics（total_runs 虚增、unknown 幽灵臂、无 stderr 警告），违反其 docstring 与 tasks.md 4.1 的『跳过+警告』契约；确定性缺陷，源码行引用即证，免复现。其余 18 场景含 4 重放/2 SWE-bench 冒烟格、构建/臂/异常路径/文档核验全过。
+全绿快道: 19/19 场景通过、0 失败 0 警告——无分类对象，跳过 judge 机械 verified
 
 | 指标 | 数量 |
 | --- | --- |
-| 通过 | 18 |
-| 失败 | 1 |
+| 通过 | 19 |
+| 失败 | 0 |
 | 错误 | 0 |
-| 产品 Bug | 1 |
+| 产品 Bug | 0 |
 | 本链增量 Token（输入） | 5.39M |
 | 本链增量 Token（输出） | 0.14M |
-
-
-## 真实产品 Bug
-
-### BUG-01（severity=major）· output_match
-
-- 关联场景：aggregate-malformed-record-tolerated
-- 描述：aggregate_metrics.py 坏记录容错契约未实现：缺必填字段的坏记录被静默计入 total_runs 并落 unknown 臂，既不跳过也无 stderr 警告，污染 P0 度量的运行清单与臂分布
-- 根因：load_runs（evaluation/aggregate_metrics.py:47-54）仅校验 JSON 可解析且为 dict，未按模块 docstring 第30行『字段缺失/非法时跳过并 stderr 警告』承诺校验必填字段；缺字段记录一路流入 spec_level（arm 缺失落 unknown，第74行）与 period 汇总 total_runs
-- 证据（场景 aggregate-malformed-record-tolerated 结构化证据，引用）：
-  - failed_assertions: [{"type": "output_match", "selector": "regex 警告关键词（warn/skip/跳过/缺失/broken 等）", "expected": "stderr 含坏记录跳过警告", "actual": "组合输出无任何警告关键词：{\"out\": \"/tmp/tmp.sd5GhZHpkj/out.json\", \"total_runs\": 2, \"arms\": [\"swe-baseline\", \"unknown\"]}——坏记录被计入 total_runs=2 并落 unknown 臂，证明未跳过"}]
-  - screenshots: []
-  - first_failed_step: 步骤1(tolerant): 聚合器对缺必填字段坏记录 {"broken":...} 静默放行——无 stderr 警告且计入运行清单（tasks.md 4.1 要求跳过+警告）
 
 
 ## 场景结果
@@ -51,17 +38,10 @@
 | swebench-unknown-instance-rejected | 异常路径：--instance 传入不存在的实例 id，执行器必须在环境装配前显式失败（退出码非 0），不产生运行记录。（出处: tasks.md 3.1） | pass | 0/2 | - |
 | aggregate-metrics-p0-fields | 度量聚合器 P0 输出：runs/ 已有运行记录时 --runs evaluation/runs --out evaluation/metrics.json 退出码 0；metrics.json 递归含 SPEC 级 P0 字段（first_pass_rate/rework_loop_tokens/attribution_dist/breaker_rate）与运行清单计数字段。（出处: specs.md 场景 6 前半；tasks.md 4.1） | pass | 0/5 | - |
 | aggregate-empty-runs-dir-rejected | 异常路径：对空 runs 目录聚合必须退出码非 0 且输出明确错误，不产出静默空指标。（出处: specs.md 场景 6 后半；tasks.md 4.1） | pass | 0/3 | - |
-| aggregate-malformed-record-tolerated | 坏记录容错：runs 目录混入一条缺字段坏记录（连同一条好记录），聚合器跳过坏记录并 stderr 警告、整体退出码 0 且产出 metrics JSON，不得因单条坏记录崩溃。（出处: tasks.md 4.1） | failed（已修正） | 1/3 | product-bug |
+| aggregate-malformed-record-tolerated | 坏记录容错：runs 目录混入一条缺字段坏记录（连同一条好记录），聚合器跳过坏记录并 stderr 警告、整体退出码 0 且产出 metrics JSON，不得因单条坏记录崩溃。（出处: tasks.md 4.1） | pass | 0/3 | - |
 | bootstrap-demo-deterministic | bootstrap 统计工具自校验：--demo 输出配对 bootstrap（B=10000）均值差点估计与 95% CI；同一输入连续两次运行输出逐字节一致（固定种子）；文件头注释含预注册判定规则（fast-track 降级）与 B=10000。（出处: specs.md 场景 7；tasks.md 4.2） | pass | 0/5 | - |
 | smoke-report-four-cells | 冒烟报告入库核验：evaluation/smoke_report.md 存在，含 4 个冒烟格（2 重放 + 2 SWE-bench）各自成败/判定/token/wallclock、判定一致性核对与基架缺陷清单；evaluation/runs/ 下 ≥4 条运行记录佐证。（出处: specs.md 场景 8；tasks.md 5.1；依赖 4 个冒烟运行场景） | pass | 0/9 | - |
 | readme-docs-finalized | README 与双文档定稿核验：evaluation/README.md 含 5 模块表、退出码约定与消融臂表；docs/help/guides/ablation-protocol.md 含臂/bootstrap CI 协议内容；docs/help/reference/metrics-dictionary.md 含 4 个 P0 字段字典条目。（出处: tasks.md 5.2；proposal.md Modified Capabilities） | pass | 0/7 | - |
-
-
-## 断言级豁免清单
-
-以下失败断言被归类为非产品缺陷（不记产品 Bug），逐条列出供人工复核豁免是否掩盖真实缺陷（场景级一句话归因不足以复核）。
-
-无非 product-bug 的被豁免失败断言。
 
 ## 本轮场景集变更
 
