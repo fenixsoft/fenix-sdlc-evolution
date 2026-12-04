@@ -27,6 +27,8 @@ REPORT_CONCLUSION = re.compile(r'##+ 结论：(.+)')
 REPORT_STATUS = re.compile(r'\*\*状态[:：]\s*([^*]+?)\s*(?:—.*)?\*\*')
 COUNT = lambda label: re.compile(r'\|\s*' + label + r'\s*\|\s*(\d+)\s*\|')
 RUN_FILE = re.compile(r'^(?P<spec>.+?)-\d{6,}(?:-\d+)?\.jsonl$')
+# 结论行中的失败/否定形态：Python 子串语义下 '通过' in '未通过' 为 True，判定必须先于 pass 分支
+NEGATIVE_FORMS = ('未通过', '未全部通过', '未能通过', '❌')
 
 
 def parse_report(spec_dir):
@@ -37,8 +39,19 @@ def parse_report(spec_dir):
     text = rp.read_text(encoding='utf-8', errors='ignore')
     conclusions = REPORT_CONCLUSION.findall(text)
     statuses = REPORT_STATUS.findall(text)
-    verdict = 'pass' if conclusions and ('✅' in conclusions[-1] or '通过' in conclusions[-1]) else (
-        'env' if any('环境' in c for c in conclusions) else ('fail' if conclusions else 'unknown'))
+    # 否定感知判定：先匹配失败形态（含否定词判 fail；env 相关否定落 env），再匹配 ✅/通过 判 pass，
+    # 避免「❌ N 场景未通过」这类结论因「通过」子串命中被误判为 pass
+    last = conclusions[-1] if conclusions else ''
+    if not conclusions:
+        verdict = 'unknown'
+    elif any(w in last for w in NEGATIVE_FORMS):
+        verdict = 'env' if '环境' in last else 'fail'
+    elif '✅' in last or '通过' in last:
+        verdict = 'pass'
+    elif any('环境' in c for c in conclusions):
+        verdict = 'env'
+    else:
+        verdict = 'fail'
     status = statuses[-1].strip() if statuses else ''
     def c(label, text=text):
         m = COUNT(label).findall(text)
@@ -103,17 +116,9 @@ def load_ledger(path, spec_field='spec'):
     return table
 
 
-def count_runs(spec):
-    """runs/archive 中该 spec 的派发轮数"""
-    d = FENIXD / '.fenix' / 'runs' / 'archive'
-    if not d.exists():
-        return 0
-    n = 0
-    for f in d.iterdir():
-        m = RUN_FILE.match(f.name)
-        if m and m.group('spec') == spec:
-            n += 1
-    return n
+def count_runs(spec, runs_index):
+    """runs/archive 中该 spec 的派发轮数（main 预建 {spec: count} 索引后查表）"""
+    return runs_index.get(spec, 0)
 
 
 def verify_rounds(spec):
@@ -131,6 +136,15 @@ def main():
     arbiter = load_ledger(FENIXD / '.fenix' / 'arbiter_ledger.jsonl')
     dispute = load_ledger(FENIXD / '.fenix' / 'dispute_audits.jsonl')
     admin = load_ledger(FENIXD / '.fenix' / 'admin_alerts_archive.jsonl')
+
+    # 一次遍历 runs/archive 建 {spec: 派发轮数} 索引，避免每个 spec 全量重扫目录（O(规格数 × 归档文件数)）
+    runs_index = defaultdict(int)
+    runs_dir = FENIXD / '.fenix' / 'runs' / 'archive'
+    if runs_dir.exists():
+        for f in runs_dir.iterdir():
+            m = RUN_FILE.match(f.name)
+            if m:
+                runs_index[m.group('spec')] += 1
 
     # 交付路径 → 出现过该路径的全部 spec（下游触碰分析）
     path_owners = defaultdict(list)
@@ -151,7 +165,7 @@ def main():
             'report': rep,
             'caps': caps,
             'deliverables': paths,
-            'run_count': count_runs(name),
+            'run_count': count_runs(name, runs_index),
             'verify_rounds': verify_rounds(name),
             'arbiter': arbiter.get(name, []),
             'dispute': dispute.get(name, []),
