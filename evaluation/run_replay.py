@@ -57,10 +57,10 @@ DEFAULT_FENIXD_ROOT = Path("/root/fenixd")
 
 # fenixd 终态（判定可做的状态）
 TERMINAL_STATUSES = {"done", "pushed"}
-# 判定尺渲染文件的场景表标题（归档与重放同渲染器 core/verify_report.py 同构）
-SCENARIO_TABLE_RE = re.compile(
-    r"^\|\s*场景\s*\|\s*状态\s*\|", re.MULTILINE
-)
+# 判定尺渲染文件的场景表标题（归档与重放同渲染器 core/verify_report.py 同构；
+# 冒烟实测渲染器有两代表头——3 列「场景|状态|失败断言」与 5 列
+# 「场景|描述|状态|失败断言|分类」，状态列位置须从表头行动态探测）
+SCENARIO_TABLE_RE = re.compile(r"^\|\s*场景\s*\|", re.MULTILINE)
 
 
 def run_git(args, cwd, check=True):
@@ -261,7 +261,9 @@ def drive_daemon(sandbox: Path, spec: str, timeout_s: int, log_path: Path):
 def parse_scenario_table(report_path: Path) -> dict:
     """解析 verification-report.md 的「## 场景结果」表 → {场景名: 状态}。
 
-    返回 {} = 表缺失/无法解析（判定器无法产出 → 基架信号）。
+    状态列从表头行动态探测（两代渲染器表头列数不同）；未找到状态列时
+    退化取第 2 列（3 列布局）。返回 {} = 表缺失/无法解析（判定器无法
+    产出 → 基架信号）。
     """
     if not report_path.is_file():
         return {}
@@ -269,16 +271,24 @@ def parse_scenario_table(report_path: Path) -> dict:
     m = SCENARIO_TABLE_RE.search(text)
     if not m:
         return {}
+    lines = text[m.start():].splitlines()
+    # 表头行探测状态列索引（冒烟实测：3 列=idx1，5 列=idx2）
+    header_cells = [c.strip() for c in lines[0].strip().strip("|").split("|")]
+    state_idx = header_cells.index("状态") if "状态" in header_cells else 1
     rows = {}
-    for line in text[m.start():].splitlines()[1:]:
+    for line in lines[1:]:
         if not line.startswith("|"):
             if rows:
                 break  # 表已结束
             continue
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) < 2 or cells[0] in ("场景", "---", "") or set(cells[0]) <= {"-", " "}:
+        if (
+            len(cells) <= state_idx
+            or cells[0] in ("场景", "---", "")
+            or set(cells[0]) <= {"-", " "}
+        ):
             continue
-        rows[cells[0]] = cells[1].lower()
+        rows[cells[0]] = cells[state_idx].lower()
     return rows
 
 
@@ -468,6 +478,51 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
     return 1  # framework-error：判定器无法产出 = 基架失败
 
 
+def cmd_rejudge(run_record_path: str, fenixd_root: Path) -> int:
+    """对既有运行记录重跑判定器（判定器独立复跑：只读沙箱产物与归档尺，
+    不重跑 daemon）。修正记录写 <run_id>.rejudge.json。"""
+    src = Path(run_record_path)
+    if not src.is_file():
+        print(f"运行记录不存在: {src}", file=sys.stderr)
+        return 1
+    rec = json.loads(src.read_text(encoding="utf-8"))
+    spec, arm = rec["spec"], rec["arm"]
+    manifest = json.loads(
+        (REPO_ROOT / "data" / "path2" / "snapshot_manifest.json").read_text(encoding="utf-8")
+    )
+    entry = next((e for e in manifest if e["name"] == spec), None)
+    if entry is None:
+        print(f"spec 不在 snapshot_manifest: {spec}", file=sys.stderr)
+        return 1
+    sandbox = SANDBOX_BASE / spec
+    if not sandbox.is_dir():
+        print(f"沙箱不存在: {sandbox}", file=sys.stderr)
+        return 1
+    judgment = judge(sandbox, spec, fenixd_root / "spec" / "archive" / entry["dir"])
+    out = {
+        "rejudge_of": rec["run_id"],
+        "arm": arm,
+        "spec": spec,
+        "original_verdict": rec.get("verdict"),
+        "original_reason": rec.get("reason"),
+        "verdict": judgment.get("verdict"),
+        "reason": judgment.get("reason"),
+        "frozen_pass_n": judgment.get("frozen_pass_n"),
+        "replay_pass_n": judgment.get("replay_pass_n"),
+        "regressed_scenarios": judgment.get("regressed_scenarios", []),
+        "rejudged_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    out_path = src.with_name(f"{rec['run_id']}.rejudge.json")
+    out_path.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({
+        "rejudge_record": str(out_path),
+        "original_verdict": out["original_verdict"],
+        "verdict": out["verdict"],
+        "reason": (out["reason"] or "")[:80],
+    }, ensure_ascii=False))
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Path 2 重放调度器（患者沙箱 × 消融臂）")
     ap.add_argument("--list-arms", action="store_true")
@@ -477,6 +532,7 @@ def main(argv=None) -> int:
     ap.add_argument("--sandbox", help="--check-arm 的目标沙箱 spec 名")
     ap.add_argument("--timeout", type=int, default=3600)
     ap.add_argument("--rerun", action="store_true", help="infra 重跑标记（协议允许一次）")
+    ap.add_argument("--rejudge", help="对既有运行记录重跑判定器（不重跑 daemon）")
     ap.add_argument("--fenixd-root", default=str(DEFAULT_FENIXD_ROOT))
     args = ap.parse_args(argv)
 
@@ -485,6 +541,8 @@ def main(argv=None) -> int:
 
     if args.list_arms:
         return cmd_list_arms(base_commit, arms)
+    if args.rejudge:
+        return cmd_rejudge(args.rejudge, fenixd_root)
     if args.check_arm:
         return cmd_check_arm(args.check_arm, args.sandbox or args.spec or "", fenixd_root)
     if args.arm:

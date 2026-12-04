@@ -39,6 +39,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -92,7 +93,9 @@ def repo_cache(repo: str) -> Path:
 
 
 def checkout_base(cache: Path, sandbox: Path, base_commit: str):
+    """base 检出（rerun 语义：已存在沙箱删除重建，保证从 base 出发）。"""
     if sandbox.exists():
+        shutil.rmtree(sandbox, ignore_errors=True)
         run(["git", "worktree", "prune"], cwd=cache, check=False)
     sandbox.parent.mkdir(parents=True, exist_ok=True)
     run(["git", "worktree", "add", "--detach", str(sandbox.resolve()), base_commit],
@@ -228,15 +231,30 @@ def apply_test_patch(sandbox: Path, instance: dict) -> bool:
 
 
 def _parse_pytest_verbose(out: str) -> list:
-    """pytest -v 输出 → [{path, class, func, status}]（只收带状态后缀的行）。"""
+    """pytest -v 输出 → [{path, class, func, status}]。
+
+    兼容两种形态（冒烟 django 实测）：
+      逐行 verbose: "<path>::<Class>::<func> PASSED|FAILED|ERROR|SKIPPED"
+      短摘要行:     "PASSED|FAILED|ERROR <path>::<Class>::<func>"（无后缀形态）
+    """
     rows = []
     for line in out.splitlines():
-        m = re.match(r"^([\w/\.]+\.py)::(?:([\w\.]+)::)?([\w\.]+)\s+(PASSED|FAILED|ERROR|SKIPPED|XFAIL)\b", line.strip())
-        if m:
-            rows.append({
-                "path": m.group(1), "cls": m.group(2) or "",
-                "func": m.group(3), "status": m.group(4).lower(),
-            })
+        s = line.strip()
+        m = re.match(
+            r"^([\w/\.]+\.py)::(?:([\w\.]+)::)?([\w\.]+)\s+"
+            r"(PASSED|FAILED|ERROR|SKIPPED|XFAIL)\b", s)
+        if not m:
+            m = re.match(
+                r"^(PASSED|FAILED|ERROR|SKIPPED|XFAIL)\s+"
+                r"([\w/\.]+\.py)::(?:([\w\.]+)::)?([\w\.]+)\s*$", s)
+            if m:
+                g = m.groups()
+                rows.append({"path": g[1], "cls": g[2] or "",
+                             "func": g[3], "status": g[0].lower()})
+                continue
+            continue
+        rows.append({"path": m.group(1), "cls": m.group(2) or "",
+                     "func": m.group(3), "status": m.group(4).lower()})
     return rows
 
 
@@ -270,9 +288,15 @@ def judge(py: str, sandbox: Path, instance: dict, timeout: int) -> dict:
         raise RuntimeError("test_patch 应用失败")
     f2p = json.loads(instance["FAIL_TO_PASS"])
     p2p = json.loads(instance["PASS_TO_PASS"])
+    # 仓库级测试环境（冒烟 django 实测缺陷修复）：Django 仓测试需要官方
+    # settings 模块（tests/test_sqlite.py）；-v 必须带且不得叠加 -q（-q 会
+    # 吞掉逐行 verbose 状态行，只剩无后缀摘要行）。
+    env = dict(os.environ)
+    if (sandbox / "tests" / "test_sqlite.py").is_file():
+        env.setdefault("DJANGO_SETTINGS_MODULE", "tests.test_sqlite")
     proc = subprocess.run(
-        [py, "-m", "pytest", "-v", "--tb=no", "-q", "-p", "no:cacheprovider", *test_files],
-        cwd=str(sandbox), capture_output=True, text=True, timeout=timeout,
+        [py, "-m", "pytest", "-v", "--tb=no", "-p", "no:cacheprovider", *test_files],
+        cwd=str(sandbox), capture_output=True, text=True, timeout=timeout, env=env,
     )
     rows = _parse_pytest_verbose(proc.stdout)
 

@@ -217,6 +217,14 @@ def build_config(entry, sandbox: Path, fenixd_root: Path, manifest_path: Path):
     cfg.setdefault("worktree", {})["base_dir"] = os.path.join(
         sandbox_abs, ".claude", "worktrees"
     )
+    # 沙箱卫生覆盖（基架级，非臂语义）：关闭与重放无关的 admin 周期任务
+    # （code-review/self-review/code_review_fix 在沙箱 daemon 里周期派发会
+    # 抢占重放窗口与 token——冒烟探针实锤：9 分钟窗口内 admin 跑了完整一轮
+    # code-review run）。臂语义覆盖由 run_replay 的 cfg 臂负责，此处不涉臂。
+    cfg.setdefault("admin", {})["enabled"] = False
+    cfg["admin"].setdefault("code_review", {})["enabled"] = False
+    cfg["admin"].setdefault("code_review_fix", {})["enabled"] = False
+    cfg["admin"].setdefault("self_review", {})["enabled"] = False
     ev = cfg.setdefault("evaluation", {})
     if not isinstance(ev, dict):
         ev = cfg["evaluation"] = {}
@@ -260,12 +268,23 @@ def build_one(entry, fenixd_root: Path, manifest_path: Path, force: bool):
         return {"spec": name, "status": "skipped", "reason": "已存在且完整"}
     if sandbox.exists():
         remove_sandbox(sandbox, fenixd_root)
-    # 患者检出：git worktree add --detach @父提交
+    # 患者检出：git worktree add --detach @父提交。force 重建时序下主仓
+    # worktree 注册可能残留（prune 后短窗内仍可见），失败补 prune 重试一次。
     sandbox.parent.mkdir(parents=True, exist_ok=True)
-    run_git(
-        ["worktree", "add", "--detach", str(sandbox.resolve()), patient],
-        cwd=str(fenixd_root),
-    )
+    try:
+        run_git(
+            ["worktree", "add", "--detach", str(sandbox.resolve()), patient],
+            cwd=str(fenixd_root),
+        )
+    except RuntimeError:
+        subprocess.run(
+            ["git", "worktree", "prune"], cwd=str(fenixd_root), capture_output=True
+        )
+        time.sleep(0.5)
+        run_git(
+            ["worktree", "add", "--detach", str(sandbox.resolve()), patient],
+            cwd=str(fenixd_root),
+        )
     try:
         copy_four_pieces(
             fenixd_root / "spec" / "archive" / entry["dir"],
