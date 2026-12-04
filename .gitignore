@@ -25,4 +25,5 @@ __pycache__/
 # evaluation 运行时产物（不入库）
 evaluation/sandboxes/
 evaluation/runs/
+evaluation/metrics.json
 .fenix-run-result.json
