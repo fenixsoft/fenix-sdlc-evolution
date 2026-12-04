@@ -7,3 +7,4 @@
 ## [2026-12-04 22:55 UTC+8] distill | build-ablation-eval-harness（第 2 轮，自动提交落库）
 ## [2026-12-04 22:55 UTC+8] lint | audit 体检（修 0 / 转写 0 / 待人工 4 / 过 9）
 ## [2026-12-05 00:01 UTC+8] lint | audit 体检（修 0 / 转写 0 / 待人工 4 / 过 9）
+## [2026-12-05 02:00 UTC+8] distill | add-evaluation-regression-suite（第 1 轮，自动提交落库）
