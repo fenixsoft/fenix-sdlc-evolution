@@ -59,4 +59,4 @@
 ## 5. 冒烟验证与文档定稿
 
 - [x] 5.1 执行冒烟 4 格并编写 `evaluation/smoke_report.md`：Path 2 = S 组 `evo-align-codefix-skip-reason-enum` 与 R 组 `fix-provider-transient-backoff` 各跑 baseline 一次；Path 1 = `django__django-15863` 与 `sympy__sympy-23950` 各跑 baseline 一次。报告记录每格成败/判定/token/wallclock、判定一致性核对、暴露并修复的基架缺陷清单；重放判定不过不视为基架失败（记录为保真度信号），基架失败定义=运行记录缺失/判定器无法产出/沙箱构建不完整。
-- [ ] 5.2 编写 `evaluation/README.md`（模块用法、目录约定、退出码约定、消融臂表）并将 `docs/help/guides/ablation-protocol.md`、`docs/help/reference/metrics-dictionary.md` 与实现差异同步定稿：协议以实现为准修订目录/命令/字段名/卫生条件操作化条目，度量文档给出 P0 字段字典与口径。
+- [x] 5.2 编写 `evaluation/README.md`（模块用法、目录约定、退出码约定、消融臂表）并将 `docs/help/guides/ablation-protocol.md`、`docs/help/reference/metrics-dictionary.md` 与实现差异同步定稿：协议以实现为准修订目录/命令/字段名/卫生条件操作化条目，度量文档给出 P0 字段字典与口径。
