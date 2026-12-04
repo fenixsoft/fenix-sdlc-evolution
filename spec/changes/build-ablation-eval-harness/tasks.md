@@ -54,7 +54,7 @@
 ## 4. 度量聚合器与统计工具
 
 - [ ] 4.1 编写 `evaluation/aggregate_metrics.py`：输入 `--runs <目录> --out <json>`，聚合 P0 指标——SPEC 级 first_pass_rate（首轮判定过占比）、rework_loop_tokens（判定不过格的 token 分布）、attribution_dist（归因分布，来自运行记录 scenario_results）、breaker_rate（熔断占比）、周期级 counts（运行总数/infra 失败数/rerun 数）；预算对齐双口径（等 token 通过率、等通过率 token）以字段输出。runs 目录为空时报错退出码非 0；单条记录字段缺失时跳过并 stderr 警告。
-- [ ] 4.2 编写 `evaluation/bootstrap_ci.py`：配对 bootstrap（B=10000、固定种子 42）计算两臂均值差 95% CI；`--demo` 模式内置自校验数据并打印点估计与 CI（重复运行结果一致）。预注册判定规则写进文件头注释：主指标差 ≥2 且 CI 不跨零=机制显著，否则降级为 fast-track 证据。
+- [x] 4.2 编写 `evaluation/bootstrap_ci.py`：配对 bootstrap（B=10000、固定种子 42）计算两臂均值差 95% CI；`--demo` 模式内置自校验数据并打印点估计与 CI（重复运行结果一致）。预注册判定规则写进文件头注释：主指标差 ≥2 且 CI 不跨零=机制显著，否则降级为 fast-track 证据。
 
 ## 5. 冒烟验证与文档定稿
 
