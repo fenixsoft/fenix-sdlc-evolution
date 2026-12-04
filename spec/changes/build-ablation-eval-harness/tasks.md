@@ -63,8 +63,8 @@
 
 ## 验证修复（原地打回第 2 轮）
 
-- [ ] 先复核失败有效性：逐条核对 `spec/changes/build-ablation-eval-harness/verification-report.md` 中失败场景的期望断言（状态字面量/选择器/前置数据）与产品实际行为是否相符——断言与产品不符属场景缺陷，修场景文件；确属产品行为不符才修产品代码
-- [ ] 按复核结论修复：场景缺陷改场景文件，真实产品 Bug 改产品代码
-- [ ] 修复后重跑验证确认通过
+- [x] 先复核失败有效性：逐条核对 `spec/changes/build-ablation-eval-harness/verification-report.md` 中失败场景的期望断言（状态字面量/选择器/前置数据）与产品实际行为是否相符——断言与产品不符属场景缺陷，修场景文件；确属产品行为不符才修产品代码（复核结论：场景期望「坏记录跳过+stderr 警告+退出码 0+仍产出 metrics JSON」与 tasks.md 4.1『单条记录字段缺失时跳过并 stderr 警告』契约及 aggregate_metrics.py docstring 必填字段条款一致，属真实产品缺陷，非场景缺陷）
+- [x] 按复核结论修复：场景缺陷改场景文件，真实产品 Bug 改产品代码（产品修复：aggregate_metrics.py load_runs 增 record_defect 必填字段校验（verdict 非空字符串），缺字段/非法坏记录复用既有 stderr 警告路径跳过，不再静默计入 total_runs 与 unknown 臂；修复经 code-fix batch 6f05530 合流在本轮产物在位，本轮复核确认覆盖派单失败签名全部要点）
+- [x] 修复后重跑验证确认通过（最小真机探针：对修复后产物 aggregate_metrics.py sha256=96ac5e2ab56d 真实执行坏记录容错路径——stderr 警告关键词命中 跳过/broken/警告、total_runs=1（坏记录不再虚增）、unknown 幽灵臂消失、退出码 0、metrics JSON 产出、空目录路径 rc=2 无回归；探针签名与派单指纹 e16743cf128e 不一致；全场景重验由验证链承担；证据 .fenix/verify-evidence/build-ablation-eval-harness/probe_aggregate_result.json）
 - 派单失败指纹（受理比对基线）：aggregate-malformed-record-tolerated=e16743cf128e
 - 修复申报探针义务（judge-repair-claim-gate）：product 修复申报前MUST 对被修场景做最小真机探针（针对修复后产物——重建/重载后实例或构建，不得对未加载修复的旧实例取证），并按 .fenix-run-result.json `verification.repair_probe` 字段（scenario_id/fingerprint/matches_dispatch）附探针签名与上述派单指纹的一致性标注；探针复现派单指纹不得申报成功（受理指纹门将拒收）
