@@ -27,7 +27,7 @@ SPEC: build-ablation-eval-harness（T4.1）。
   两口径均以字段输出（非单指标），供报告双口径并陈。
 
 退出码：0 = 聚合成功；非 0 = runs 目录不存在或为空（输出明确错误）。
-单条记录字段缺失/非法时跳过并向 stderr 警告。
+单条记录字段缺失/非法时跳过并向 stderr 警告（必填：verdict）。
 """
 
 from __future__ import annotations
@@ -37,6 +37,19 @@ import json
 import statistics
 import sys
 from pathlib import Path
+
+
+def record_defect(rec) -> str | None:
+    """校验单条运行记录必填字段，返回缺陷描述（合法记录返回 None）。
+
+    必填：verdict（非空字符串）——run_replay / run_swebench 两条产码路径
+    与 593 归档回填记录均无条件携带；缺失/非法的记录无法参与任何指标，
+    按 docstring 契约跳过并向 stderr 警告。
+    """
+    verdict = rec.get("verdict")
+    if not isinstance(verdict, str) or not verdict.strip():
+        return "缺必填字段/字段非法: verdict（需非空字符串）"
+    return None
 
 
 def load_runs(runs_dir: Path):
@@ -49,6 +62,9 @@ def load_runs(runs_dir: Path):
             rec = json.loads(p.read_text(encoding="utf-8"))
             if not isinstance(rec, dict):
                 raise ValueError("记录非对象")
+            defect = record_defect(rec)
+            if defect:
+                raise ValueError(defect)
             records.append(rec)
         except (json.JSONDecodeError, ValueError) as e:
             print(f"警告: 跳过 {p.name}（{e}）", file=sys.stderr)
