@@ -1,0 +1,15 @@
+diff --git a/core/pm_engine/engine.py b/core/pm_engine/engine.py
+index 42af44ef0..b42b099f2 100644
+--- a/core/pm_engine/engine.py
++++ b/core/pm_engine/engine.py
+@@ -4664,7 +4664,9 @@ class PMEngine:
+                     from core.knowledge import dispatch_distill
+ 
+                     distill = dispatch_distill
+-                distill(self.project_root, spec_name)
++                # [ablation:wo_distill] 归档蒸馏停用（消融臂 wo_distill，
++                # build-ablation-eval-harness）：pushed 落账后不再派发知识蒸馏。
++                _ = distill
+             except Exception as e:  # noqa: BLE001 — 派发任何异常不阻断 pushed
+                 self.logger.warning(
+                     "pm_engine",

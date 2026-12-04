@@ -1,0 +1,16 @@
+diff --git a/core/pm_engine/engine.py b/core/pm_engine/engine.py
+index 42af44ef0..bdab66d26 100644
+--- a/core/pm_engine/engine.py
++++ b/core/pm_engine/engine.py
+@@ -3918,7 +3918,10 @@ class PMEngine:
+         新流程失败时自动降级到旧版 verifier；worktree 竞争类失败先重入新
+         流程一次，仍败才降级（evo-add-verify-dispatch-single-flight 3.2）。
+         """
+-        use_new_flow = self._get_config("agents.use_new_verifier", True)
++        # [ablation:wo_verify_engine] 强制走 legacy LLM 判定路径（消融臂
++        # wo_verify_engine，build-ablation-eval-harness）：等价于把
++        # agents.use_new_verifier 强制为 False。
++        use_new_flow = False
+ 
+         if not use_new_flow:
+             self._run_legacy_verification(spec_name)

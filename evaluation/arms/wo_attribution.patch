@@ -1,0 +1,33 @@
+diff --git a/core/verdict_check.py b/core/verdict_check.py
+index e7b3d6d76..36214bdb8 100644
+--- a/core/verdict_check.py
++++ b/core/verdict_check.py
+@@ -565,6 +565,8 @@ def is_expandable_evidence_violation(reason: str) -> bool:
+ 
+ 
+ def triage_violation(scenario: dict) -> Optional[str]:
++    # [ablation:wo_attribution] 逐断言归因门撤销（二元 pass/fail 退化）
++    return None
+     """逐断言归因合规性检查（add-interaction-contract-and-per-assert-triage D3）。
+ 
+     非 PASS 场景 MUST 含 assertion_triage，对每条失败断言单独归类（四分类）并附
+@@ -866,6 +868,10 @@ def _collect_env_failed(sc: dict, sid: str, env_failed: List[str],
+ 
+ 
+ def validate_report(report: dict) -> dict:
++    # [ablation:wo_attribution] 归因退化为二元 pass/fail：撤销四分类 +
++    # evidence 证据要件门 + 逐断言归因门（消融臂 wo_attribution，
++    # build-ablation-eval-harness）。原实现见 git 历史。
++    return {"ok": True, "violations": [], "classified": []}
+     """校验增强后的 report.json 分类与证据合规。
+ 
+     Args:
+@@ -965,6 +971,8 @@ def validate_report(report: dict) -> dict:
+ 
+ 
+ def enforce_status_mapping(report: dict) -> dict:
++    # [ablation:wo_attribution] 撤销分类→状态强制映射（二元退化，不再改写）
++    return {"report": report, "corrected": []}
+     """按分类-状态映射表强制重写场景 status（design D3）。
+ 
+     规则：

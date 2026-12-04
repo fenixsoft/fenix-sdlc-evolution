@@ -1,0 +1,424 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""SWE-bench Verified 执行器（Path 1：F2P/P2P 官方判定语义）。
+
+SPEC: build-ablation-eval-harness（T3.1）。
+
+外科医生/患者分离：
+  - 患者 = SWE-bench 任务仓库的 base_commit worktree 检出
+    （evaluation/sandboxes/swe/<instance_id>/，隔离沙箱）。
+  - 外科医生 = fenixd 框架的 agent 车道形态（claude CLI 子进程，模型路由取
+    fenixd 主树配置）：problem_statement 经「需求→SPEC→实现→验证」简化流程
+    驱动实现，判定独立于外科医生（只读 pytest 产物）。
+
+流程（单格）：
+  1. base_commit worktree 检出到沙箱（上游仓经代理 clone 至本地裸仓缓存）；
+  2. 按 environment_setup_commit 装配依赖（pip 装配，日志落沙箱 setup.log；
+     Python 版本按任务 version 字段探测 python3.x 解释器，字段缺失/解释器
+     不可用时如实记录降级并回退系统 python3）；
+  3. problem_statement → 沙箱 spec/changes/<instance>/ 四件套（需求文本即
+     proposal、F2P/P2P 清单即 tasks）→ 外科医生 agent run 实现；
+  4. git apply test_patch（官方测试补丁）→ pytest 判定：FAIL_TO_PASS 全过
+     且 PASS_TO_PASS 零回归才 verdict=pass；
+  5. 结果 JSON 写 evaluation/runs/<instance_id>.baseline.<ts>.json。
+
+判定语义（与官方 log 解析器同构的结果 JSON）：verdict=pass ⇔ F2P 全部通过
+且 P2P 无回归；verdict=fail ⇔ 至少一条 F2P 未通过（或 P2P 回归）。
+
+用法:
+  python3 evaluation/run_swebench.py --instance <instance_id>
+      [--timeout <秒>] [--keep-sandbox] [--fenixd-root <path>]
+
+退出码: 0=判定过 · 3=判定不过（有效信号） · 1=基架错误 · 2=infra 失败
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import yaml
+
+EVAL_ROOT = Path(__file__).resolve().parent
+REPO_ROOT = EVAL_ROOT.parent
+SELECTED30 = REPO_ROOT / "data" / "path1" / "selected30.json"
+RUNS_DIR = EVAL_ROOT / "runs"
+SANDBOX_BASE = EVAL_ROOT / "sandboxes" / "swe"
+DEFAULT_FENIXD_ROOT = Path("/root/fenixd")
+# CLAUDE.md 网络访问规则的本地代理（playwright-cli 等直连外网工具同源）
+PROXY = "socks5://127.0.0.1:20122"
+
+
+def run(args, cwd=None, check=True, timeout=None, env=None):
+    proc = subprocess.run(
+        args, cwd=str(cwd) if cwd else None, capture_output=True, text=True,
+        timeout=timeout, env=env,
+    )
+    if check and proc.returncode != 0:
+        raise RuntimeError(
+            f"{' '.join(map(str, args[:3]))}… 失败 (rc={proc.returncode}): "
+            f"{(proc.stderr or proc.stdout).strip()[-400:]}"
+        )
+    return proc
+
+
+def load_instance(instance_id: str) -> dict:
+    items = json.loads(SELECTED30.read_text(encoding="utf-8"))
+    for it in items:
+        if it.get("instance_id") == instance_id:
+            return it
+    raise SystemExit(f"instance 不在 selected30: {instance_id}")
+
+
+def repo_cache(repo: str) -> Path:
+    """上游仓裸仓缓存（partial clone，按需取 blob；经本地代理）。"""
+    cache = SANDBOX_BASE / "_repos" / (repo.replace("/", "__") + ".git")
+    if not cache.is_dir():
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        url = f"https://github.com/{repo}.git"
+        run(
+            ["git", "-c", f"http.proxy={PROXY}", "-c", f"https.proxy={PROXY}",
+             "clone", "--filter=blob:none", "--no-checkout", url, str(cache)],
+            timeout=1800,
+        )
+    return cache
+
+
+def checkout_base(cache: Path, sandbox: Path, base_commit: str):
+    """base 检出（rerun 语义：已存在沙箱删除重建，保证从 base 出发）。"""
+    if sandbox.exists():
+        shutil.rmtree(sandbox, ignore_errors=True)
+        run(["git", "worktree", "prune"], cwd=cache, check=False)
+    sandbox.parent.mkdir(parents=True, exist_ok=True)
+    run(["git", "worktree", "add", "--detach", str(sandbox.resolve()), base_commit],
+        cwd=cache)
+
+
+def resolve_python(version) -> tuple[str, str]:
+    """按任务 version 字段探测解释器；不可用/缺失时降级并如实记录。"""
+    if version:
+        cand = f"python3.{version}" if not str(version).startswith("3.") else f"python3.{str(version).split('.')[1]}"
+        proc = run(["bash", "-c", f"command -v {cand}"], check=False)
+        if proc.returncode == 0 and proc.stdout.strip():
+            return cand, f"version={version} → {cand}"
+        return "python3", f"version={version} 但 {cand} 不可用 → 降级系统 python3"
+    return "python3", "version 字段缺失 → 降级系统 python3"
+
+
+def setup_env(sandbox: Path, instance: dict, python_bin: str, setup_log: Path):
+    """按 environment_setup_commit 装配依赖（pip 装配，日志落 setup.log）。"""
+    lines = [
+        f"# setup.log — {instance['instance_id']}",
+        f"# environment_setup_commit: {instance['environment_setup_commit']}",
+        f"# interpreter: {python_bin}（{resolve_python(instance.get('version'))[1]}）",
+        f"# started: {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}",
+    ]
+    venv = sandbox / ".venv-swe"
+    try:
+        run([python_bin, "-m", "venv", str(venv)], cwd=sandbox)
+        lines.append(f"venv ok: {venv}")
+    except (RuntimeError, subprocess.TimeoutExpired) as e:
+        lines.append(f"venv 失败（降级系统环境 pip）: {e}")
+        venv = None
+    py = str(venv / "bin" / "python") if venv else python_bin
+    steps = [
+        ("upgrade pip", [py, "-m", "pip", "install", "-q", "--upgrade", "pip"]),
+        ("install repo editable", [py, "-m", "pip", "install", "-q", "-e", "."]),
+        ("install pytest", [py, "-m", "pip", "install", "-q", "pytest"]),
+    ]
+    ok = True
+    for name, cmd in steps:
+        try:
+            run(cmd, cwd=sandbox, timeout=1200)
+            lines.append(f"[ok] {name}: {' '.join(cmd[:4])}…")
+        except (RuntimeError, subprocess.TimeoutExpired) as e:
+            lines.append(f"[FAIL] {name}: {e}")
+            ok = False
+            break
+    lines.append(f"# setup result: {'ok' if ok else 'degraded/failed'}")
+    setup_log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return py, ok
+
+
+def write_mini_spec(sandbox: Path, instance: dict):
+    """需求→SPEC 简化：problem_statement 即需求文本，F2P/P2P 即验收任务。"""
+    spec_dir = sandbox / "spec" / "changes" / instance["instance_id"]
+    spec_dir.mkdir(parents=True, exist_ok=True)
+    iid = instance["instance_id"]
+    f2p = json.loads(instance["FAIL_TO_PASS"])
+    p2p = json.loads(instance["PASS_TO_PASS"])
+    (spec_dir / "proposal.md").write_text(
+        f"# {iid}\n\n## 需求（SWE-bench problem_statement 原文）\n\n"
+        f"{instance['problem_statement']}\n",
+        encoding="utf-8",
+    )
+    (spec_dir / "tasks.md").write_text(
+        f"# Tasks: {iid}\n\n验收（SWE-bench 官方判定语义）：\n\n"
+        f"- FAIL_TO_PASS（须全部转通过）：\n"
+        + "".join(f"  - {t}\n" for t in f2p)
+        + f"- PASS_TO_PASS（零回归，共 {len(p2p)} 条）：\n"
+        + "".join(f"  - {t}\n" for t in p2p[:10])
+        + (f"  - …（其余 {max(0, len(p2p) - 10)} 条见结果 JSON）\n" if len(p2p) > 10 else ""),
+        encoding="utf-8",
+    )
+
+
+def surgeon_impl_sweep(sandbox: Path, instance: dict, fenixd_root: Path,
+                       timeout_s: int) -> dict:
+    """实现：外科医生车道（fenixd agent 形态 = claude CLI 子进程，模型路由
+    取 fenixd 主树配置）在患者沙箱按 mini-SPEC 实现。返回 tokens/模型路由。
+    """
+    cfg = yaml.safe_load((fenixd_root / ".fenix" / "config.yaml").read_text(encoding="utf-8"))
+    model = (cfg.get("agents", {}) or {}).get("subagent_model") or ""
+    iid = instance["instance_id"]
+    prompt = (
+        f"你是实现者。读 {sandbox}/spec/changes/{iid}/proposal.md 与 tasks.md，"
+        f"在本仓库（{sandbox}）内实现最小代码修改使 FAIL_TO_PASS 测试转通过，"
+        f"且 MUST NOT 破坏 PASS_TO_PASS 既有测试。只改产品代码，不改测试文件，"
+        f"不做任何 git 提交。完成后输出修改文件清单。"
+    )
+    started = time.monotonic()
+    proc = subprocess.run(
+        ["claude", "-p", prompt, "--model", model] if model else ["claude", "-p", prompt],
+        cwd=str(sandbox), capture_output=True, text=True,
+        timeout=timeout_s,
+        env={k: v for k, v in os.environ.items()},
+    )
+    wall = round(time.monotonic() - started, 1)
+    impl_log = sandbox / "impl_agent.out"
+    impl_log.write_text(
+        f"rc={proc.returncode}\nmodel={model}\nwallclock_s={wall}\n\n"
+        f"--- stdout ---\n{proc.stdout[-4000:]}\n--- stderr ---\n{proc.stderr[-2000:]}",
+        encoding="utf-8",
+    )
+    return {
+        "rc": proc.returncode,
+        "model": model,
+        "wallclock_s": wall,
+        "log": str(impl_log),
+    }
+
+
+def apply_test_patch(sandbox: Path, instance: dict) -> bool:
+    """应用官方测试补丁；返回 (ok, 涉及测试文件集)。"""
+    proc = subprocess.run(
+        ["git", "apply", "--whitespace=nowarn", "-"],
+        cwd=str(sandbox), input=instance["test_patch"],
+        capture_output=True, text=True,
+    )
+    files = [
+        line[6:] for line in instance["test_patch"].splitlines()
+        if line.startswith("+++ b/")
+    ]
+    return proc.returncode == 0, files
+
+
+# SWE-bench 测试名 → pytest verbose 行映射判定。
+# 官方 FAIL_TO_PASS/PASS_TO_PASS 形态（selected30 实测）：
+#   unittest 风格: "test_inputs (template_tests.filter_tests.test_floatformat.FunctionTests)"
+#   裸函数名:     "test_as_set"（sympy）
+#   数据杂项:     "#15789"（django 实例 P2P 中存在的非测试名条目，官方 log
+#                解析器同样匹配不上 → 剔除不参与判定，如实标 unmatched）
+# pytest -v 输出行: "<文件路径>::<类>::<函数> PASSED|FAILED|ERROR|SKIPPED"
+
+
+def _parse_pytest_verbose(out: str) -> list:
+    """pytest -v 输出 → [{path, class, func, status}]。
+
+    兼容两种形态（冒烟 django 实测）：
+      逐行 verbose: "<path>::<Class>::<func> PASSED|FAILED|ERROR|SKIPPED"
+      短摘要行:     "PASSED|FAILED|ERROR <path>::<Class>::<func>"（无后缀形态）
+    """
+    rows = []
+    for line in out.splitlines():
+        s = line.strip()
+        m = re.match(
+            r"^([\w/\.]+\.py)::(?:([\w\.]+)::)?([\w\.]+)\s+"
+            r"(PASSED|FAILED|ERROR|SKIPPED|XFAIL)\b", s)
+        if not m:
+            m = re.match(
+                r"^(PASSED|FAILED|ERROR|SKIPPED|XFAIL)\s+"
+                r"([\w/\.]+\.py)::(?:([\w\.]+)::)?([\w\.]+)\s*$", s)
+            if m:
+                g = m.groups()
+                rows.append({"path": g[1], "cls": g[2] or "",
+                             "func": g[3], "status": g[0].lower()})
+                continue
+            continue
+        rows.append({"path": m.group(1), "cls": m.group(2) or "",
+                     "func": m.group(3), "status": m.group(4).lower()})
+    return rows
+
+
+def _match_test_name(name: str, rows: list):
+    """官方测试名 → 结果行。返回 (匹配行列表, 形态标签)。"""
+    m = re.match(r"^([\w\.]+)\s*\(([\w\.]+)\)$", name)
+    if m:  # unittest 风格 func (module.Class)
+        func, module_cls = m.group(1), m.group(2)
+        cls = module_cls.rsplit(".", 1)[-1]
+        module_tail = module_cls.rsplit(".", 1)[0].rsplit(".", 1)[-1]
+        hits = [r for r in rows if r["func"] == func and (not cls or r["cls"].endswith(cls))]
+        # module 段消歧（文件路径含模块末段，如 test_floatformat.py）
+        narrow = [r for r in hits if module_tail and module_tail in r["path"]]
+        return (narrow or hits), "unittest-style"
+    if re.match(r"^[\w\.]+$", name):  # 裸函数名 / 点路径
+        tail = name.rsplit(".", 1)[-1]
+        hits = [r for r in rows if r["func"] == tail]
+        return hits, "bare-name"
+    return [], "non-test-entry"  # #15789 等杂项
+
+
+def judge(py: str, sandbox: Path, instance: dict, timeout: int) -> dict:
+    """官方判定语义：F2P 全过且 P2P 零回归才 pass。
+
+    跑 test_patch 涉及的测试文件（pytest -v），解析 verbose 行得结果表，
+    F2P/P2P 按名字映射。F2P unmatched/failed/error → 判 fail；
+    P2P unmatched 剔除（与官方 log 解析器同口径），其余非 passed 即回归。
+    """
+    ok, test_files = apply_test_patch(sandbox, instance)
+    if not ok:
+        raise RuntimeError("test_patch 应用失败")
+    f2p = json.loads(instance["FAIL_TO_PASS"])
+    p2p = json.loads(instance["PASS_TO_PASS"])
+    # 仓库级测试环境（冒烟 django 实测缺陷修复）：Django 仓测试需要官方
+    # settings 模块（tests/test_sqlite.py）；-v 必须带且不得叠加 -q（-q 会
+    # 吞掉逐行 verbose 状态行，只剩无后缀摘要行）。
+    env = dict(os.environ)
+    if (sandbox / "tests" / "test_sqlite.py").is_file():
+        env.setdefault("DJANGO_SETTINGS_MODULE", "tests.test_sqlite")
+    proc = subprocess.run(
+        [py, "-m", "pytest", "-v", "--tb=no", "-p", "no:cacheprovider", *test_files],
+        cwd=str(sandbox), capture_output=True, text=True, timeout=timeout, env=env,
+    )
+    rows = _parse_pytest_verbose(proc.stdout)
+
+    def map_names(names):
+        result = {}
+        for n in names:
+            hits, kind = _match_test_name(n, rows)
+            if kind == "non-test-entry" or not hits:
+                result[n] = "unmatched"
+            elif any(h["status"] != hits[0]["status"] for h in hits):
+                result[n] = "ambiguous"
+            else:
+                result[n] = hits[0]["status"]
+        return result
+
+    f2p_r = map_names(f2p)
+    p2p_r = map_names(p2p)
+    f2p_all_pass = bool(f2p_r) and all(v == "passed" for v in f2p_r.values())
+    # P2P：unmatched 剔除（官方口径），其余零回归
+    p2p_effective = {k: v for k, v in p2p_r.items() if v != "unmatched"}
+    p2p_no_regress = all(v == "passed" for v in p2p_effective.values())
+    verdict = "pass" if (f2p_all_pass and p2p_no_regress) else "fail"
+    return {
+        "verdict": verdict,
+        "fail_to_pass_result": f2p_r,
+        "pass_to_pass_result": p2p_r,
+        "f2p_all_pass": f2p_all_pass,
+        "p2p_no_regress": p2p_no_regress,
+        "p2p_unmatched": [k for k, v in p2p_r.items() if v == "unmatched"],
+        "pytest_rc": proc.returncode,
+    }
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="SWE-bench Verified 执行器（Path 1）")
+    ap.add_argument("--instance", required=True)
+    ap.add_argument("--timeout", type=int, default=3600)
+    ap.add_argument("--keep-sandbox", action="store_true",
+                    help="run 后保留沙箱（默认清理 worktree 检出）")
+    ap.add_argument("--fenixd-root", default=str(DEFAULT_FENIXD_ROOT))
+    args = ap.parse_args(argv)
+
+    fenixd_root = Path(args.fenixd_root).resolve()
+    instance = load_instance(args.instance)
+    iid = instance["instance_id"]
+    sandbox = SANDBOX_BASE / iid
+    started = time.monotonic()
+
+    # 1. base 检出
+    try:
+        cache = repo_cache(instance["repo"])
+        checkout_base(cache, sandbox, instance["base_commit"])
+    except (RuntimeError, subprocess.TimeoutExpired) as e:
+        print(f"infra 失败（检出）: {e}", file=sys.stderr)
+        return 2
+
+    # 2. 环境装配
+    python_bin, py_note = resolve_python(instance.get("version"))
+    setup_log = sandbox / "setup.log"
+    try:
+        py, setup_ok = setup_env(sandbox, instance, python_bin, setup_log)
+    except (RuntimeError, subprocess.TimeoutExpired) as e:
+        print(f"infra 失败（环境装配）: {e}", file=sys.stderr)
+        return 2
+
+    # 3. 需求→SPEC（简化）+ 外科医生实现
+    write_mini_spec(sandbox, instance)
+    try:
+        impl = surgeon_impl_sweep(sandbox, instance, fenixd_root, args.timeout)
+    except subprocess.TimeoutExpired:
+        print("infra 失败（实现超时）", file=sys.stderr)
+        return 2
+    except FileNotFoundError as e:
+        print(f"基架错误（外科医生 agent 不可用）: {e}", file=sys.stderr)
+        return 1
+
+    # 4. 官方测试补丁 + 判定（judge 内部应用 test_patch）
+    try:
+        judgment = judge(py, sandbox, instance, timeout=max(300, args.timeout // 2))
+    except (subprocess.TimeoutExpired, RuntimeError) as e:
+        print(f"判定失败（test_patch/pytest 层）: {e}", file=sys.stderr)
+        return 1 if "test_patch" in str(e) else 2
+
+    wallclock = round(time.monotonic() - started, 1)
+    ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    record = {
+        "run_id": f"{iid}.baseline.{ts}",
+        "instance_id": iid,
+        "repo": instance["repo"],
+        "base_commit": instance["base_commit"],
+        "setup_commit": instance["environment_setup_commit"],
+        "interpreter": py_note,
+        "setup_ok": setup_ok,
+        "fail_to_pass_result": judgment["fail_to_pass_result"],
+        "pass_to_pass_result": judgment["pass_to_pass_result"],
+        "f2p_all_pass": judgment["f2p_all_pass"],
+        "p2p_no_regress": judgment["p2p_no_regress"],
+        "verdict": judgment["verdict"],
+        "impl_agent": impl,
+        "tokens": {"in": None, "out": None},  # claude -p 无 token 回传通道，如实记 null
+        "wallclock": wallclock,
+        "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    RUNS_DIR.mkdir(parents=True, exist_ok=True)
+    out_path = RUNS_DIR / f"{iid}.baseline.{ts}.json"
+    out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({
+        "run_record": str(out_path),
+        "verdict": record["verdict"],
+        "f2p": judgment["f2p_all_pass"],
+        "p2p_no_regress": judgment["p2p_no_regress"],
+        "wallclock_s": wallclock,
+    }, ensure_ascii=False))
+
+    # 5. 沙箱清理（默认；--keep-sandbox 保留供检视）
+    if not args.keep_sandbox:
+        run(["git", "worktree", "remove", "--force", str(sandbox.resolve())],
+            cwd=cache, check=False)
+        run(["git", "worktree", "prune"], cwd=cache, check=False)
+
+    return 0 if record["verdict"] == "pass" else 3
+
+
+if __name__ == "__main__":
+    sys.exit(main())
