@@ -446,7 +446,7 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
             "in": stats.get("tokens_in"),
             "out": stats.get("tokens_out"),
         },
-        "wallclock_s": wallclock,
+        "wallclock": wallclock,
         "timeout_s": timeout_s,
         "timed_out": timed_out,
         "rerun": bool(rerun),

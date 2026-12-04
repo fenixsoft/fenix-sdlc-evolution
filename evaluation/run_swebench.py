@@ -195,14 +195,14 @@ def surgeon_impl_sweep(sandbox: Path, instance: dict, fenixd_root: Path,
     wall = round(time.monotonic() - started, 1)
     impl_log = sandbox / "impl_agent.out"
     impl_log.write_text(
-        f"rc={proc.returncode}\nmodel={model}\nwallclock_s={wall}\n\n"
+        f"rc={proc.returncode}\nmodel={model}\nwallclock={wall}\n\n"
         f"--- stdout ---\n{proc.stdout[-4000:]}\n--- stderr ---\n{proc.stderr[-2000:]}",
         encoding="utf-8",
     )
     return {
         "rc": proc.returncode,
         "model": model,
-        "wallclock_s": wall,
+        "wallclock": wall,
         "log": str(impl_log),
     }
 
@@ -408,7 +408,7 @@ def main(argv=None) -> int:
         "verdict": record["verdict"],
         "f2p": judgment["f2p_all_pass"],
         "p2p_no_regress": judgment["p2p_no_regress"],
-        "wallclock_s": wallclock,
+        "wallclock": wallclock,
     }, ensure_ascii=False))
 
     # 5. 沙箱清理（默认；--keep-sandbox 保留供检视）

@@ -16,7 +16,7 @@
 | `attribution_dist` | 归因分布 = `scenario_results` 中 frozen/replay 两维场景状态计数（键形态 `frozen:pass`/`replay:fail`）。注：wo_attribution 臂关闭四分类后，SPEC 级归因分布的尺是场景状态分布；四分类归因一致率走周期级 `judge_attribution_agreement`（A 组校准尺） | 运行记录 scenario_results | ✅ 已实现 |
 | `breaker_rate` | 熔断占比 = daemon_final_status=blocked 或 error 字段非空的运行占比 | 运行记录 daemon_final_status / error | ✅ 已实现 |
 | `infra_rerun_rate` | infra 失败替换重跑比例（记录 rerun 标记；周期级 `rerun_count` 并行输出） | 运行记录 rerun | ✅ 已实现（周期级计数） |
-| `wallclock` | 每格墙钟（秒，`wallclock_s`） | 运行记录 | ✅ 已实现（记录内嵌；聚合分布 P1） |
+| `wallclock` | 每格墙钟（秒） | 运行记录 | ✅ 已实现（记录内嵌；聚合分布 P1） |
 
 ## 预算对齐双口径（跨臂统一视点）
 
