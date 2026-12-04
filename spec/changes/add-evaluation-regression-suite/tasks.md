@@ -30,8 +30,8 @@
 
 ## 2. 沙箱 / 重放 / SWE-bench 工具轻路径用例
 
-- [ ] 2.1 编写 `tests/test_build_sandboxes.py`：--validate 对 `evaluation/sandboxes/` 现存沙箱完整性校验退出码 0（**只校验不构建**，禁触真实构建）；编写 `tests/test_run_replay.py`：--list-arms 退出码 0 且输出含 arms.yaml 的 6 臂名；缺 --arm/--spec 关键参数时退出码 1 且不触发真实重放。
-- [ ] 2.2 编写 `tests/test_run_swebench.py`：缺 --instance 等关键参数时退出码 1 且不触发真实任务执行（argparse/入参契约层，禁触真实 SWE-bench 路径）。全套件 `python3 -m pytest tests/ -q` 稳定全绿（复跑两次无 flaky）且总墙钟 <60s。
+- [ ] 2.1 编写 `tests/test_build_sandboxes.py`：--validate 对沙箱全缺省态（`evaluation/sandboxes/` 不存在——SANDBOX_BASE 写死 `evaluation/sandboxes`、无参数可注入 tmp 根，评审实测 invalid=30 逐条报「沙箱目录不存在」）断言退出码 1 且 failures JSON 逐条含该报错——锁定校验器缺省态报错契约（**只校验不构建**，禁触真实构建；正路径 exit 0 依赖消融实验真跑产生的沙箱、无稳定环境前提，不作主张）；编写 `tests/test_run_replay.py`：--list-arms 退出码 0 且输出含 arms.yaml 的 6 臂名；缺 --arm/--spec 关键参数时退出码 1（评审实测 rc=1 成立）且不触发真实重放。
+- [ ] 2.2 编写 `tests/test_run_swebench.py`：缺 --instance 等关键参数时退出码 2（argparse required 缺参标准 error 行为，评审实测 rc=2；README 退出码约定 2=infra 失败档——断言锁定工具实际行为而非文档宣称的 1）且不触发真实任务执行（argparse/入参契约层，禁触真实 SWE-bench 路径）。全套件 `python3 -m pytest tests/ -q` 稳定全绿（复跑两次无 flaky）且总墙钟 <60s。
 
 ## 3. regression 契约落位与车道解阻
 

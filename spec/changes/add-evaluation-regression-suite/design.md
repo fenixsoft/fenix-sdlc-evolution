@@ -19,11 +19,14 @@
 | aggregate_metrics.py | 正常夹具 runs 目录 → 产出 metrics JSON，P0 字段在位 | first_pass_rate / rework_loop_tokens / attribution_dist / breaker_rate / 周期级 counts |
 | bootstrap_ci.py | --demo → 退出码 0，输出含点估计与 CI | tasks 4.2 契约 |
 | bootstrap_ci.py | --demo 重复两次 → 输出逐字节一致（B=10000 种子 42 幂等） | tasks 4.2 契约「重复运行结果一致」 |
-| build_sandboxes.py | --validate 对现存沙箱校验 → 退出码 0 | tasks 1.1 契约（沙箱 HEAD 一致 + 四件套存在 + config 可解析）；**只校验不构建** |
+| build_sandboxes.py | --validate 沙箱全缺省态 → 退出码 1 + failures JSON 逐条报「沙箱目录不存在」（评审实测 2026-12-05：invalid=30 → rc=1；正路径 exit 0 无环境前提，不作主张，见下方评审实测注记） | tasks 2.1 契约（校验语义 = HEAD 一致 + 四件套存在 + config 可解析，build_sandboxes.py:126）；**只校验不构建** |
 | run_replay.py | --list-arms → 退出码 0，输出含 6 臂名 | tasks 2.2 契约；arms/arms.yaml 唯一事实源 |
-| run_replay.py / run_swebench.py | 缺关键参数 / 非法参数 → 退出码 1（基架错误）且**不触发真实任务** | 退出码约定；重放/SWE-bench 真实路径严禁在本套件触达（D3） |
+| run_replay.py | 缺 --arm/--spec/--list-arms 任一 → 退出码 1（工具自检 usage 提示，评审实测 rc=1）且**不触发真实重放** | 退出码约定；重放真实路径严禁在本套件触达（D3） |
+| run_swebench.py | 缺 --instance → 退出码 2（argparse required 缺参标准 error 行为，评审实测 rc=2，README 约定 2=infra 失败档）且**不触发真实任务** | 退出码约定；SWE-bench 真实路径严禁在本套件触达（D3） |
 
 夹具：metrics 用例的 runs 样本由用例自造（tmp 目录写最小合法/损坏 JSON），不依赖 `evaluation/runs/` 实验残留（该目录是实验产物，内容随消融矩阵推进漂移，不得作测试固定依赖）。
+
+> 评审实测注记（2026-12-05）：`evaluation/sandboxes/` 与 `evaluation/runs/` 当前均不存在（消融实验未真跑，两目录皆被 .gitignore「evaluation 运行时产物」段排除）；build_sandboxes.py 的 SANDBOX_BASE 写死 `evaluation/sandboxes`（L55）且无 CLI 参数可注入 tmp 根，故「对现存合法沙箱 --validate → exit 0」的正路径用例无稳定环境前提，本表不作主张。若实现轮时消融沙箱已在场，可按本表「与实现冲突时以实现为准」条款补正路径用例（正路径用例亦受环境状态漂移约束，须与「不依赖实验残留」原则自洽）。
 
 ## D3 禁触清单（套件红钱）
 
