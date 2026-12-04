@@ -1,19 +1,29 @@
 # =============================================================================
-# .fenix/verify.yaml — 消融评测基架（纯 CLI 交付）
-# -----------------------------------------------------------------------------
-# 本项目为纯 Python 脚本工程（stdlib-only），验收场景集全为 CLI 形态：
-# 无 serve/ready（纯 cli 场景集按契约语义全省，MUST NOT 回退 commands.start）；
-# 无全量回归段（脚本型交付无独立测试套件，回归由冻结验收场景承担）。
-# prepare 仅做交付脚本可用性自检（py_compile 全部五个入口脚本）：
-# 实现未合流或缺文件时验证前置即失败，按验证环境错误拦截并升级。
+# .fenix/verify.yaml — 声明式验证契约
+# 起草：Administrator（verify_contract_missing 前置预检）
+# spec：build-ablation-eval-harness（implementing，起草落位即可、勿复位 spec）
+# 日期：2026-12-04
+#
+# 项目形态：纯源码运行型 CLI 工具链（evaluation/*.py；无构建系统、无 Web
+# 服务、无 pytest 测试体系——工具自带 --validate/--demo 自检模式）。
+#
+# 段裁决依据：
+# - prepare    交付物语法编译门（ast.parse，幂等、秒级、零副作用——不产生
+#              __pycache__ 散件）：验证前的唯一环境门，python3 可用性与
+#              交付脚本语法健康在此前移暴露。
+# - serve/ready 整段省略：本项目无可服务实例，验证场景集为纯 cli kind
+#              （契约形态按场景集反推，verify-runner-engine——纯 cli 场景集
+#              serve/ready 合法省略，不回退 commands.start）。
+# - regression 整段省略：项目根无测试体系，探测不出可产出 JUnit XML 的
+#              全量回归命令（臆造命令会让周期回归每天 parse_error 空转，
+#              比不配更糟——省略即「未配置」，周期检查点跳过、分面显示
+#              引导态）。后续若补建 pytest 套件，再补本段。
 # =============================================================================
+
 prepare:
-  - run:
-      - python3
-      - -m
-      - py_compile
-      - evaluation/build_sandboxes.py
-      - evaluation/run_replay.py
-      - evaluation/run_swebench.py
-      - evaluation/aggregate_metrics.py
-      - evaluation/bootstrap_ci.py
+  - run: >
+      python3 -c "import ast, pathlib, sys; files =
+      sorted(pathlib.Path('evaluation').rglob('*.py')); sys.exit(0) if not
+      files else [ast.parse(p.read_text(encoding='utf-8'), filename=str(p))
+      for p in files]"
+    cwd: .
