@@ -190,7 +190,6 @@ def surgeon_impl_sweep(sandbox: Path, instance: dict, fenixd_root: Path,
         ["claude", "-p", prompt, "--model", model] if model else ["claude", "-p", prompt],
         cwd=str(sandbox), capture_output=True, text=True,
         timeout=timeout_s,
-        env={k: v for k, v in os.environ.items()},
     )
     wall = round(time.monotonic() - started, 1)
     impl_log = sandbox / "impl_agent.out"
@@ -286,6 +285,14 @@ def judge(py: str, sandbox: Path, instance: dict, timeout: int) -> dict:
     ok, test_files = apply_test_patch(sandbox, instance)
     if not ok:
         raise RuntimeError("test_patch 应用失败")
+    if not test_files:
+        # 补丁非标准（空补丁/二进制段等）时目标集为空，pytest 无位置参数会
+        # 全仓收集、几乎必然超时，把基架缺陷伪装成 infra 超时——报基架错误
+        # （main 对含 test_patch 的 RuntimeError 记退出码 1）并附补丁头部排查。
+        raise RuntimeError(
+            "test_patch 目标测试文件提取为空（补丁非标准或缺 '+++ b/' 行），"
+            f"不整仓收集；test_patch 头部: {instance['test_patch'][:200]!r}"
+        )
     f2p = json.loads(instance["FAIL_TO_PASS"])
     p2p = json.loads(instance["PASS_TO_PASS"])
     # 仓库级测试环境（冒烟 django 实测缺陷修复）：Django 仓测试需要官方
@@ -362,6 +369,41 @@ def main(argv=None) -> int:
         print(f"infra 失败（环境装配）: {e}", file=sys.stderr)
         return 2
 
+    # 2.5 环境装配降级（setup_ok=False）：不进入正常判定（impl/judge 一律
+    # 跳过）——依赖装配不完整时 F2P 大面积 unmatched 会把环境故障伪造成
+    # 机制失败（verdict=fail 计入有效指标）。按退出码约定记 infra（rc=2），
+    # record 显式携带 infra 语义（setup_ok=false + verdict 非 pass/fail 标注）
+    # 供消费侧 aggregate_metrics 识别剔除（不进 first_pass_rate 分母与
+    # rework_loop_tokens）；沙箱保留供检视（同其余 infra 退出路径，rerun
+    # 语义下 checkout_base 会删除重建）。
+    if not setup_ok:
+        wallclock = round(time.monotonic() - started, 1)
+        ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+        record = {
+            "run_id": f"{iid}.baseline.{ts}",
+            "instance_id": iid,
+            "repo": instance["repo"],
+            "base_commit": instance["base_commit"],
+            "setup_commit": instance["environment_setup_commit"],
+            "interpreter": py_note,
+            "setup_ok": False,
+            "infra": True,
+            "verdict": "infra_setup_failed",
+            "fail_to_pass_result": {},
+            "pass_to_pass_result": {},
+            "tokens": {"in": None, "out": None},
+            "wallclock": wallclock,
+            "impl_timeout_s": args.timeout,
+            "judge_timeout_s": max(300, args.timeout // 2),
+            "setup_log": str(setup_log),
+            "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }
+        RUNS_DIR.mkdir(parents=True, exist_ok=True)
+        out_path = RUNS_DIR / f"{iid}.baseline.{ts}.json"
+        out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"infra 失败（环境装配降级，判定无效，记录: {out_path}）", file=sys.stderr)
+        return 2
+
     # 3. 需求→SPEC（简化）+ 外科医生实现
     write_mini_spec(sandbox, instance)
     try:
@@ -374,8 +416,9 @@ def main(argv=None) -> int:
         return 1
 
     # 4. 官方测试补丁 + 判定（judge 内部应用 test_patch）
+    judge_timeout_s = max(300, args.timeout // 2)
     try:
-        judgment = judge(py, sandbox, instance, timeout=max(300, args.timeout // 2))
+        judgment = judge(py, sandbox, instance, timeout=judge_timeout_s)
     except (subprocess.TimeoutExpired, RuntimeError) as e:
         print(f"判定失败（test_patch/pytest 层）: {e}", file=sys.stderr)
         return 1 if "test_patch" in str(e) else 2
@@ -398,6 +441,8 @@ def main(argv=None) -> int:
         "impl_agent": impl,
         "tokens": {"in": None, "out": None},  # claude -p 无 token 回传通道，如实记 null
         "wallclock": wallclock,
+        "impl_timeout_s": args.timeout,
+        "judge_timeout_s": judge_timeout_s,
         "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
     RUNS_DIR.mkdir(parents=True, exist_ok=True)

@@ -78,8 +78,9 @@ def load_manifest(path: Path):
 
 
 def select_entries(entries, group, only):
-    """按 --group / --only 过滤 manifest 条目。"""
+    """按 --group / --only 过滤 manifest 条目。返回 (sel, unknown_specs)。"""
     sel = entries
+    unknown_specs = []
     if group:
         sel = [e for e in sel if e.get("group") == group]
     if only:
@@ -89,14 +90,11 @@ def select_entries(entries, group, only):
         for w in wanted:
             if w not in known:
                 # 交由 main 统一以 failures 登记不存在条目
-                select_entries.unknown_specs.append(w)
-    return sel
+                unknown_specs.append(w)
+    return sel, unknown_specs
 
 
-select_entries.unknown_specs = []
-
-
-def sandbox_path(name: Path) -> Path:
+def sandbox_path(name: str) -> Path:
     return SANDBOX_BASE / name
 
 
@@ -200,7 +198,7 @@ def restore_knowledge(entry, sandbox: Path, fenixd_root: Path):
         import io
 
         with tarfile.open(fileobj=io.BytesIO(proc.stdout)) as tf:
-            tf.extractall(str(sandbox))
+            tf.extractall(str(sandbox), filter="data")
     return len(existing), missing
 
 
@@ -335,11 +333,10 @@ def main(argv=None) -> int:
         raise SystemExit(f"fenixd 根不存在: {fenixd_root}")
 
     entries = load_manifest(manifest_path)
-    select_entries.unknown_specs = []
-    sel = select_entries(entries, args.group, args.only)
+    sel, unknown_specs = select_entries(entries, args.group, args.only)
     failures = []
     built = skipped = failed = valid = invalid = 0
-    for name in select_entries.unknown_specs:
+    for name in unknown_specs:
         failures.append({"spec": name, "reason": "--only 条目不在 manifest 中"})
         failed += 1
 
