@@ -42,30 +42,26 @@ from pathlib import Path
 
 import yaml
 
-# 四件套：proposal.md / design.md / specs/(目录) / tasks.md
-# （归档中另有 .spec.yaml 与 verification-report.md：前者是框架元数据，
-#   后者是冻结尺——都不注入患者沙箱，尺子外在于患者。）
-FOUR_PIECE_FILES = ("proposal.md", "design.md", "tasks.md")
-FOUR_PIECE_DIR = "specs"
+try:
+    from eval_common import (
+        FOUR_PIECE_DIR,
+        FOUR_PIECE_FILES,
+        check_complete,
+        run_git,
+    )
+except ImportError:  # 脚本直跑（sys.path[0]=evaluation/）之外的包式导入回退
+    from evaluation.eval_common import (
+        FOUR_PIECE_DIR,
+        FOUR_PIECE_FILES,
+        check_complete,
+        run_git,
+    )
 
 EVAL_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = EVAL_ROOT.parent
 DEFAULT_MANIFEST = REPO_ROOT / "data" / "path2" / "snapshot_manifest.json"
 DEFAULT_FENIXD_ROOT = Path("/root/fenixd")
 SANDBOX_BASE = EVAL_ROOT / "sandboxes"
-
-
-def run_git(args, cwd=None, check=True):
-    """运行 git 命令，返回 stdout 文本；check=True 时失败抛 RuntimeError。"""
-    proc = subprocess.run(
-        ["git"] + args, cwd=cwd, capture_output=True, text=True
-    )
-    if check and proc.returncode != 0:
-        raise RuntimeError(
-            f"git {' '.join(args)} 失败 (rc={proc.returncode}): "
-            f"{proc.stderr.strip()[:400]}"
-        )
-    return proc.stdout
 
 
 def load_manifest(path: Path):
@@ -96,45 +92,6 @@ def select_entries(entries, group, only):
 
 def sandbox_path(name: str) -> Path:
     return SANDBOX_BASE / name
-
-
-def four_pieces_ok(changes_dir: Path) -> bool:
-    if not changes_dir.is_dir():
-        return False
-    for f in FOUR_PIECE_FILES:
-        if not (changes_dir / f).is_file():
-            return False
-    if not (changes_dir / FOUR_PIECE_DIR).is_dir():
-        return False
-    return True
-
-
-def config_parsable(sandbox: Path) -> bool:
-    cfg = sandbox / ".fenix" / "config.yaml"
-    if not cfg.is_file():
-        return False
-    try:
-        data = yaml.safe_load(cfg.read_text(encoding="utf-8"))
-    except Exception:
-        return False
-    return isinstance(data, dict)
-
-
-def check_complete(sandbox: Path, name: str, patient_commit: str):
-    """完整性 = HEAD 指向患者提交 + 四件套存在 + config 可解析。返回 (ok, reason)。"""
-    if not sandbox.is_dir():
-        return False, "沙箱目录不存在"
-    try:
-        head = run_git(["rev-parse", "HEAD"], cwd=str(sandbox)).strip()
-    except RuntimeError as e:
-        return False, f"HEAD 不可解析: {e}"
-    if head != patient_commit:
-        return False, f"HEAD {head[:10]} != 患者 {patient_commit[:10]}"
-    if not four_pieces_ok(sandbox / "spec" / "changes" / name):
-        return False, f"四件套缺失（{sandbox / 'spec' / 'changes' / name}）"
-    if not config_parsable(sandbox):
-        return False, "沙箱 .fenix/config.yaml 缺失或不可解析"
-    return True, "ok"
 
 
 def remove_sandbox(sandbox: Path, fenixd_root: Path):
@@ -200,6 +157,27 @@ def restore_knowledge(entry, sandbox: Path, fenixd_root: Path):
         with tarfile.open(fileobj=io.BytesIO(proc.stdout)) as tf:
             tf.extractall(str(sandbox), filter="data")
     return len(existing), missing
+
+
+def ensure_tarfile_filter_support():
+    """知识快照回置用 tarfile.extractall(filter="data")，该关键字仅在安全
+    回溯版本（CPython >=3.10.12 / >=3.11.4）的 tarfile 上存在；旧解释器会在
+    解包深处抛 TypeError 并被包装成「构建失败」，根因难查（评审 7901fff942e9），
+    故入口即探测，不支持时直接给出 Python 版本要求。"""
+    import inspect
+    import tarfile
+
+    try:
+        supported = "filter" in inspect.signature(
+            tarfile.TarFile.extractall
+        ).parameters
+    except (TypeError, ValueError):  # signature 取不到 → 按不支持处理
+        supported = False
+    if not supported:
+        raise SystemExit(
+            "tarfile.extractall(filter=...) 不可用：需 CPython >=3.10.12 / "
+            f">=3.11.4（当前 {sys.version.split()[0]}），请升级解释器后构建沙箱"
+        )
 
 
 def build_config(entry, sandbox: Path, fenixd_root: Path, manifest_path: Path):
@@ -326,6 +304,9 @@ def main(argv=None) -> int:
     ap.add_argument("--fenixd-root", default=str(DEFAULT_FENIXD_ROOT))
     ap.add_argument("--manifest", default=str(DEFAULT_MANIFEST))
     args = ap.parse_args(argv)
+
+    if not args.validate:  # validate 不解包知识快照，无需 tarfile filter 支持
+        ensure_tarfile_filter_support()
 
     fenixd_root = Path(args.fenixd_root).resolve()
     manifest_path = Path(args.manifest).resolve()

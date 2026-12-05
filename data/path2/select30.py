@@ -11,7 +11,6 @@
 """
 import json
 import random
-import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -105,7 +104,7 @@ for e in pool:
 gS = take([e for e in pool if not e['adjudication_n'] and not e['rework']], 10, 'S', '_sm')
 
 # 兜底：不足则从剩余池补
-for tag, cond in (('S', lambda e: not e['adjudication_n']), ('A', lambda e: True)):
+for tag, cond in (('S', lambda e: not e['adjudication_n'] and not e['rework']), ('A', lambda e: True)):
     while sum(1 for e in picked if e['group'] == tag) < 10:
         rest = [e for e in pool if cond(e) and e not in picked and diversity_ok(e)]
         if not rest:
@@ -127,12 +126,13 @@ out = [{
     'deliverables': e['deliverables'], 'downstream_touch': e['downstream_touch'],
     'verify_rounds': e['verify_rounds'],
     'adjudication_signals': e['adjudication_signals'], 'adjudication_n': e['adjudication_n'],
+    'fallback': e.get('fallback', False),
     'pick_reason': ('失败场景=%s 产品Bug=%s 验证轮=%s' % ((e['report'] or {}).get('failed'), (e['report'] or {}).get('product_bug'), e['verify_rounds']) if e['group'] == 'R'
-                    else ('兜底填充（无裁决信号）' if e.get('fallback')
+                    else ('兜底填充 signals=%s n=%s' % (','.join(e['adjudication_signals'][:3]) or '无', e['adjudication_n']) if e.get('fallback')
                           else '裁决信号=%s n=%s' % (','.join(e['adjudication_signals'][:3]), e['adjudication_n'])) if e['group'] == 'A'
                     else '绿地=%s 验证轮=%s 下游=%s' % (e['greenfield'], e['verify_rounds'], e['downstream_touch'])),
 } for e in picked]
-(HERE / 'selected30.json').write_text(json.dumps(out, ensure_ascii=False, indent=1))
+(HERE / 'selected30.json').write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding='utf-8')
 print('入选 %d 条：R=%d A=%d S=%d' % (len(out), len(gR), len(gA), sum(1 for e in picked if e['group'] == 'S')))
 print('域分布 top10:', used_domains.most_common(10))
 print('月份分布:', dict(Counter(e['date'][:7] for e in picked)))

@@ -49,6 +49,11 @@ from pathlib import Path
 
 import yaml
 
+try:
+    from eval_common import check_complete, run_git
+except ImportError:  # 脚本直跑（sys.path[0]=evaluation/）之外的包式导入回退
+    from evaluation.eval_common import check_complete, run_git
+
 EVAL_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = EVAL_ROOT.parent
 ARMS_YAML = EVAL_ROOT / "arms" / "arms.yaml"
@@ -62,17 +67,6 @@ TERMINAL_STATUSES = {"done", "pushed"}
 # 冒烟实测渲染器有两代表头——3 列「场景|状态|失败断言」与 5 列
 # 「场景|描述|状态|失败断言|分类」，状态列位置须从表头行动态探测）
 SCENARIO_TABLE_RE = re.compile(r"^\|\s*场景\s*\|", re.MULTILINE)
-
-
-def run_git(args, cwd, check=True):
-    proc = subprocess.run(
-        ["git"] + args, cwd=str(cwd), capture_output=True, text=True
-    )
-    if check and proc.returncode != 0:
-        raise RuntimeError(
-            f"git {' '.join(args)} 失败 (rc={proc.returncode}): {proc.stderr.strip()[:300]}"
-        )
-    return proc.stdout
 
 
 def load_arms():
@@ -92,6 +86,22 @@ def deep_merge(base: dict, override: dict) -> dict:
 
 
 # ── 外科医生准备 ────────────────────────────────────────────────────
+
+
+def remove_surgeon_worktree(checkout, fenixd_root: Path) -> None:
+    """重放收口：删除本次 patch 臂的临时 surgeon worktree 并 prune 主仓注册。
+
+    prepare_surgeon 每次 patch 臂重放都在 fenixd_root 上新建 detach worktree，
+    收口不清理会持续累积检出目录与主仓 worktree 注册（磁盘/元数据膨胀）。
+    清理失败只告警不抛——收口路径不得掩盖主流程结果。
+    """
+    if not checkout:
+        return
+    try:
+        shutil.rmtree(checkout, ignore_errors=True)
+        run_git(["worktree", "prune"], fenixd_root)
+    except RuntimeError as e:
+        print(f"警告: surgeon worktree 清理失败: {e}", file=sys.stderr)
 
 
 def prepare_surgeon(arm_name: str, arm: dict, sandbox: Path, fenixd_root: Path):
@@ -120,6 +130,8 @@ def prepare_surgeon(arm_name: str, arm: dict, sandbox: Path, fenixd_root: Path):
             cwd=str(surgeon_copy), capture_output=True, text=True,
         )
         if proc.returncode != 0:
+            # 补丁应用失败：本次 worktree 已在主仓注册，先回收再报错（防泄漏）
+            remove_surgeon_worktree(surgeon_copy, fenixd_root)
             raise RuntimeError(
                 f"臂补丁应用失败（{arm['patch']} @ {info['surgeon_base_commit'][:10]}）: "
                 f"{proc.stderr.strip()[:300]}"
@@ -254,7 +266,8 @@ def drive_daemon(sandbox: Path, spec: str, timeout_s: int, log_path: Path):
             if status in TERMINAL_STATUSES:
                 break
             if rc is not None:
-                # daemon 进程退出但 SPEC 未达终态 → 以当前状态收口
+                # daemon 进程退出但 SPEC 未达终态 → 记录 rc 以当前状态收口
+                #（rc≠0 时由调用方按 infra 收口，不计入有效失败信号）
                 break
             if time.monotonic() >= deadline:
                 timed_out = True
@@ -266,6 +279,7 @@ def drive_daemon(sandbox: Path, spec: str, timeout_s: int, log_path: Path):
     entry = read_spec_state(sandbox, spec)
     stats = {
         "final_status": entry.get("status", "(daemon 退出，无状态)"),
+        "daemon_rc": rc,
         "rounds": entry.get("_impl_run_budget_used"),
         "tokens_in": entry.get("_tokens_in"),
         "tokens_out": entry.get("_tokens_out"),
@@ -384,12 +398,36 @@ def cmd_check_arm(arm_name: str, spec: str, fenixd_root: Path) -> int:
         print(f"{arm_name}: patch {arm['patch']} 可应用于外科医生检出 "
               f"{run_git(['rev-parse', 'HEAD'], fenixd_root).strip()[:10]}（幂等校验通过）")
         return 0
-    # cfg / baseline 臂：校验 cfg 可解析、键在 fenixd config 词表内即通过
+    # cfg / baseline 臂：校验 cfg 可解析、顶层键 ⊆ 沙箱 baseline config 词表
+    #（写错键名/层级在 check-arm 阶段即报错，不必等重放跑完从指标反推）
     if arm.get("config_overrides"):
-        cfg = yaml.safe_load(
-            (EVAL_ROOT / "arms" / arm["config_overrides"]).read_text(encoding="utf-8")
-        )
-        print(f"{arm_name}: cfg 覆盖可解析（键: {sorted(cfg)}）")
+        try:
+            cfg = yaml.safe_load(
+                (EVAL_ROOT / "arms" / arm["config_overrides"]).read_text(encoding="utf-8")
+            )
+        except (OSError, yaml.YAMLError) as e:
+            print(f"{arm_name}: cfg 覆盖读取/解析失败: {e}", file=sys.stderr)
+            return 1
+        if not isinstance(cfg, dict):
+            print(f"{arm_name}: cfg 覆盖为空或非映射: {arm['config_overrides']}",
+                  file=sys.stderr)
+            return 1
+        base_cfg_file = sandbox / ".fenix" / "config.yaml"
+        try:
+            base_cfg = yaml.safe_load(base_cfg_file.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError) as e:
+            print(f"沙箱 baseline config 读取/解析失败: {e}", file=sys.stderr)
+            return 1
+        if not isinstance(base_cfg, dict):
+            print(f"沙箱 baseline config 非映射: {base_cfg_file}", file=sys.stderr)
+            return 1
+        unknown = sorted(set(cfg) - set(base_cfg))
+        if unknown:
+            print(f"{arm_name}: cfg 覆盖含未知顶层键 {unknown}"
+                  f"（不在 baseline config 词表 {sorted(base_cfg)} 内）",
+                  file=sys.stderr)
+            return 1
+        print(f"{arm_name}: cfg 覆盖可解析且顶层键均在 config 词表内（键: {sorted(cfg)}）")
         return 0
     print(f"{arm_name}: baseline（无机制覆盖）")
     return 0
@@ -402,12 +440,7 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
         return 1
     arm = arms[arm_name]
     sandbox = SANDBOX_BASE / spec
-    # 沙箱完整性（build_sandboxes.check_complete 同判据）
-    sys.path.insert(0, str(REPO_ROOT))
-    try:
-        from evaluation.build_sandboxes import check_complete
-    finally:
-        sys.path.remove(str(REPO_ROOT))
+    # 沙箱完整性（与 build_sandboxes 同判据，判据收敛于 eval_common）
     manifest_path = REPO_ROOT / "data" / "path2" / "snapshot_manifest.json"
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -449,58 +482,80 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
         return 1
 
     daemon_log = RUNS_DIR / f"{run_id}.daemon.log"
-    stats, timed_out = drive_daemon(sandbox, spec, timeout_s, daemon_log)
-    wallclock = round(time.monotonic() - started, 1)
+    try:
+        stats, timed_out = drive_daemon(sandbox, spec, timeout_s, daemon_log)
+        wallclock = round(time.monotonic() - started, 1)
 
-    judgment = judge(sandbox, spec, fenixd_root / "spec" / "archive" / entry["dir"])
-    cfg_path = sandbox / ".fenix" / "config.yaml"
-    record = {
-        "run_id": run_id,
-        "arm": arm_name,
-        "spec": spec,
-        "group": entry.get("group"),
-        "patient_commit": entry["patient"],
-        "surgeon_commit": surgeon.get("surgeon_base_commit"),
-        "mechanism": surgeon.get("mechanism"),
-        "patch_sha256": surgeon.get("patch_sha256"),
-        "config_sha256": hashlib.sha256(cfg_path.read_bytes()).hexdigest()
-        if cfg_path.is_file() else None,
-        "model_routing": {
-            "subagent_model": (yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
-                               .get("agents", {}).get("subagent_model")
-                               if cfg_path.is_file() else None),
-        },
-        "replay_start_status": "ready",
-        "daemon_final_status": stats["final_status"],
-        "rounds": stats.get("rounds"),
-        "tokens": {
-            "in": stats.get("tokens_in"),
-            "out": stats.get("tokens_out"),
-        },
-        "wallclock": wallclock,
-        "timeout_s": timeout_s,
-        "timed_out": timed_out,
-        "rerun": bool(rerun),
-        "verdict": judgment.get("verdict"),
-        "scenario_results": judgment.get("scenario_results", []),
-        "frozen_pass_n": judgment.get("frozen_pass_n"),
-        "replay_pass_n": judgment.get("replay_pass_n"),
-        "regressed_scenarios": judgment.get("regressed_scenarios", []),
-        "reason": judgment.get("reason"),
-        "daemon_log": str(daemon_log),
-        "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-    }
-    out_path = RUNS_DIR / f"{run_id}.json"
-    out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({
-        "run_record": str(out_path),
-        "verdict": record["verdict"],
-        "daemon_final_status": record["daemon_final_status"],
-        "regressed": len(record["regressed_scenarios"]),
-        "timed_out": timed_out,
-    }, ensure_ascii=False))
+        daemon_rc = stats.get("daemon_rc")
+        if (daemon_rc is not None and daemon_rc != 0
+                and stats["final_status"] not in TERMINAL_STATUSES):
+            # daemon 非零退出且未达终态 = infra 崩溃（配置错/依赖缺失等），
+            # 不走判定器伪装成有效失败信号，按 infra 收口（退出码 2）
+            judgment = {
+                "verdict": "infra_daemon_exit",
+                "reason": (f"daemon 先行退出（rc={daemon_rc}）且 SPEC 未达终态"
+                           f"（{stats['final_status']}）→ infra"),
+                "scenario_results": [],
+            }
+        else:
+            judgment = judge(sandbox, spec,
+                             fenixd_root / "spec" / "archive" / entry["dir"])
+        cfg_path = sandbox / ".fenix" / "config.yaml"
+        record = {
+            "run_id": run_id,
+            "arm": arm_name,
+            "spec": spec,
+            "group": entry.get("group"),
+            "patient_commit": entry["patient"],
+            "surgeon_commit": surgeon.get("surgeon_base_commit"),
+            "mechanism": surgeon.get("mechanism"),
+            "patch_sha256": surgeon.get("patch_sha256"),
+            "config_sha256": hashlib.sha256(cfg_path.read_bytes()).hexdigest()
+            if cfg_path.is_file() else None,
+            "model_routing": {
+                "subagent_model": (yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+                                   .get("agents", {}).get("subagent_model")
+                                   if cfg_path.is_file() else None),
+            },
+            "replay_start_status": "ready",
+            "daemon_final_status": stats["final_status"],
+            "daemon_rc": daemon_rc,
+            "error": stats.get("error"),
+            "rounds": stats.get("rounds"),
+            "tokens": {
+                "in": stats.get("tokens_in"),
+                "out": stats.get("tokens_out"),
+            },
+            "wallclock": wallclock,
+            "timeout_s": timeout_s,
+            "timed_out": timed_out,
+            "rerun": bool(rerun),
+            "verdict": judgment.get("verdict"),
+            "scenario_results": judgment.get("scenario_results", []),
+            "frozen_pass_n": judgment.get("frozen_pass_n"),
+            "replay_pass_n": judgment.get("replay_pass_n"),
+            "regressed_scenarios": judgment.get("regressed_scenarios", []),
+            "reason": judgment.get("reason"),
+            "daemon_log": str(daemon_log),
+            "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }
+        out_path = RUNS_DIR / f"{run_id}.json"
+        out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2),
+                            encoding="utf-8")
+        print(json.dumps({
+            "run_record": str(out_path),
+            "verdict": record["verdict"],
+            "daemon_final_status": record["daemon_final_status"],
+            "regressed": len(record["regressed_scenarios"]),
+            "timed_out": timed_out,
+        }, ensure_ascii=False))
+    finally:
+        # 重放收口（含异常路径）：回收本次 patch 臂临时 surgeon worktree
+        remove_surgeon_worktree(surgeon.get("surgeon_checkout"), fenixd_root)
 
     if timed_out:
+        return 2
+    if str(record["verdict"]).startswith("infra"):
         return 2
     if record["verdict"] == "pass":
         return 0

@@ -53,8 +53,29 @@ SELECTED30 = REPO_ROOT / "data" / "path1" / "selected30.json"
 RUNS_DIR = EVAL_ROOT / "runs"
 SANDBOX_BASE = EVAL_ROOT / "sandboxes" / "swe"
 DEFAULT_FENIXD_ROOT = Path("/root/fenixd")
-# CLAUDE.md 网络访问规则的本地代理（playwright-cli 等直连外网工具同源）
-PROXY = "socks5://127.0.0.1:20122"
+# CLAUDE.md 网络访问规则的本地代理（playwright-cli 等直连外网工具同源）。
+# 真相源是 ~/.claude/hooks/ddgs-proxy.json（CLAUDE.md 代理配置），硬编码会
+# 随换机/配置漂移失效：解析顺序 环境变量 FENIX_EVAL_PROXY → 配置文件（只读）
+# → 回落缺省值。
+_PROXY_DEFAULT = "socks5://127.0.0.1:20122"
+_PROXY_CONFIG = Path.home() / ".claude" / "hooks" / "ddgs-proxy.json"
+
+
+def _resolve_proxy() -> str:
+    env = os.environ.get("FENIX_EVAL_PROXY", "").strip()
+    if env:
+        return env
+    try:
+        cfg = json.loads(_PROXY_CONFIG.read_text(encoding="utf-8"))
+        proxy = (cfg.get("proxy") or "").strip()
+        if proxy:
+            return proxy
+    except (OSError, ValueError):
+        pass
+    return _PROXY_DEFAULT
+
+
+PROXY = _resolve_proxy()
 
 
 def run(args, cwd=None, check=True, timeout=None, env=None):
@@ -134,10 +155,14 @@ def setup_env(sandbox: Path, instance: dict, python_bin: str, setup_log: Path):
         ("install repo editable", [py, "-m", "pip", "install", "-q", "-e", "."]),
         ("install pytest", [py, "-m", "pip", "install", "-q", "pytest"]),
     ]
+    # pip 装配与 git 克隆同源走代理（HTTPS_PROXY/HTTP_PROXY 设同一 proxy 值），
+    # 否则 pypi 直连不可达的环境里克隆成功而依赖装配全降级
+    pip_env = dict(os.environ)
+    pip_env["HTTPS_PROXY"] = pip_env["HTTP_PROXY"] = PROXY
     ok = True
     for name, cmd in steps:
         try:
-            run(cmd, cwd=sandbox, timeout=1200)
+            run(cmd, cwd=sandbox, timeout=1200, env=pip_env)
             lines.append(f"[ok] {name}: {' '.join(cmd[:4])}…")
         except (RuntimeError, subprocess.TimeoutExpired) as e:
             lines.append(f"[FAIL] {name}: {e}")
@@ -224,6 +249,8 @@ def apply_test_patch(sandbox: Path, instance: dict) -> bool:
 # 官方 FAIL_TO_PASS/PASS_TO_PASS 形态（selected30 实测）：
 #   unittest 风格: "test_inputs (template_tests.filter_tests.test_floatformat.FunctionTests)"
 #   裸函数名:     "test_as_set"（sympy）
+#   参数化:       "test_foo[param-1]"（xarray/astropy/matplotlib 等实测，
+#                比对前剥离 [param] 后缀再匹配）
 #   数据杂项:     "#15789"（django 实例 P2P 中存在的非测试名条目，官方 log
 #                解析器同样匹配不上 → 剔除不参与判定，如实标 unmatched）
 # pytest -v 输出行: "<文件路径>::<类>::<函数> PASSED|FAILED|ERROR|SKIPPED"
@@ -235,17 +262,18 @@ def _parse_pytest_verbose(out: str) -> list:
     兼容两种形态（冒烟 django 实测）：
       逐行 verbose: "<path>::<Class>::<func> PASSED|FAILED|ERROR|SKIPPED"
       短摘要行:     "PASSED|FAILED|ERROR <path>::<Class>::<func>"（无后缀形态）
+    函数段可带 [param] 参数化后缀（如 test_foo[param-1] PASSED）。
     """
     rows = []
     for line in out.splitlines():
         s = line.strip()
         m = re.match(
-            r"^([\w/\.]+\.py)::(?:([\w\.]+)::)?([\w\.]+)\s+"
+            r"^([\w/\.]+\.py)::(?:([\w\.]+)::)?([\w\.\[\]-]+)\s+"
             r"(PASSED|FAILED|ERROR|SKIPPED|XFAIL)\b", s)
         if not m:
             m = re.match(
                 r"^(PASSED|FAILED|ERROR|SKIPPED|XFAIL)\s+"
-                r"([\w/\.]+\.py)::(?:([\w\.]+)::)?([\w\.]+)\s*$", s)
+                r"([\w/\.]+\.py)::(?:([\w\.]+)::)?([\w\.\[\]-]+)\s*$", s)
             if m:
                 g = m.groups()
                 rows.append({"path": g[1], "cls": g[2] or "",
@@ -268,9 +296,16 @@ def _match_test_name(name: str, rows: list):
         # module 段消歧（文件路径含模块末段，如 test_floatformat.py）
         narrow = [r for r in hits if module_tail and module_tail in r["path"]]
         return (narrow or hits), "unittest-style"
-    if re.match(r"^[\w\.]+$", name):  # 裸函数名 / 点路径
-        tail = name.rsplit(".", 1)[-1]
-        hits = [r for r in rows if r["func"] == tail]
+    # 参数化名（官方名与 verbose 行函数段均可带 [param] 后缀，如
+    # test_separable[compound_model6-result6]）：先按含后缀全名精确锁定
+    # 参数行，未命中再剥离 [param] 后缀比对（门槛按剥离后的 core 判定，
+    # 兼容参数内容含 / 等字符的条目）
+    core = re.sub(r"\[[^\]]*\]", "", name)
+    if re.match(r"^[\w\.]+$", core):  # 裸函数名 / 点路径 / 参数化形态
+        exact = [r for r in rows if r["func"] == name.rsplit(".", 1)[-1]]
+        tail = core.rsplit(".", 1)[-1]
+        hits = exact or [r for r in rows
+                         if re.sub(r"\[[^\]]*\]", "", r["func"]) == tail]
         return hits, "bare-name"
     return [], "non-test-entry"  # #15789 等杂项
 
@@ -414,6 +449,40 @@ def main(argv=None) -> int:
     except FileNotFoundError as e:
         print(f"基架错误（外科医生 agent 不可用）: {e}", file=sys.stderr)
         return 1
+
+    # 3.5 实现 agent 非零退出（claude CLI 认证失效/限流/模型名错误等）：不
+    # 进入判定——无代码修改会让 F2P 全 unmatched 把 agent 故障伪造成机制
+    # 失败（verdict=fail 计入有效指标）。与上方 setup_ok 闸同口径：落 infra
+    # 标记记录（附加 impl_rc 字段）并按退出码约定记 infra（rc=2）。
+    if impl["rc"] != 0:
+        wallclock = round(time.monotonic() - started, 1)
+        ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+        record = {
+            "run_id": f"{iid}.baseline.{ts}",
+            "instance_id": iid,
+            "repo": instance["repo"],
+            "base_commit": instance["base_commit"],
+            "setup_commit": instance["environment_setup_commit"],
+            "interpreter": py_note,
+            "setup_ok": setup_ok,
+            "infra": True,
+            "verdict": "infra_impl_failed",
+            "impl_rc": impl["rc"],
+            "impl_agent": impl,
+            "impl_log": impl["log"],
+            "fail_to_pass_result": {},
+            "pass_to_pass_result": {},
+            "tokens": {"in": None, "out": None},
+            "wallclock": wallclock,
+            "impl_timeout_s": args.timeout,
+            "judge_timeout_s": max(300, args.timeout // 2),
+            "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }
+        RUNS_DIR.mkdir(parents=True, exist_ok=True)
+        out_path = RUNS_DIR / f"{iid}.baseline.{ts}.json"
+        out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"infra 失败（实现 agent 非零退出 rc={impl['rc']}，判定无效，记录: {out_path}）", file=sys.stderr)
+        return 2
 
     # 4. 官方测试补丁 + 判定（judge 内部应用 test_patch）
     judge_timeout_s = max(300, args.timeout // 2)
