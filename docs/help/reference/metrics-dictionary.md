@@ -10,8 +10,8 @@
 
 | 字段 | 定义与口径 | 来源 | P0 状态 |
 |---|---|---|---|
-| `first_pass_rate` | 首轮判定过占比 = verdict=pass 的运行 / 有效运行总数（verdict∈{pass,fail}）；rerun 记录不进首轮口径 | 运行记录 verdict | ✅ 已实现 |
-| `rework_loop_tokens` | 判定不过格的 token 分布，输出 `{n, median, sum}`（token = tokens.in+tokens.out；无 token 字段的记录不计入） | 运行记录 tokens | ✅ 已实现 |
+| `first_pass_rate` | 首轮判定过占比 = verdict=pass 的运行 / 有效运行总数（verdict∈{pass,fail} 且非 infra——verdict 以 infra 开头或 timed_out=true 的 infra 类记录剔除）；rerun 记录不进首轮口径 | 运行记录 verdict | ✅ 已实现 |
+| `rework_loop_tokens` | 判定不过格的 token 分布，输出 `{n, median, sum}`（token = tokens.in+tokens.out；无 token 字段的记录不计入；判定不过 = verdict=fail 且非 infra） | 运行记录 tokens | ✅ 已实现 |
 | `rounds` | 实现轮数（STATE.md `_impl_run_budget_used`） | 运行记录 rounds | ✅ 已实现（记录内嵌；聚合分布 P1） |
 | `attribution_dist` | 归因分布 = `scenario_results` 中 frozen/replay 两维场景状态计数（键形态 `frozen:pass`/`replay:fail`）。注：wo_attribution 臂关闭四分类后，SPEC 级归因分布的尺是场景状态分布；四分类归因一致率走周期级 `judge_attribution_agreement`（A 组校准尺） | 运行记录 scenario_results | ✅ 已实现 |
 | `breaker_rate` | 熔断占比 = daemon_final_status=blocked 或 error 字段非空的运行占比 | 运行记录 daemon_final_status / error | ✅ 已实现 |
@@ -54,7 +54,7 @@
 
 1. 主指标：`first_pass_rate`（Path 1）/ 冻结 pass 集保持率（Path 2，运行记录 verdict）。
 2. 辅指标：`rework_loop_tokens`、`rounds`、`breaker_rate`。
-3. 每格双口径：`pass_rate_at_equal_token`、`cost_per_pass`（protocol §5）。
+3. 每格双口径：`pass_rate_at_arm_p50_budget`（spec_level 臂内 p50 预算口径；顶层统一预算 B 版本为 `pass_rate_at_equal_token`）、`cost_per_pass`（protocol §5）。
 4. 显著性：配对 bootstrap B=10000、种子 42，均值差 ≥2 且 CI 不跨零（预注册于
    `bootstrap_ci.py` 文件头，不换指标重试）。
 

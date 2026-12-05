@@ -9,9 +9,11 @@ SPEC: build-ablation-eval-harness（T4.1）。
 在场的记录均可聚合）。
 
 输出（--out <json>）：
-  SPEC 级（按臂分组）：
+  SPEC 级（按臂分组；非 infra 判据 = verdict 以 infra 开头或 timed_out=true，
+  infra 类记录不进首轮通过率与 rework token 分布，仍计入总运行数）：
     first_pass_rate    首轮判定过占比（verdict=pass 的运行 / 有效运行总数；
-                       rerun 记录不进首轮口径，只进 rerun 计数）
+                       有效 = verdict∈{pass,fail} 且非 infra；rerun 记录
+                       不进首轮口径，只进 rerun 计数）
     rework_loop_tokens 判定不过格的 token 分布（{in,out} 的中位数与总和；
                        判定不过 = verdict=fail 且非 infra）
     attribution_dist   归因分布（来自运行记录 scenario_results 的 frozen/
@@ -22,9 +24,12 @@ SPEC: build-ablation-eval-harness（T4.1）。
     total_runs / infra_failures / rerun_count / verdict_pass / verdict_fail
   预算对齐双口径（按臂，tokens 以 in+out 求和，缺 token 的记录不计入）：
     pass_rate_at_equal_token  等 token 通过率（统一预算 B = 全部臂有效格 token
-                              的全局中位数；各臂只计 token ≤ B 的格子通过率）
+                              的全局中位数；各臂只计 token ≤ B 的格子通过率；
+                              顶层 budget_aligned_comparison 输出）
     token_at_equal_pass_rate  等通过率 token（达成各臂最小通过率所需 token）
-  两口径均以字段输出（非单指标），供报告双口径并陈。
+  两口径均以字段输出（非单指标），供报告双口径并陈。spec_level.<arm>.
+  budget_aligned 的臂内版本字段名为 pass_rate_at_arm_p50_budget（预算 =
+  臂内有效格 token 中位数，非全局 B），与顶层全局 B 口径字段名已区分。
 
 退出码：0 = 聚合成功；非 0 = runs 目录不存在或为空（输出明确错误）。
 单条记录字段缺失/非法时跳过并向 stderr 警告（必填：verdict；tokens 在场
@@ -78,12 +83,22 @@ def load_runs(runs_dir: Path):
             if defect:
                 raise ValueError(defect)
             records.append(rec)
-        except (json.JSONDecodeError, ValueError) as e:
+        except (OSError, json.JSONDecodeError, ValueError) as e:
             print(f"警告: 跳过 {p.name}（{e}）", file=sys.stderr)
     if not records:
         print(f"错误: runs 目录为空（无有效运行记录）: {runs_dir}", file=sys.stderr)
         sys.exit(2)
     return records
+
+
+def is_infra(rec) -> bool:
+    """infra 类记录判据（与 run_replay 修复组统一约定）。
+
+    verdict 以 infra 开头（如 infra_setup_failed）或 timed_out=true 的记录
+    不进首轮通过率与 rework token 分布（docstring「非 infra」口径），
+    但仍计入总运行数与周期级 infra 失败数。
+    """
+    return str(rec.get("verdict", "")).startswith("infra") or bool(rec.get("timed_out"))
 
 
 def token_total(rec) -> int | None:
@@ -103,18 +118,20 @@ def spec_level(records) -> tuple[dict, dict]:
         by_arm.setdefault(arm, []).append(rec)
 
     out = {}
-    # 各臂有效格 (token, 是否通过)：verdict∈{pass,fail} 且 token 可聚合的格子，
-    # 与臂内预算口径同一份分母，供顶层 budget_aligned_comparison 以全局 B 重算。
+    # 各臂有效格 (token, 是否通过)：verdict∈{pass,fail} 且非 infra 且 token
+    # 可聚合的格子，与臂内预算口径同一份分母，供顶层 budget_aligned_comparison
+    # 以全局 B 重算。
     tok_cells: dict[str, list] = {}
     for arm, recs in by_arm.items():
         first = [r for r in recs if not r.get("rerun")]
-        valid = [r for r in first if r.get("verdict") in ("pass", "fail")]
+        valid = [r for r in first
+                 if r.get("verdict") in ("pass", "fail") and not is_infra(r)]
         n_pass = sum(1 for r in valid if r["verdict"] == "pass")
         first_pass_rate = round(n_pass / len(valid), 4) if valid else None
 
         fail_tokens = []
         for r in first:
-            if r.get("verdict") == "fail":
+            if r.get("verdict") == "fail" and not is_infra(r):
                 t = token_total(r)
                 if t is not None:
                     fail_tokens.append(t)
@@ -150,14 +167,14 @@ def spec_level(records) -> tuple[dict, dict]:
         if tok_pass:
             budget = statistics.median([t for t, _ in tok_pass])
             within = [p for t, p in tok_pass if t <= budget]
-            pass_rate_at_equal_token = round(
+            pass_rate_at_arm_p50_budget = round(
                 sum(within) / len(within), 4) if within else None
             total_tok = sum(t for t, _ in tok_pass)
             n_pass_tok = sum(p for _, p in tok_pass)
             cost_per_pass = round(total_tok / n_pass_tok, 1) if n_pass_tok else None
         else:
             budget = None
-            pass_rate_at_equal_token = None
+            pass_rate_at_arm_p50_budget = None
             cost_per_pass = None
 
         out[arm] = {
@@ -169,7 +186,7 @@ def spec_level(records) -> tuple[dict, dict]:
             "breaker_rate": breaker_rate,
             "budget_aligned": {
                 "token_budget_p50": budget,
-                "pass_rate_at_equal_token": pass_rate_at_equal_token,
+                "pass_rate_at_arm_p50_budget": pass_rate_at_arm_p50_budget,
                 "cost_per_pass": cost_per_pass,
             },
         }
@@ -182,7 +199,8 @@ def budget_aligned_comparison(spec: dict, tok_cells: dict) -> dict:
     - 等 token 通过率：统一预算 B = 全部臂有效格 token 的全局中位数
       （有效格 = verdict∈{pass,fail} 且 token 可聚合的格子，与 SPEC 级
       同一份格子集合）；各臂只计 token ≤ B 的格子通过率（预算内通过率，
-      无效格不进分母），由该全局 B 统一重算，而非透传臂内 p50 预算口径。
+      无效格不进分母），由该全局 B 统一重算，而非透传 SPEC 级臂内 p50
+      预算口径（pass_rate_at_arm_p50_budget）。
     - 等通过率成本：目标通过率 P = 各臂 first_pass_rate 的最大值；
       各臂 cost_per_pass（总 token/通过格数）——达成同等通过率的
       成本端点口径，两值并陈不互相替代。
