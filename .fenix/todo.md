@@ -58,12 +58,14 @@
 
 ### 浪费
 - **code-review单run停滞占墙钟逾七成，窗口纯等待约7.6分钟**
+  - 自进化：问题成立 / 建议合理 / — 不需要
   - 影响：窗口内 2 个在飞 run 合计纯 API 等待 455.7 秒≈7.6 分钟（300.871+154.809），最重的 code-review-1796490238（对最近交付 evaluation 工具的台账评审 run）停滞 300.9 秒占其 419.7 秒墙钟的 71.7%；均被成功收尾消化、无返工损失，复发敞口为同类评审/修复 run 再次发生时单次约 5 分钟级纯等待。
   - 证据：run 档案 .fenix/runs/archive/code-review-1796490238.jsonl 终态 run_metrics 行：latency_stall_total_seconds=300.871、wallclock 419.726、stall_rounds=6:76.1s|10:157.5s|12:67.2s；告警 453a49bec0ea（run_stall_budget_warning，即单 run API 停滞累计越线的 warning 级信号）在 run 结束约 2 分钟后实时命中；stall_details 显示 3 次停滞请求体量 97148/276588/341674 字节，全部超过 97KB；code-fix-1796490658（修复执行 run）停滞 2 次合计 154.8 秒、单次最大 91.7 秒。
   - 调查评估：在处置 code-review-fix 车道（对已交付 evaluation 工具的台账评审与修复）时暴露。已核实：停滞数字经 run 档案回源，与告警 evidence 字段逐项一致，stall 只计 API 往返、剔除工具执行。根因归因写形态层：3 个停滞样本全部伴随大请求体量（>97KB），但样本仅 3，「大请求上行慢」与「provider 服务端波动」两假说无法裁决，根因未定、多假说并存。与存量工作关系：前日自省已立停滞条目并建议增设单 run 级观测——本轮 run_stall_budget_warning 机制实时命中说明该建议已由框架落地，无需再立项；另 2 条同型信号 7d9f6357256c、748785d79188（12-05 10:06 本地落告警，针对前日两个 planner run 的 208s/52.2% 与 466s/63.8%）为机制装载后的历史补扫，其数字已在前日条目人工回源覆盖，非新增损失；车道级 30 分钟阈值未触达。结论：损耗小且已有观测门在看守，不需新立项，值得沿 request_bytes 假说继续取证。
   - 建议：不立项；在 stall_details 已有的 request_bytes 字段上做聚合观测（对比停滞轮与非停滞轮的请求体量分布），连续多日复现「停滞轮均大请求」再评估上下文压缩或请求分片；该聚合可直接并入现有 run_stall_budget_warning 的 evidence 字段，不新增告警通道。
 
 - **知识audit体检连续3轮零修复空转，4条锚点悬空悬置未处置**
+  - 自进化：问题成立 / 建议部分合理 / — 不需要
   - 影响：audit 体检（知识库锚点与 lint 的周期巡检）连续 3 轮输出完全相同结果（修 0 / 转写 0 / 待人工 4 / 过 9），每轮仍落 1 笔 1 行 log 提交，窗口内 1 笔；同一 4 条「锚点悬空」（知识页内链接指向不存在的目标）待人工条目自 12-04 22:55 挂起至今未处置。复发敞口：audit 按日节拍运行期间，每天重复同结果提交，直至人工处置或条目移除。
   - 证据：spec/knowledge/log.md 第 8-11 行连续记录 12-04 22:55、12-05 00:01、12-06 00:04 三轮体检，结果逐字相同（修 0 / 转写 0 / 待人工 4 / 过 9）；对应提交 64c3340、54904d7、0d5bfd2 各 +1 行；.fenix/todo.md 2026-12-04 节 4 条「audit 待人工发现：…锚点悬空」条目（swebench-executor.md F2P/P2P、replay-scheduling.md 3/4、patient-sandbox.md 1/2、metrics-aggregation.md evaluation/runs/）在案未动。
   - 调查评估：在知识真相源维护环节暴露（非 SPEC 工作流）。已核实：log.md 与三笔提交内容一致，audit 每轮报相同 4 条待人工项，说明悬空锚点至今可复现未被修。根因：机器可机械判定的锚点悬空被设计为「待人工」流转，人工优先级低未处置属合理，系统性缺口在体检循环对「零变化结果」仍按节拍重复提交留痕、无去重。与存量工作关系：todo.md 已有 4 条对应条目在案，修复本身不重复立项；活跃区与归档无 audit 降噪相关 SPEC。结论：小量重复劳动（每轮 1 行提交 + 巡检算力），改进点明确——结果不变不去重提交、机械可修条目无自动通道，可作低成本改进。
@@ -71,6 +73,7 @@
 
 ### 失误
 - **SPEC收尾泄漏锁伴生文件，一例误入库一例挂未跟踪24小时**
+  - 自进化：问题成立 / 建议合理 / — 不需要
   - 影响：with_file_lock（tasks.md 任务回写与验证修复段注入共用的 flock 文件锁机制）在两个 SPEC 目录各留下 1 个 0 字节 .tasks.md.lock 伴生文件：build-ablation-eval-harness 的一例已被误提交进仓库（将永久留在归档），add-evaluation-regression-suite 的一例自 12-05 01:52 起泄漏为未跟踪文件、污染 git status 约 24 小时；活跃区 SPEC 命中率 2/2。
   - 证据：git ls-files 含 spec/changes/build-ablation-eval-harness/.tasks.md.lock（0 字节，随收尾提交 6fc06ec 于 12-04 19:07 入库）；git status 唯一未跟踪项即 spec/changes/add-evaluation-regression-suite/.tasks.md.lock（0 字节，mtime 12-05 01:52:49，与该 SPEC tasks.md 最终写入同一秒）；.gitignore 无任何 lock 规则（grep 无命中）；.fenix/core/fs_utils.py:207-209 证实锁文件由 open(lock_path, "w") 创建且用后不删。
   - 调查评估：在 build-ablation-eval-harness 与 add-evaluation-regression-suite 两个 SPEC 的收尾环节先后暴露。已核实事实：锁文件是 flock 伴生物（释放靠进程关闭文件描述符，文件本体不删），残留 0 字节文件机械上无害——不阻断后续加锁（新进程对既有文件重新 flock 即可）；危害仅限仓库卫生，且模式确定复现：两个 SPEC 全部中招，未跟踪一例在窗口内至少经历 code-fix batch 的 10 笔提交周期（12-06 01:20-01:23）仍被携带展示。根因：系统性缺口——SPEC 收尾管道对伴生锁文件既无 finally 清理也无 gitignore 覆盖，而 spec/ 目录整体被跟踪，锁文件必然入库或必然挂未跟踪。与存量工作关系：活跃区与归档无锁文件卫生相关 SPEC；本日 code-fix 批次共解决台账 22 条（fix-progress.json rollup：resolved=22、ignored=0），其中无此条。结论：卫生级失误但 2/2 复现率，属管道缺口而非单次手滑，建议并入下轮 code-fix 顺手修，不单独立项。
@@ -78,6 +81,7 @@
 
 ### 可改进
 - **框架代码盘外高频更新致daemon窗口内重启12次**
+  - 自进化：问题部分成立 / 建议部分合理 / — 不需要
   - 影响：无已发生损失（窗口 3/3 run 成功、精确复核 ERROR=0、信号均被处理）；复发敞口：框架活跃演进日，daemon 每次代码更新都要走「30 秒陈旧检测→600 秒空闲确认→重启装载」链，旧代码平均多运行 10-30 分钟——窗口内 12 次重启对应约 2-6 小时的旧代码运行窗口，另有 5 条 stale_code info 告警构成告警流噪音。
   - 证据：.fenix/restart_history.jsonl 窗口内（12-04 18:18 ~ 12-05 13:18 UTC）12 次重启，对照 12-04 全天仅 1 次；admin_alerts.json 窗口内 5 条 stale_code info（fc0c326fb252、ea742e20cc88、d9b2fb0d2fa7、222829f2ad39、df9b1db40173，即 daemon 进程持旧代码的自愈类提示，evidence 均为「fenixd.py/core/**/*.py mtime 超进程启动 baseline」）；.fenix/core/*.py 盘外更新时点可数（本地时间）：alert_lifecycle.py 10:22、admin_store.py 10:43、admin_monitor.py 与 code_fix.py 同秒 10:56:16（批量拷贝特征）、agent_runner/ 13:21、admin_auto_exec.py 18:27，与重启时刻逐一对应；该目录不受 git 跟踪（git log -- .fenix/core 为空）。
   - 调查评估：在框架演进部署环节暴露（非本项目 SPEC 工作流）。已核实事实：文件 mtime、stale 告警、重启时刻三方时序吻合，自愈链路按设计工作，期间无 run 损失；且 12-05 10:06 本地（UTC 02:06:02）重启后 22 秒即落告警 7d9f6357256c、748785d79188（对前日 planner run 的停滞补扫），说明该次重启确有新观测代码装载、补扫为装载后首扫。根因写形态层：证据表明「更新→检测→延迟重启」链被高频触发，但「有意分批部署」与「更新源失控」两假说在本项目侧数据内无法裁决（前者的旁证是新告警类型出现，但不能排除其他写入方），根因未定、多假说并存。与存量工作关系：活跃区与归档无 daemon 部署节奏相关 SPEC。结论：纯观测项、无实际损失，建议聚焦部署批量化与重启合并，暂不立项。
