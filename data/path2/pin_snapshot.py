@@ -10,7 +10,9 @@
 """
 import argparse
 import json
+import re
 import subprocess
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -18,18 +20,26 @@ FENIXD = Path('/root/fenixd')
 SEL = json.loads((HERE / 'selected30.json').read_text(encoding='utf-8'))
 
 
-def git(*args, cwd=None):
+def git(*args, cwd=None, check=False):
     r = subprocess.run(['git'] + list(args), cwd=cwd or FENIXD, capture_output=True, text=True)
-    return r.stdout.strip() if r.returncode == 0 else ''
+    if r.returncode != 0:
+        if check:
+            # 区分「命令失败」与「结果为空」：关键查询失败时 stderr 留痕，返回值契约不变
+            print('警告: git %s 失败(rc=%d): %s' % (' '.join(args), r.returncode, r.stderr.strip()), file=sys.stderr)
+        return ''
+    return r.stdout.strip()
 
 
 def merge_commits(spec):
     """该 spec 的全部 merge implementer branch 提交（最早在前）"""
     out = git('log', '--all', '--format=%H %cI %s', '--grep=merge implementer branch fenix/%s-' % spec)
+    # --grep 是子串匹配，会混入以 <spec>- 为前缀的兄弟 spec（如 add-xxx-ui-*）；
+    # 这里按分支段正则后过滤：fenix/<spec>- 后必须紧跟数字并收尾，grep 只作初筛
+    pat = re.compile(r'fenix/%s-\d+(?:-\d+)?$' % re.escape(spec))
     rows = []
     for line in out.splitlines():
         parts = line.split(' ', 2)
-        if len(parts) == 3:
+        if len(parts) == 3 and pat.search(parts[2]):
             rows.append({'commit': parts[0], 'date': parts[1], 'subject': parts[2]})
     rows.reverse()  # 最早在前
     return rows
@@ -46,6 +56,11 @@ def main():
     ap.add_argument('--fenixd-root', default=str(FENIXD), help='fenixd 仓库根目录（默认 %(default)s）')
     args = ap.parse_args()
     FENIXD = Path(args.fenixd_root).resolve()
+    probe = subprocess.run(['git', 'rev-parse', '--git-dir'], cwd=FENIXD, capture_output=True, text=True)
+    if probe.returncode != 0:
+        print('错误: FENIXD 根 %s 不是可用的 git 仓库（git rev-parse --git-dir 失败）: %s'
+              % (FENIXD, probe.stderr.strip()), file=sys.stderr)
+        raise SystemExit(1)
     first = git('rev-list', '--max-parents=0', 'HEAD').splitlines()
     print('仓库根提交:', first)
     manifest = []
@@ -58,7 +73,7 @@ def main():
             lines = out.splitlines()
             if lines:
                 c = lines[-1].split(' ')[0]
-                parent = git('rev-parse', f'{c}^')
+                parent = git('rev-parse', f'{c}^', check=True)
                 entry = {'approximate': True, 'patient': parent, 'anchor_commit': c,
                          'merge_commits': [], 'replay_rounds': 0}
             else:
@@ -66,7 +81,7 @@ def main():
                          'merge_commits': [], 'replay_rounds': 0, 'unresolvable': True}
         else:
             first_merge = merges[0]
-            parent = git('rev-parse', f'{first_merge["commit"]}^')
+            parent = git('rev-parse', f'{first_merge["commit"]}^', check=True)
             entry = {'approximate': False, 'patient': parent,
                      'anchor_commit': first_merge['commit'], 'anchor_date': first_merge['date'],
                      'merge_commits': merges, 'replay_rounds': len(merges)}
@@ -79,7 +94,7 @@ def main():
             entry['knowledge_n'] = len(entry['knowledge_tree'])
             entry['patient_tree_files'] = len(git('ls-tree', '-r', '--name-only', entry['patient']).splitlines())
         manifest.append({**{k: e[k] for k in ('group', 'name', 'dir', 'date')}, **entry})
-    (HERE / 'snapshot_manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=1))
+    (HERE / 'snapshot_manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding='utf-8')
     ok = sum(1 for m in manifest if m.get('patient') and not m['approximate'])
     approx = sum(1 for m in manifest if m.get('approximate') and m.get('patient'))
     dead = sum(1 for m in manifest if m.get('unresolvable'))
