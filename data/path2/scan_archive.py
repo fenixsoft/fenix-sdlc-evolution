@@ -12,11 +12,12 @@
 
 输出: data/path2/longlist.json（593 条候选 + 分类信号）
 """
+import argparse
 import json
 import os
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 FENIXD = Path('/root/fenixd')
@@ -25,7 +26,8 @@ OUT = Path(__file__).resolve().parent / 'longlist.json'
 
 REPORT_CONCLUSION = re.compile(r'##+ 结论：(.+)')
 REPORT_STATUS = re.compile(r'\*\*状态[:：]\s*([^*]+?)\s*(?:—.*)?\*\*')
-COUNT = lambda label: re.compile(r'\|\s*' + label + r'\s*\|\s*(\d+)\s*\|')
+def COUNT(label):
+    return re.compile(r'\|\s*' + label + r'\s*\|\s*(\d+)\s*\|')
 RUN_FILE = re.compile(r'^(?P<spec>.+?)-\d{6,}(?:-\d+)?\.jsonl$')
 # 结论行中的失败/否定形态：Python 子串语义下 '通过' in '未通过' 为 True，判定必须先于 pass 分支
 NEGATIVE_FORMS = ('未通过', '未全部通过', '未能通过', '❌')
@@ -87,7 +89,8 @@ def parse_deliverables(spec_dir):
     m = re.search(r'## Deliverables\s+```yaml(.*?)```', text, re.S)
     if not m:
         # 存量 spec 无声明段：从勾选行中提取明显路径
-        return list(set(re.findall(r'`((?:core|bin|docs|agents|spec|tests)/[^`\s]+)`', text)))[:20]
+        # sorted 去重截断：set 迭代序随 PYTHONHASHSEED 逐进程漂移，截断子集必须确定性
+        return sorted(set(re.findall(r'`((?:core|bin|docs|agents|spec|tests)/[^`\s]+)`', text)))[:20]
     paths = re.findall(r'-\s*path:\s*(\S+)', m.group(1))
     return [p for p in paths if not p.startswith(('.fenix/', '~/'))]
 
@@ -133,6 +136,14 @@ def verify_rounds(spec):
 
 
 def main():
+    global FENIXD, ARCHIVE
+    ap = argparse.ArgumentParser(description='扫描 fenixd SPEC 归档，生成 Path 2 重放候选长名单')
+    ap.add_argument('--fenixd-root', default=str(FENIXD), help='fenixd 仓库根目录（默认 %(default)s）')
+    args = ap.parse_args()
+    FENIXD = Path(args.fenixd_root).resolve()
+    ARCHIVE = FENIXD / 'spec' / 'archive'
+    if not ARCHIVE.is_dir():
+        raise SystemExit(f'归档目录不存在: {ARCHIVE}（--fenixd-root={args.fenixd_root}）')
     arbiter = load_ledger(FENIXD / '.fenix' / 'arbiter_ledger.jsonl')
     dispute = load_ledger(FENIXD / '.fenix' / 'dispute_audits.jsonl')
     admin = load_ledger(FENIXD / '.fenix' / 'admin_alerts_archive.jsonl')
@@ -206,7 +217,7 @@ def main():
         e['greenfield'] = e['caps']['new_caps'] > e['caps']['mod_caps'] and e['prefix'] == 'add'
         e['final_pass'] = rep.get('verdict') == 'pass' if rep else False
 
-    OUT.write_text(json.dumps(entries, ensure_ascii=False, indent=1))
+    OUT.write_text(json.dumps(entries, ensure_ascii=False, indent=1), encoding='utf-8')
     # 摘要
     n = len(entries)
     passed = sum(1 for e in entries if e['final_pass'])
@@ -217,7 +228,6 @@ def main():
     dt = sum(1 for e in entries if e['downstream_touch'] > 0)
     print(f'扫描完成: {n} 条 → {OUT.name}')
     print(f'终局通过={passed}  rework信号={rework}  有裁决记录={adj}  其中env_blocked={envb}  greenfield形态={green}  有下游触碰={dt}')
-    from collections import Counter
     print('前缀分布:', dict(Counter(e['prefix'] for e in entries)))
 
 
