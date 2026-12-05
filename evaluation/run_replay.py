@@ -49,6 +49,11 @@ from pathlib import Path
 
 import yaml
 
+try:
+    from eval_common import check_complete, run_git
+except ImportError:  # 脚本直跑（sys.path[0]=evaluation/）之外的包式导入回退
+    from evaluation.eval_common import check_complete, run_git
+
 EVAL_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = EVAL_ROOT.parent
 ARMS_YAML = EVAL_ROOT / "arms" / "arms.yaml"
@@ -62,17 +67,6 @@ TERMINAL_STATUSES = {"done", "pushed"}
 # 冒烟实测渲染器有两代表头——3 列「场景|状态|失败断言」与 5 列
 # 「场景|描述|状态|失败断言|分类」，状态列位置须从表头行动态探测）
 SCENARIO_TABLE_RE = re.compile(r"^\|\s*场景\s*\|", re.MULTILINE)
-
-
-def run_git(args, cwd, check=True):
-    proc = subprocess.run(
-        ["git"] + args, cwd=str(cwd), capture_output=True, text=True
-    )
-    if check and proc.returncode != 0:
-        raise RuntimeError(
-            f"git {' '.join(args)} 失败 (rc={proc.returncode}): {proc.stderr.strip()[:300]}"
-        )
-    return proc.stdout
 
 
 def load_arms():
@@ -402,12 +396,7 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
         return 1
     arm = arms[arm_name]
     sandbox = SANDBOX_BASE / spec
-    # 沙箱完整性（build_sandboxes.check_complete 同判据）
-    sys.path.insert(0, str(REPO_ROOT))
-    try:
-        from evaluation.build_sandboxes import check_complete
-    finally:
-        sys.path.remove(str(REPO_ROOT))
+    # 沙箱完整性（与 build_sandboxes 同判据，判据收敛于 eval_common）
     manifest_path = REPO_ROOT / "data" / "path2" / "snapshot_manifest.json"
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
