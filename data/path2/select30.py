@@ -16,7 +16,14 @@ from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-E = json.load(open(HERE / 'longlist.json'))
+LONGLIST = HERE / 'longlist.json'
+if not LONGLIST.exists():
+    raise SystemExit('缺少 %s：请先运行 scan_archive.py 生成长名单' % LONGLIST)
+try:
+    with open(LONGLIST, encoding='utf-8') as f:
+        E = json.load(f)
+except json.JSONDecodeError as exc:
+    raise SystemExit('%s 损坏（JSON 解析失败：%s），重新运行 scan_archive.py 可再生' % (LONGLIST, exc))
 rng = random.Random(42)
 
 def domains(e):
