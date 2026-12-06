@@ -40,6 +40,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -147,14 +148,45 @@ def setup_env(sandbox: Path, instance: dict, python_bin: str, setup_log: Path):
         run([python_bin, "-m", "venv", str(venv)], cwd=sandbox)
         lines.append(f"venv ok: {venv}")
     except (RuntimeError, subprocess.TimeoutExpired) as e:
-        lines.append(f"venv 失败（降级系统环境 pip）: {e}")
+        lines.append(f"venv 失败（降级：依赖装入沙箱隔离目录，不写系统环境）: {e}")
         venv = None
-    py = str(venv / "bin" / "python") if venv else python_bin
-    steps = [
-        ("upgrade pip", [py, "-m", "pip", "install", "-q", "--upgrade", "pip"]),
-        ("install repo editable", [py, "-m", "pip", "install", "-q", "-e", "."]),
-        ("install pytest", [py, "-m", "pip", "install", "-q", "pytest"]),
-    ]
+    if venv:
+        py = str(venv / "bin" / "python")
+        steps = [
+            ("upgrade pip", [py, "-m", "pip", "install", "-q", "--upgrade", "pip"]),
+            ("install repo editable", [py, "-m", "pip", "install", "-q", "-e", "."]),
+            ("install pytest", [py, "-m", "pip", "install", "-q", "pytest"]),
+        ]
+    else:
+        # 降级路径隔离：系统解释器只读复用（跑 pytest），依赖一律装入沙箱
+        # 内隔离目录（--ignore-installed 连带依赖全量入隔离目录，不受系统/
+        # 用户 site-packages 已装版本影响），MUST NOT 写系统 site-packages，
+        # 也不对系统解释器做 pip 自升级——否则宿主全局包被改动，且不同
+        # instance 的任务仓 editable 安装互相覆盖，判定依赖宿主被污染的
+        # 残留状态。系统 python 经沙箱内包装脚本注入 PYTHONPATH（judge 侧
+        # 签名不变，py 仍指向沙箱内解释器入口；判定跑 `-m pytest` 时 cwd
+        # 即沙箱根，surgeon 对源码的修改优先于隔离目录内的仓副本）。
+        target = sandbox / ".pip-target"
+        bin_dir = target / "bin"
+        bin_dir.mkdir(parents=True, exist_ok=True)
+        py_real = shutil.which(python_bin) or python_bin
+        wrapper = bin_dir / "python"
+        wrapper.write_text(
+            "#!/bin/sh\n"
+            f'PYTHONPATH="{target}${{PYTHONPATH:+:$PYTHONPATH}}" '
+            f'exec "{py_real}" "$@"\n',
+            encoding="utf-8",
+        )
+        wrapper.chmod(0o755)
+        py = str(wrapper)
+        steps = [
+            ("install repo → 沙箱隔离目录",
+             [py, "-m", "pip", "install", "-q", "--ignore-installed",
+              "--target", str(target), "."]),
+            ("install pytest → 沙箱隔离目录",
+             [py, "-m", "pip", "install", "-q", "--ignore-installed",
+              "--target", str(target), "pytest"]),
+        ]
     # pip 装配与 git 克隆同源走代理（HTTPS_PROXY/HTTP_PROXY 设同一 proxy 值），
     # 否则 pypi 直连不可达的环境里克隆成功而依赖装配全降级
     pip_env = dict(os.environ)
@@ -196,6 +228,24 @@ def write_mini_spec(sandbox: Path, instance: dict):
     )
 
 
+def _terminate_proc_group(proc: subprocess.Popen) -> None:
+    """外科医生 agent 收口（对齐 run_replay.drive_daemon 同款写法）：先向其
+    进程组 SIGTERM（start_new_session 独立成组，claude 派生的 bash 等工具
+    子进程一并收到传播，不留孤儿继续占用资源/污染患者沙箱），宽限 30s 后
+    SIGKILL 兜底；进程组不可达时回落到主进程 terminate/kill。"""
+    try:
+        os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+    except (ProcessLookupError, PermissionError):
+        proc.terminate()
+    try:
+        proc.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            proc.kill()
+
+
 def surgeon_impl_sweep(sandbox: Path, instance: dict, fenixd_root: Path,
                        timeout_s: int) -> dict:
     """实现：外科医生车道（fenixd agent 形态 = claude CLI 子进程，模型路由
@@ -211,16 +261,24 @@ def surgeon_impl_sweep(sandbox: Path, instance: dict, fenixd_root: Path,
         f"不做任何 git 提交。完成后输出修改文件清单。"
     )
     started = time.monotonic()
-    proc = subprocess.run(
+    proc = subprocess.Popen(
         ["claude", "-p", prompt, "--model", model] if model else ["claude", "-p", prompt],
-        cwd=str(sandbox), capture_output=True, text=True,
-        timeout=timeout_s,
+        cwd=str(sandbox), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,  # 独立进程组：超时收口 killpg 可传播到工具子进程
     )
+    try:
+        stdout, stderr = proc.communicate(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        # 先收口整个进程组再透传超时（调用方按 infra 记 rc=2）；沙箱状态
+        # 须在判定前冻结，不留孤儿继续写文件
+        _terminate_proc_group(proc)
+        raise
     wall = round(time.monotonic() - started, 1)
     impl_log = sandbox / "impl_agent.out"
     impl_log.write_text(
         f"rc={proc.returncode}\nmodel={model}\nwallclock={wall}\n\n"
-        f"--- stdout ---\n{proc.stdout[-4000:]}\n--- stderr ---\n{proc.stderr[-2000:]}",
+        f"--- stdout ---\n{stdout[-4000:]}\n--- stderr ---\n{stderr[-2000:]}",
         encoding="utf-8",
     )
     return {
@@ -268,12 +326,12 @@ def _parse_pytest_verbose(out: str) -> list:
     for line in out.splitlines():
         s = line.strip()
         m = re.match(
-            r"^([\w/\.]+\.py)::(?:([\w\.]+)::)?([\w\.\[\]-]+)\s+"
+            r"^([\w/\.-]+\.py)::(?:([\w\.]+)::)?([\w\.\[\]-]+)\s+"
             r"(PASSED|FAILED|ERROR|SKIPPED|XFAIL)\b", s)
         if not m:
             m = re.match(
                 r"^(PASSED|FAILED|ERROR|SKIPPED|XFAIL)\s+"
-                r"([\w/\.]+\.py)::(?:([\w\.]+)::)?([\w\.\[\]-]+)\s*$", s)
+                r"([\w/\.-]+\.py)::(?:([\w\.]+)::)?([\w\.\[\]-]+)\s*$", s)
             if m:
                 g = m.groups()
                 rows.append({"path": g[1], "cls": g[2] or "",
@@ -335,7 +393,10 @@ def judge(py: str, sandbox: Path, instance: dict, timeout: int) -> dict:
     # 吞掉逐行 verbose 状态行，只剩无后缀摘要行）。
     env = dict(os.environ)
     if (sandbox / "tests" / "test_sqlite.py").is_file():
-        env.setdefault("DJANGO_SETTINGS_MODULE", "tests.test_sqlite")
+        # 直接覆盖而非 setdefault：判定环境须与宿主解耦，宿主残留的
+        # DJANGO_SETTINGS_MODULE（指向宿主项目）会让 pytest 在沙箱内加载
+        # 错误 settings，F2P 大面积报错且现象随宿主环境漂移
+        env["DJANGO_SETTINGS_MODULE"] = "tests.test_sqlite"
     proc = subprocess.run(
         [py, "-m", "pytest", "-v", "--tb=no", "-p", "no:cacheprovider", *test_files],
         cwd=str(sandbox), capture_output=True, text=True, timeout=timeout, env=env,

@@ -230,6 +230,25 @@ def main():
     print(f'终局通过={passed}  rework信号={rework}  有裁决记录={adj}  其中env_blocked={envb}  greenfield形态={green}  有下游触碰={dt}')
     print('前缀分布:', dict(Counter(e['prefix'] for e in entries)))
 
+    # 报告解析健康度：REPORT_CONCLUSION 只认「结论：」全角冒号、COUNT 依赖表格标签
+    # 逐字相等，与 fenixd verify_report 渲染格式强耦合；格式漂移（半角冒号、标签改名）
+    # 时 parse_report 不报错而是静默退化为 verdict=unknown / 计数全 None。统计占比并
+    # 超阈值告警，使漂移可被发现。只走 stdout/stderr，不改 longlist.json 条目形态。
+    rep_entries = [e for e in entries if e['report']]
+    n_rep = len(rep_entries)
+    if n_rep:
+        n_unknown = sum(1 for e in rep_entries if e['report'].get('verdict') == 'unknown')
+        n_countless = sum(1 for e in rep_entries
+                          if all(e['report'].get(k) is None
+                                 for k in ('passed', 'failed', 'errors', 'product_bug')))
+        DEGRADE_THRESHOLD = 0.2
+        print(f'报告解析: 有效={n_rep}  verdict=unknown={n_unknown}  计数全缺失={n_countless}')
+        for label, cnt in (('verdict=unknown', n_unknown), ('计数全缺失', n_countless)):
+            if cnt / n_rep > DEGRADE_THRESHOLD:
+                print(f'警告: 报告解析疑似退化——{cnt}/{n_rep} 份 {label}'
+                      f'（占比超阈值 {DEGRADE_THRESHOLD:.0%}），verify_report 渲染格式可能漂移，'
+                      f'longlist 的 final_pass/rework 分类随之失真', file=sys.stderr)
+
 
 if __name__ == '__main__':
     sys.exit(main())
