@@ -238,7 +238,13 @@ def build_one(entry, fenixd_root: Path, manifest_path: Path, force: bool):
     """构建单个患者沙箱。返回 dict(spec, status, reason?)。"""
     name = entry["name"]
     sandbox = sandbox_path(name)
-    patient = entry["patient"]
+    patient = entry.get("patient")
+    if not patient:
+        # pin_snapshot 对无法解析锚点的条目产出 patient=None（unresolvable: true）：
+        # None 混入 worktree add 参数列表会让 subprocess 抛 TypeError（不在 main
+        # 的 (RuntimeError, OSError) 捕获范围 → 裸 traceback 终止整轮构建，汇总
+        # 不落盘），故入口即按失败登记，跳过检出流程
+        raise RuntimeError("锚点未解析（patient 缺失），跳过构建")
     ok, reason = check_complete(sandbox, name, patient)
     if ok and not force:
         return {"spec": name, "status": "skipped", "reason": "已存在且完整"}
