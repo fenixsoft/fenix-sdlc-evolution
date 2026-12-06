@@ -232,7 +232,7 @@ def budget_aligned_comparison(spec: dict, tok_cells: dict) -> dict:
 def period_level(records) -> dict:
     return {
         "total_runs": len(records),
-        "infra_failures": sum(1 for r in records if r.get("timed_out")),
+        "infra_failures": sum(1 for r in records if is_infra(r)),
         "rerun_count": sum(1 for r in records if r.get("rerun")),
         "verdict_pass": sum(1 for r in records if r.get("verdict") == "pass"),
         "verdict_fail": sum(1 for r in records if r.get("verdict") == "fail"),
