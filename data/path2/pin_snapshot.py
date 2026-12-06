@@ -69,7 +69,8 @@ def main():
         merges = merge_commits(spec)
         if not merges:
             # 兜底：取最早含 spec 名的提交的父提交（近似，标记 approximate）
-            out = git('log', '--all', '--format=%H %cI', '--grep=' + spec)
+            # --grep 按正则解释，spec 名含 . + 等元字符时初筛失真，这里按字面匹配（--fixed-strings）
+            out = git('log', '--all', '--format=%H %cI', '--fixed-strings', '--grep=' + spec)
             lines = out.splitlines()
             if lines:
                 c = lines[-1].split(' ')[0]
@@ -85,6 +86,11 @@ def main():
             entry = {'approximate': False, 'patient': parent,
                      'anchor_commit': first_merge['commit'], 'anchor_date': first_merge['date'],
                      'merge_commits': merges, 'replay_rounds': len(merges)}
+        # rev-parse 解析父提交失败时 git() 返回空串：统一置 patient=None 并归入 unresolvable，
+        # 避免伪患者值落入 ok/approx/dead 三类之外、且 manifest 出现 "" 与 null 双形态
+        if not entry.get('patient') and not entry.get('unresolvable'):
+            entry['patient'] = None
+            entry['unresolvable'] = True
         if entry.get('patient'):
             pre = {}
             for p in e['deliverables']:
@@ -100,7 +106,7 @@ def main():
     dead = sum(1 for m in manifest if m.get('unresolvable'))
     print('锚点解析: 精确=%d 近似=%d 失败=%d' % (ok, approx, dead))
     for m in manifest:
-        flag = 'OK' if not m['approximate'] else ('~' if m.get('patient') else 'X')
+        flag = 'OK' if (not m['approximate'] and m.get('patient')) else ('~' if m.get('patient') else 'X')
         print(f"[{flag}] {m['group']} {m['name']} 患者={str(m.get('patient'))[:10]} 前态文件={len(m.get('pre_state', {}))} 重放轮={m['replay_rounds']} P期知识页={m.get('knowledge_n', '-')}")
 
 
