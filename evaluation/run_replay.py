@@ -100,7 +100,7 @@ def remove_surgeon_worktree(checkout, fenixd_root: Path) -> None:
     try:
         shutil.rmtree(checkout, ignore_errors=True)
         run_git(["worktree", "prune"], fenixd_root)
-    except RuntimeError as e:
+    except (RuntimeError, OSError) as e:
         print(f"警告: surgeon worktree 清理失败: {e}", file=sys.stderr)
 
 
@@ -241,7 +241,7 @@ def _terminate_proc_group(proc: subprocess.Popen) -> None:
 
 
 def drive_daemon(sandbox: Path, spec: str, timeout_s: int, log_path: Path):
-    """启动沙箱 daemon 并轮询至终态/超时。返回 (终态, stats, timed_out)。"""
+    """启动沙箱 daemon 并轮询至终态/超时。返回 (stats, timed_out)，终态见 stats["final_status"]。"""
     log_f = open(log_path, "wb")
     try:
         proc = subprocess.Popen(
@@ -318,7 +318,7 @@ def parse_scenario_table(report_path: Path) -> dict:
         if (
             len(cells) <= state_idx
             or cells[0] in ("场景", "---", "")
-            or set(cells[0]) <= {"-", " "}
+            or set(cells[0]) <= {"-", " ", ":"}
         ):
             continue
         rows[cells[0]] = cells[state_idx].lower()
@@ -395,8 +395,16 @@ def cmd_check_arm(arm_name: str, spec: str, fenixd_root: Path) -> int:
         if proc.returncode != 0:
             print(f"patch 校验失败: {proc.stderr.strip()}", file=sys.stderr)
             return 1
+        # --check 跑在 fenixd 当前工作区，而重放补丁应用在 surgeon_base_commit
+        # 的 detach worktree 上：HEAD 已漂移离开 arms.yaml 冻结基点（或工作区
+        # 有未提交改动）时校验结论可能失真，告警提示结论的适用边界。
+        head = run_git(["rev-parse", "HEAD"], fenixd_root).strip()
+        if base_commit and head != base_commit:
+            print(f"警告: fenixd HEAD ({head[:10]}) 与 arms.yaml surgeon_base_commit "
+                  f"({base_commit[:10]}) 不一致，patch 校验结论可能不对应重放基点",
+                  file=sys.stderr)
         print(f"{arm_name}: patch {arm['patch']} 可应用于外科医生检出 "
-              f"{run_git(['rev-parse', 'HEAD'], fenixd_root).strip()[:10]}（幂等校验通过）")
+              f"{head[:10]}（幂等校验通过）")
         return 0
     # cfg / baseline 臂：校验 cfg 可解析、顶层键 ⊆ 沙箱 baseline config 词表
     #（写错键名/层级在 check-arm 阶段即报错，不必等重放跑完从指标反推）
