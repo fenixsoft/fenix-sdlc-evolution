@@ -86,3 +86,32 @@
   - 证据：.fenix/restart_history.jsonl 窗口内（12-04 18:18 ~ 12-05 13:18 UTC）12 次重启，对照 12-04 全天仅 1 次；admin_alerts.json 窗口内 5 条 stale_code info（fc0c326fb252、ea742e20cc88、d9b2fb0d2fa7、222829f2ad39、df9b1db40173，即 daemon 进程持旧代码的自愈类提示，evidence 均为「fenixd.py/core/**/*.py mtime 超进程启动 baseline」）；.fenix/core/*.py 盘外更新时点可数（本地时间）：alert_lifecycle.py 10:22、admin_store.py 10:43、admin_monitor.py 与 code_fix.py 同秒 10:56:16（批量拷贝特征）、agent_runner/ 13:21、admin_auto_exec.py 18:27，与重启时刻逐一对应；该目录不受 git 跟踪（git log -- .fenix/core 为空）。
   - 调查评估：在框架演进部署环节暴露（非本项目 SPEC 工作流）。已核实事实：文件 mtime、stale 告警、重启时刻三方时序吻合，自愈链路按设计工作，期间无 run 损失；且 12-05 10:06 本地（UTC 02:06:02）重启后 22 秒即落告警 7d9f6357256c、748785d79188（对前日 planner run 的停滞补扫），说明该次重启确有新观测代码装载、补扫为装载后首扫。根因写形态层：证据表明「更新→检测→延迟重启」链被高频触发，但「有意分批部署」与「更新源失控」两假说在本项目侧数据内无法裁决（前者的旁证是新告警类型出现，但不能排除其他写入方），根因未定、多假说并存。与存量工作关系：活跃区与归档无 daemon 部署节奏相关 SPEC。结论：纯观测项、无实际损失，建议聚焦部署批量化与重启合并，暂不立项。
   - 建议：框架侧把每日代码更新合并为 1-2 个批次落盘，减少 stale 检测触发次数；stale_code 自愈可加「基线短时多次刷新则顺延空闲确认」的重启合并逻辑；本项目侧保持 info 级自动降噪现状即可，无需人工队列介入。
+
+## 2026-12-07
+
+### 浪费
+- **code-review 车道停滞连续第二日复现，停滞轮均伴大请求**
+  - 影响：run code-review-1796576512（对 evaluation 评测工具 8 个文件的例行窗口评审 run）墙钟 329.6 秒中 153.6 秒为纯 API 等待（占 46.6%，第 6 轮 81.1 秒 + 第 11 轮 72.5 秒），低于告警线未触发任何信号；无已发生损失，复发敞口为同类评审 run 再次发生时单次约 2.5 分钟纯等待，且 code-review/code-fix 车道已连续两日出现停滞离群（前日 71.7% 已触发告警）。
+  - 证据：run 档案 .fenix/runs/archive/code-review-1796576512.jsonl 终态 run_metrics 行：latency_stall_total_seconds=153.554、duration_s=329.575、stall_details 两轮 request_bytes=152007 与 335826 字节；admin_alerts.json 窗口内另有 2 条 run_stall_budget_warning（单 run 停滞累计越线的 warning 级留痕信号，id 62 位十六进制、2026-12-06 22:36 本地环境恢复后补扫产生）分别针对前日 code-review-1796490238（301 秒/71.7%）与 planner-plan-add-evaluation-regression-suite-1796406430-a1（208 秒/52.1%）；告警阈值见 .fenix/core/admin_monitor.py:1166-1170（RUN_STALL_BUDGET_TOTAL_SECONDS=300 秒、RUN_STALL_BUDGET_WALL_RATIO=0.5），本轮 153.6 秒/46.6% 双线均未触及。
+  - 调查评估：在 code-review 例行窗口评审车道暴露（非 SPEC 工作流）。已核实事实：停滞数字与停滞轮清单经 run 档案回源，与阈值源码口径一致；停滞轮样本累计 5/5 请求体量超 9.7 万字节（前日 97148/276588/341674 + 本日 152007/335826）。根因写形态层：run_metrics 的 stall_details 只记停滞轮、无非停滞轮体量基线，「大请求上行慢」与「provider 服务端长尾（网关排队/长上下文 prefill 本就常见于大请求）」两假说均兼容 5/5 相关性，无法裁决，根因未定、多假说并存。与存量工作关系：前日条目已建议「对比停滞轮与非停滞轮请求体量分布」，但数据面根本不留存非停滞轮 request_bytes，该建议无法执行；归档 SPEC evo-add-run-stall-budget-warning 已落地告警档与本条不重复。结论：单次损耗小（2.5 分钟）且已有告警面看守，真实缺口在取证数据面而非告警面，先补数据再谈立项。
+  - 建议：扩展 run_metrics 的 stall_details 记录口径，为全部 latency 轮次（含非停滞轮）留存 request_bytes（如每 run 追加一行轮次体量摘要数组），使「停滞轮与非停滞轮体量分布」对照可算；聚合结果并入现有 run_stall_budget_warning 的 evidence 输出，不新增告警通道。
+
+### 失误
+- **harness CLI 探针报不可达，车道中断 93 分钟无损失**
+  - 影响：major 级升级告警（告警 0e01dc8c740c，lane_env_unavailable，即 arbiter 裁决/repair 修复车道的环境健康探测报不可达）自 2026-12-06 21:02 本地登记至 22:35 本地自动关闭，两车道不可用 93 分钟；窗口内活跃区恰无在飞 SPEC，前置自检拦截未造成实际派发损失，复发敞口为在飞期间裁决/修复派发被阻塞。
+  - 证据：admin_alerts.json 首条记录：created=2026-12-06T13:02:19+00:00、handled_by=auto-resolve（14:35:27 UTC，resolve_note 为「车道前置探针转 healthy（periodic）：CLI 可达 + 凭据路由可解析」）；evidence 回显「harness 可执行文件 'claude' 不在当前 PATH 中（PATH=/usr/local/sbin:/usr/local/bin:...）」。当前静态核查：/usr/local/bin/claude→/root/.local/bin/claude→versions/2.1.325 两级软链分别落盘于 11-09/11-24、三个版本文件齐全、claude --version 正常返回 2.1.325、.fenix/systemd.env 的 PATH 恰含 /usr/local/bin。
+  - 调查评估：在框架车道环境周期巡检环节暴露（非 SPEC 工作流，窗口内无 SPEC 处置）。已核实事实：告警登记与自动关闭时序在案；但当前文件系统快照与「不在 PATH」的报障矛盾——PATH 含 /usr/local/bin 且软链链路 12 天未变，现查 which 命中。根因未定、多假说并存：(a) 21:02 时点软链/挂载瞬态不可达且已自愈；(b) 探针运行环境实际 PATH 与 evidence 回显不一致（构造缺陷）；(c) 探针误报。当前快照无法回放 21:02 时点状态，证据只覆盖「报障-恢复」形态，不足以裁决——确定的缺口是取证面：evidence 只回显 PATH 字符串，不含 which -a、软链 readlink、目标 stat 等结构快照，复发时仍无法在告警内裁决。与存量工作关系：活跃区与归档无车道环境探针取证相关 SPEC。结论：零实际损失但属 major 级车道中断，值得一次定向取证加固而非立项。
+  - 建议：lane_env 探针在登记 lane_env_unavailable 时把取证快照附进 evidence（which -a claude 输出、软链 readlink -f 结果、目标文件 stat、探针进程自身 os.environ['PATH']），下次复发即可在告警内直接裁决三假说；同时核对探针所用 PATH 与 systemd.env 的一致性。
+
+- **锁伴生文件清理建议落空，两例泄漏延续第三日**
+  - 影响：昨日已立条的 with_file_lock（tasks.md 写入共用的 flock 文件锁机制）伴生 .lock 泄漏两例至今未清：build-ablation-eval-harness 的 0 字节 .tasks.md.lock 仍在 git 跟踪中（将随 SPEC 归档永久入库），add-evaluation-regression-suite 的一例仍挂未跟踪污染 git status（至本日已约 3 天）；窗口内 12-07 01:11 的 code-fix batch（7 笔修复提交）未触碰任何 spec/ 下文件，昨日「下轮 code-fix 顺手修」的执行预期落空。
+  - 证据：git ls-files 仍含 spec/changes/build-ablation-eval-harness/.tasks.md.lock；git status 唯一未跟踪项仍为 spec/changes/add-evaluation-regression-suite/.tasks.md.lock；code-review-1796576512 的 manifest files 清单 8 个文件全部位于 evaluation/ 与 data/path2/，本轮台账 14 条无一涉及 spec/ 目录，故 code-fix-1796576841 的 7 笔提交（ba24acc/59d64e5/0e2bf0b/4284b22/6544293/f6a404d/9b15144）全部落在评测工具文件上。
+  - 调查评估：在 code-review→code-fix 车道闭环环节暴露，是对昨日条目执行路径的显式更正（不回改昨日原文）。已核实事实：code-fix 车道的输入是台账条目（items.jsonl），.lock 不是台账条目，而例行 code-review 窗口扫描的文件清单也不含 spec/ 目录——「等下轮 code-fix 顺手修」的通道在机制上不存在，昨日建议错判了执行载体（失误在本轮建议本身）。根因维持昨日判定：SPEC 收尾管道对伴生锁文件既无 finally 清理也无 gitignore 覆盖，属系统性缺口非单次手滑。与存量工作关系：两例无任何在飞 SPEC 或自动化通道在处理，活跃区与归档无相关 SPEC。结论：危害仍限仓库卫生，但模式已三度复现（2 例泄漏 + 1 次落空建议），需显式执行载体而非继续搭车。
+  - 建议：.gitignore 增补 `**/.tasks.md.lock` 规则一次性覆盖所有 SPEC 伴生锁，杜绝后续 SPEC 复现入库或挂未跟踪；已入库一例用 git rm --cached spec/changes/build-ablation-eval-harness/.tasks.md.lock 移出跟踪，随下一次框架卫生类 SPEC 或人工顺手提交落地，不再挂在 code-fix 车道预期上。
+
+### 可改进
+- **知识 audit 体检第 4 轮同结果空转提交，悬置约 49 小时**
+  - 影响：audit 体检（知识库锚点与 lint 的周期巡检）连续第 4 轮输出逐字相同结果（修 0 / 转写 0 / 待人工 4 / 过 9）并各落 1 笔提交，窗口内 1 笔（提交 bd5e15d，12-07 00:01）；同一 4 条「锚点悬空」（知识页内链接指向不存在目标）待人工条目自 12-04 22:55 悬置约 49 小时；复发敞口为按日节拍每日 1 笔空转提交，直至人工处置或框架侧降噪落地。
+  - 证据：spec/knowledge/log.md 尾部 4 行 lint|audit 记录（12-04 22:55、12-05 00:01、12-06 00:04、12-07 00:01）结果逐字相同；窗口内对应提交 bd5e15d（+1 行）；.fenix/todo.md 2026-12-04 节 4 条「audit 待人工发现：…锚点悬空」条目未动（swebench-executor.md F2P/P2P、replay-scheduling.md 3/4、patient-sandbox.md 1/2、metrics-aggregation.md evaluation/runs/）。
+  - 调查评估：在知识真相源维护环节暴露（延续昨日判定，本条仅更新进度：3 轮→4 轮、悬置 36 小时→49 小时）。已核实事实：4 轮记录与提交逐一在案，audit 每轮报相同 4 条待人工项，悬空锚点持续可复现未被修。根因维持昨日判定：体检循环对零变化结果仍按节拍重复提交留痕、机械可修条目无自动通道，系统性缺口；两项建议（结果一致不落提交、锚点悬空自动修复通道）属框架侧改动，本项目车道按纪律不自行修改框架代码，未落地属预期，空转延续非新增损失形态。与存量工作关系：todo.md 已有 4 条对应条目在案，修复本身不重复立项；活跃区与归档无 audit 降噪相关 SPEC。结论：与昨日判定一致，维持低成本改进待框架侧立项，本条不新增建议。
+  - 建议：维持昨日建议不变（体检结果与上轮完全一致时不新增 log 行与提交；给锚点悬空开自动修复通道，链接目标可确认语义映射时自动改写、不可判定才转人工）；框架侧立项时可直接引用本系列条目的 4 轮证据链。
