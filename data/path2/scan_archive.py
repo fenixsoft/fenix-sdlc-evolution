@@ -10,7 +10,8 @@
 - .fenix/dispute_audits.jsonl                      : 争议终审记录（人工裁决信号）
 - .fenix/admin_alerts_archive.jsonl                : 运维处置归档（人工裁决信号）
 
-输出: data/path2/longlist.json（593 条候选 + 分类信号）
+输出: data/path2/longlist.json（归档全部 spec 的候选条目 + 分类信号；条数随归档规模增长，
+实际规模以运行时 stdout 摘要行为准）
 """
 import argparse
 import json
@@ -28,7 +29,10 @@ REPORT_CONCLUSION = re.compile(r'##+ 结论：(.+)')
 REPORT_STATUS = re.compile(r'\*\*状态[:：]\s*([^*]+?)\s*(?:—.*)?\*\*')
 def COUNT(label):
     return re.compile(r'\|\s*' + label + r'\s*\|\s*(\d+)\s*\|')
-RUN_FILE = re.compile(r'^(?P<spec>.+?)-\d{6,}(?:-\d+)?\.jsonl$')
+# 贪婪 .+ + 固定 10 位 epoch：spec 名可自带数字尾段（如 add-architect-agent-1789628607、
+# evo-merge-back-wip-overlap-gate-575976），非贪婪会把名称尾段截走当 epoch，
+# 派发轮数归属到截短名称上（真实 spec 的 run_count 恒 0）。epoch 取文件名最后一段 10 位数字。
+RUN_FILE = re.compile(r'^(?P<spec>.+)-\d{10}(?:-\d+)?\.jsonl$')
 # 结论行中的失败/否定形态：Python 子串语义下 '通过' in '未通过' 为 True，判定必须先于 pass 分支
 NEGATIVE_FORMS = ('未通过', '未全部通过', '未能通过', '❌')
 
@@ -95,8 +99,25 @@ def parse_deliverables(spec_dir):
     return [p for p in paths if not p.startswith(('.fenix/', '~/'))]
 
 
-def load_ledger(path, spec_field='spec'):
-    """台账 jsonl → spec_name → [records]"""
+def derive_signal(rec):
+    """dispute_audits 记录不带 signal_type/type 字段：从 verdicts/reasoning 文本归纳信号。
+    含 env 关键词（'环境'/'env'）→ 'env'（供下游 env_blocked 判定）；归纳不出返回空串，
+    由调用方以 kind 值占位参与信号集合。只扫 reasoning/verdicts，不扫 diff（代码差异会引入无关命中）。"""
+    parts = [str(rec.get('reasoning', ''))]
+    for v in rec.get('verdicts') or []:
+        if isinstance(v, dict):
+            parts.append(str(v.get('verdict', '')))
+            parts.append(str(v.get('reasoning', '')))
+    text = ' '.join(parts)
+    return 'env' if ('环境' in text or 'env' in text) else ''
+
+
+def load_ledger(path, spec_field='spec', signal_fallback=False):
+    """台账 jsonl → spec_name → [records]
+
+    signal_fallback：记录缺 signal_type/type 时以 derive_signal 归纳，归纳不出用 kind 值占位，
+    保证争议终审信号不静默丢弃。仅 dispute 源启用；arbiter/admin 记录自带 signal_type，不受影响。
+    """
     table = defaultdict(list)
     if not path.exists():
         return table
@@ -110,9 +131,12 @@ def load_ledger(path, spec_field='spec'):
             continue
         spec = rec.get(spec_field)
         if spec:
+            signal = rec.get('signal_type', rec.get('type', ''))
+            if signal_fallback and not signal:
+                signal = derive_signal(rec) or rec.get('kind', '')
             table[spec].append({
                 'kind': rec.get('kind', ''),
-                'signal_type': rec.get('signal_type', rec.get('type', '')),
+                'signal_type': signal,
                 'severity': rec.get('severity', ''),
                 'created': rec.get('created', rec.get('time', '')),
             })
@@ -145,7 +169,7 @@ def main():
     if not ARCHIVE.is_dir():
         raise SystemExit(f'归档目录不存在: {ARCHIVE}（--fenixd-root={args.fenixd_root}）')
     arbiter = load_ledger(FENIXD / '.fenix' / 'arbiter_ledger.jsonl')
-    dispute = load_ledger(FENIXD / '.fenix' / 'dispute_audits.jsonl')
+    dispute = load_ledger(FENIXD / '.fenix' / 'dispute_audits.jsonl', signal_fallback=True)
     admin = load_ledger(FENIXD / '.fenix' / 'admin_alerts_archive.jsonl')
 
     # 一次遍历 runs/archive 建 {spec: 派发轮数} 索引，避免每个 spec 全量重扫目录（O(规格数 × 归档文件数)）
@@ -162,29 +186,33 @@ def main():
     entries = []
     spec_dirs = sorted(p for p in ARCHIVE.iterdir() if p.is_dir())
     for sd in spec_dirs:
-        name = re.sub(r'^\d{4}-\d{2}-\d{2}-', '', sd.name)
-        date = sd.name[:10]
-        rep = parse_report(sd)
-        caps = parse_caps(sd)
-        paths = parse_deliverables(sd)
-        prefix = name.split('-')[0]  # add/fix/evo/refactor/remove...
-        entries.append({
-            'name': name,
-            'dir': sd.name,
-            'date': date,
-            'prefix': prefix,
-            'report': rep,
-            'caps': caps,
-            'deliverables': paths,
-            'run_count': count_runs(name, runs_index),
-            'verify_rounds': verify_rounds(name),
-            'arbiter': arbiter.get(name, []),
-            'dispute': dispute.get(name, []),
-            'admin': admin.get(name, []),
-            'project': 'fenixd',
-        })
-        for p in paths:
-            path_owners[p].append(name)
+        # 单目录异常隔离：权限/扫描中途目录被移走等 IO 失败只告警跳过该目录，不放大为整轮扫描崩溃
+        try:
+            name = re.sub(r'^\d{4}-\d{2}-\d{2}-', '', sd.name)
+            date = sd.name[:10]
+            rep = parse_report(sd)
+            caps = parse_caps(sd)
+            paths = parse_deliverables(sd)
+            prefix = name.split('-')[0]  # add/fix/evo/refactor/remove...
+            entries.append({
+                'name': name,
+                'dir': sd.name,
+                'date': date,
+                'prefix': prefix,
+                'report': rep,
+                'caps': caps,
+                'deliverables': paths,
+                'run_count': count_runs(name, runs_index),
+                'verify_rounds': verify_rounds(name),
+                'arbiter': arbiter.get(name, []),
+                'dispute': dispute.get(name, []),
+                'admin': admin.get(name, []),
+                'project': 'fenixd',
+            })
+            for p in paths:
+                path_owners[p].append(name)
+        except OSError as exc:
+            print(f'警告: 跳过不可读的归档目录 {sd.name}: {exc}', file=sys.stderr)
 
     # 下游触碰：存在更晚归档的 spec 共享交付路径
     date_of = {e['name']: e['date'] for e in entries}
