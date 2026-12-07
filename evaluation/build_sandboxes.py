@@ -274,7 +274,11 @@ def build_one(entry, fenixd_root: Path, manifest_path: Path, force: bool):
         )
         restored, missing = restore_knowledge(entry, sandbox, fenixd_root)
         build_config(entry, sandbox, fenixd_root, manifest_path)
-    except RuntimeError as e:
+    except Exception as e:
+        # build_config 对损坏模板抛 yaml.YAMLError、对 project/worktree/admin
+        # 嵌套字段为 null/标量抛 TypeError——均非 RuntimeError/OSError，会击穿
+        # main 的逐条容错使整轮终止、汇总不落盘，故一律转译 RuntimeError，
+        # 保证单条失败以 failures 条目呈现（评审 889788c6b6b2）
         raise RuntimeError(f"构建失败: {e}") from e
     meta_p = sandbox / ".fenix" / "sandbox-meta.json"
     meta = json.loads(meta_p.read_text(encoding="utf-8"))

@@ -14,8 +14,8 @@ SPEC: build-ablation-eval-harness（T3.1）。
 流程（单格）：
   1. base_commit worktree 检出到沙箱（上游仓经代理 clone 至本地裸仓缓存）；
   2. 按 environment_setup_commit 装配依赖（pip 装配，日志落沙箱 setup.log；
-     Python 版本按任务 version 字段探测 python3.x 解释器，字段缺失/解释器
-     不可用时如实记录降级并回退系统 python3）；
+     Python 版本按任务 version 字段探测 python3.x 解释器（仅 3.x 形态），
+     字段缺失/非该形态/解释器不可用时如实记录降级并回退系统 python3）；
   3. problem_statement → 沙箱 spec/changes/<instance>/ 四件套（需求文本即
      proposal、F2P/P2P 清单即 tasks）→ 外科医生 agent run 实现；
   4. git apply test_patch（官方测试补丁）→ pytest 判定：FAIL_TO_PASS 全过
@@ -93,7 +93,16 @@ def run(args, cwd=None, check=True, timeout=None, env=None):
 
 
 def load_instance(instance_id: str) -> dict:
-    items = json.loads(SELECTED30.read_text(encoding="utf-8"))
+    try:
+        items = json.loads(SELECTED30.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        # 文件缺失/不可读（OSError）与 JSON 损坏（ValueError，含
+        # JSONDecodeError）均按显式失败语义出仓（SystemExit → rc=1 基架
+        # 错误档），不留裸 traceback 击穿退出码契约
+        raise SystemExit(
+            f"selected30 不可读或损坏（{SELECTED30}）: {e}；"
+            "请先生成 data/path1/selected30.json 再运行"
+        )
     for it in items:
         if it.get("instance_id") == instance_id:
             return it
@@ -125,13 +134,22 @@ def checkout_base(cache: Path, sandbox: Path, base_commit: str):
 
 
 def resolve_python(version) -> tuple[str, str]:
-    """按任务 version 字段探测解释器；不可用/缺失时降级并如实记录。"""
+    """按任务 version 字段探测解释器；不可用/缺失时降级并如实记录。
+
+    SWE-bench 的 version 字段多为任务仓产品版本号（Django 4.2、sympy
+    1.12），并非 Python 版本：仅恰为 "3.x" 形态时才对应 python3.x 解释器
+    名，其余形态不作解释器名构造（python3.4.2 之类不存在），直接降级系统
+    python3 并如实记录，避免把产品版本号伪装成探测失败的证据。探测用
+    shutil.which（无 shell，数据集字段不进入命令行）。
+    """
     if version:
-        cand = f"python3.{version}" if not str(version).startswith("3.") else f"python3.{str(version).split('.')[1]}"
-        proc = run(["bash", "-c", f"command -v {cand}"], check=False)
-        if proc.returncode == 0 and proc.stdout.strip():
-            return cand, f"version={version} → {cand}"
-        return "python3", f"version={version} 但 {cand} 不可用 → 降级系统 python3"
+        m = re.fullmatch(r"3\.(\d+)", str(version))
+        if m:
+            cand = f"python3.{m.group(1)}"
+            if shutil.which(cand):
+                return cand, f"version={version} → {cand}"
+            return "python3", f"version={version}（python3.x 形态）但 {cand} 不可用 → 降级系统 python3"
+        return "python3", f"version={version} 非 Python 版本形态（任务仓产品版本号），直接降级系统 python3"
     return "python3", "version 字段缺失 → 降级系统 python3"
 
 
@@ -210,8 +228,16 @@ def write_mini_spec(sandbox: Path, instance: dict):
     spec_dir = sandbox / "spec" / "changes" / instance["instance_id"]
     spec_dir.mkdir(parents=True, exist_ok=True)
     iid = instance["instance_id"]
-    f2p = json.loads(instance["FAIL_TO_PASS"])
-    p2p = json.loads(instance["PASS_TO_PASS"])
+    try:
+        f2p = json.loads(instance["FAIL_TO_PASS"])
+        p2p = json.loads(instance["PASS_TO_PASS"])
+    except (KeyError, ValueError) as e:
+        # 字段缺失（KeyError）或非 JSON 串（ValueError）按显式失败语义出仓
+        # （SystemExit → rc=1 基架错误档 + stderr 说明），本函数在 main 的
+        # try 网之外被调用，不守卫会以裸异常击穿退出码契约
+        raise SystemExit(
+            f"instance 字段异常（FAIL_TO_PASS/PASS_TO_PASS 缺失或非 JSON 串）: {e}"
+        )
     (spec_dir / "proposal.md").write_text(
         f"# {iid}\n\n## 需求（SWE-bench problem_statement 原文）\n\n"
         f"{instance['problem_statement']}\n",
@@ -320,26 +346,37 @@ def _parse_pytest_verbose(out: str) -> list:
     兼容两种形态（冒烟 django 实测）：
       逐行 verbose: "<path>::<Class>::<func> PASSED|FAILED|ERROR|SKIPPED"
       短摘要行:     "PASSED|FAILED|ERROR <path>::<Class>::<func>"（无后缀形态）
-    函数段可带 [param] 参数化后缀（如 test_foo[param-1] PASSED）。
+    函数段可带 [param] 参数化后缀（如 test_foo[param-1] PASSED）；参数内容
+    可含 /、逗号等任意非空白非冒号字符（xarray/astropy 参数化实测），故
+    函数段按非空白非冒号贪婪匹配，不用受限字符类（漏匹配会把对应结果行
+    静默丢弃，官方名落 unmatched → F2P 假阴性判 fail）。
+    形似结果行但未被解析的行计数告警（stderr），不静默丢行。
     """
     rows = []
+    unparsed = 0
     for line in out.splitlines():
         s = line.strip()
         m = re.match(
-            r"^([\w/\.-]+\.py)::(?:([\w\.]+)::)?([\w\.\[\]-]+)\s+"
+            r"^([\w/\.-]+\.py)::(?:([\w\.]+)::)?([^\s:]+)\s+"
             r"(PASSED|FAILED|ERROR|SKIPPED|XFAIL)\b", s)
         if not m:
             m = re.match(
                 r"^(PASSED|FAILED|ERROR|SKIPPED|XFAIL)\s+"
-                r"([\w/\.-]+\.py)::(?:([\w\.]+)::)?([\w\.\[\]-]+)\s*$", s)
+                r"([\w/\.-]+\.py)::(?:([\w\.]+)::)?([^\s:]+)\s*$", s)
             if m:
                 g = m.groups()
                 rows.append({"path": g[1], "cls": g[2] or "",
                              "func": g[3], "status": g[0].lower()})
                 continue
+            if "::" in s and re.search(
+                    r"\b(?:PASSED|FAILED|ERROR|SKIPPED|XFAIL)\b", s):
+                unparsed += 1
             continue
         rows.append({"path": m.group(1), "cls": m.group(2) or "",
                      "func": m.group(3), "status": m.group(4).lower()})
+    if unparsed:
+        print(f"警告: {unparsed} 行 pytest verbose 结果行未被解析"
+              "（正则盲区，相关官方测试名将落 unmatched）", file=sys.stderr)
     return rows
 
 
