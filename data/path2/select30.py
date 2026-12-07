@@ -39,7 +39,7 @@ _warned_months = set()
 
 def score_common(e):
     s = 0.0
-    # 近期优先（2026-09=1 → 2026-12=4）；窗外月份记 0 并去重告警一次
+    # 近期优先（2026-09=0 → 2026-12=3）；窗外月份记 0 并去重告警一次
     month = e['date'][:7]
     if month not in MONTH_WEIGHTS and month not in _warned_months:
         _warned_months.add(month)
@@ -65,12 +65,14 @@ def diversity_ok(e, max_per_domain=3):
     return all(used_domains[d] < max_per_domain for d in domains(e))
 
 def take(cands, k, tag, reason_key):
-    cands = [e for e in cands if e not in picked and diversity_ok(e)]
+    cands = [e for e in cands if e not in picked]
     cands.sort(key=lambda e: (-score_common(e) - e[reason_key] * 2, rng.random()))
     out = []
     for e in cands:
         if len(out) >= k:
             break
+        if not diversity_ok(e):  # 循环内复查：先选条目已占用域额度，防止同域突破每域 3 条
+            continue
         out.append(e)
         for d in domains(e):
             used_domains[d] += 1
