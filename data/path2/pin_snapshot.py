@@ -17,7 +17,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 FENIXD = Path('/root/fenixd')
-SEL = json.loads((HERE / 'selected30.json').read_text(encoding='utf-8'))
 
 
 def git(*args, cwd=None, check=False):
@@ -56,6 +55,14 @@ def main():
     ap.add_argument('--fenixd-root', default=str(FENIXD), help='fenixd 仓库根目录（默认 %(default)s）')
     args = ap.parse_args()
     FENIXD = Path(args.fenixd_root).resolve()
+    # selected30.json 由上游 select30.py 生成：缺失/损坏时给出可操作指引而非裸栈（对齐 select30.py 对 longlist.json 的守卫）
+    sel_path = HERE / 'selected30.json'
+    if not sel_path.exists():
+        raise SystemExit('缺少 %s：请先运行 select30.py 生成本名单' % sel_path)
+    try:
+        sel = json.loads(sel_path.read_text(encoding='utf-8'))
+    except json.JSONDecodeError as exc:
+        raise SystemExit('%s 损坏（JSON 解析失败：%s），重新运行 select30.py 可再生' % (sel_path, exc))
     probe = subprocess.run(['git', 'rev-parse', '--git-dir'], cwd=FENIXD, capture_output=True, text=True)
     if probe.returncode != 0:
         print('错误: FENIXD 根 %s 不是可用的 git 仓库（git rev-parse --git-dir 失败）: %s'
@@ -64,7 +71,7 @@ def main():
     first = git('rev-list', '--max-parents=0', 'HEAD').splitlines()
     print('仓库根提交:', first)
     manifest = []
-    for e in SEL:
+    for e in sel:
         spec = e['name']
         merges = merge_commits(spec)
         if not merges:

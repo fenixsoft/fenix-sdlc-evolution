@@ -64,14 +64,22 @@ DEFAULT_FENIXD_ROOT = Path("/root/fenixd")
 # fenixd 终态（判定可做的状态）
 TERMINAL_STATUSES = {"done", "pushed"}
 # 判定尺渲染文件的场景表标题（归档与重放同渲染器 core/verify_report.py 同构；
-# 冒烟实测渲染器有两代表头——3 列「场景|状态|失败断言」与 5 列
-# 「场景|描述|状态|失败断言|分类」，状态列位置须从表头行动态探测）
+# 渲染器表头跨代不同——5 列「场景|描述|状态|失败断言|分类」、3 列
+# 「场景|状态|失败断言」，更早归档还有无「状态」列的 4 列
+# 「场景|关注点|真实行为|结论」：状态列位置须从表头行动态探测，探测失败即
+# 无法做 pass/fail 比对，parse_scenario_table 返回 {} 走基架错误信号）
 SCENARIO_TABLE_RE = re.compile(r"^\|\s*场景\s*\|", re.MULTILINE)
 
 
 def load_arms():
     data = yaml.safe_load(ARMS_YAML.read_text(encoding="utf-8"))
     return data.get("surgeon_base_commit"), data["arms"]
+
+
+# load_arms 的受控失败面：文件不可读（OSError）、YAML 解析失败（YAMLError）、
+# 顶层结构缺失/非映射（KeyError/AttributeError）——各调用点捕获后按基架错误
+# （rc=1）转译退出，不裸栈（退出码契约 0/1/2/3）。
+ARMS_LOAD_ERRORS = (OSError, yaml.YAMLError, KeyError, AttributeError)
 
 
 def deep_merge(base: dict, override: dict) -> dict:
@@ -104,18 +112,41 @@ def remove_surgeon_worktree(checkout, fenixd_root: Path) -> None:
         print(f"警告: surgeon worktree 清理失败: {e}", file=sys.stderr)
 
 
-def prepare_surgeon(arm_name: str, arm: dict, sandbox: Path, fenixd_root: Path):
-    """装配沙箱 .fenix 软链与臂机制。返回 surgeon 信息 dict。"""
+def prepare_surgeon(arm_name: str, arm: dict, sandbox: Path, fenixd_root: Path,
+                    base_commit: str | None = None):
+    """装配沙箱 .fenix 软链与臂机制。返回 surgeon 信息 dict。
+
+    base_commit：arms.yaml 冻结基点（surgeon_base_commit，patch 制作与双向
+    幂等校验所在提交）。传入时冻结契约生效：
+      - patch 臂 worktree 钉扎到该提交（与 patch 制作/校验基点一致，
+        fenixd 主树 HEAD 漂移不影响本臂）；
+      - baseline/cfg 臂使用 fenixd 主树检出，无法钉扎，要求当前 HEAD 与
+        冻结基点一致，漂移即 RuntimeError（基架错误拒跑）——否则记录的
+        「冻结」基点是谎报，patch 幂等校验记录与跨臂可比性失效。
+    None（旧调用方默认）保持原行为：以 fenixd 当前 HEAD 为基点。
+    """
     fenix_dir = sandbox / ".fenix"
     fenix_dir.mkdir(parents=True, exist_ok=True)
+    head = run_git(["rev-parse", "HEAD"], fenixd_root).strip()
+    if base_commit and head != base_commit:
+        if not arm.get("patch"):
+            raise RuntimeError(
+                f"fenixd HEAD ({head[:10]}) 与 arms.yaml 冻结基点 "
+                f"({base_commit[:10]}) 不一致，{arm_name} 为非 patch 臂"
+                f"（surgeon 用主树检出，无法钉扎冻结基点）→ 把 fenixd 检出"
+                f"复位到冻结基点后重跑"
+            )
+        print(f"警告: fenixd HEAD ({head[:10]}) 与冻结基点 "
+              f"({base_commit[:10]}) 不一致；patch 臂 worktree 钉扎冻结基点，"
+              f"不受漂移影响", file=sys.stderr)
     info = {
-        "surgeon_base_commit": run_git(["rev-parse", "HEAD"], fenixd_root).strip(),
+        "surgeon_base_commit": base_commit or head,
         "arm": arm_name,
         "mechanism": "none",
     }
 
     if arm.get("patch"):
-        # patch 型：外科医生检出副本（worktree @HEAD）+ git apply 补丁
+        # patch 型：外科医生检出副本（worktree @冻结基点）+ git apply 补丁
         copy_root = SANDBOX_BASE / "_surgeon" / arm_name
         copy_root.mkdir(parents=True, exist_ok=True)
         surgeon_copy = copy_root / time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
@@ -294,9 +325,10 @@ def drive_daemon(sandbox: Path, spec: str, timeout_s: int, log_path: Path):
 def parse_scenario_table(report_path: Path) -> dict:
     """解析 verification-report.md 的「## 场景结果」表 → {场景名: 状态}。
 
-    状态列从表头行动态探测（两代渲染器表头列数不同）；未找到状态列时
-    退化取第 2 列（3 列布局）。返回 {} = 表缺失/无法解析（判定器无法
-    产出 → 基架信号）。
+    状态列从表头行动态探测（跨代渲染器表头列数不同）；表头无「状态」列时
+    （更早一代冻结尺如「场景|关注点|真实行为|结论」）绝不回退取邻近列——
+    垃圾状态会让 frozen_pass 恒空、判定恒 pass、回归检测静默失效——而是
+    返回 {} = 表缺失/无法解析（判定器走 framework-error → rc=1 基架信号）。
     """
     if not report_path.is_file():
         return {}
@@ -305,9 +337,13 @@ def parse_scenario_table(report_path: Path) -> dict:
     if not m:
         return {}
     lines = text[m.start():].splitlines()
-    # 表头行探测状态列索引（冒烟实测：3 列=idx1，5 列=idx2）
+    # 表头行探测状态列索引（3 列=idx1，5 列=idx2；无状态列=无法判定）
     header_cells = [c.strip() for c in lines[0].strip().strip("|").split("|")]
-    state_idx = header_cells.index("状态") if "状态" in header_cells else 1
+    if "状态" not in header_cells:
+        print(f"警告: 场景表无「状态」列（表头: {'|'.join(header_cells)}）"
+              f"→ 无法解析场景状态: {report_path}", file=sys.stderr)
+        return {}
+    state_idx = header_cells.index("状态")
     rows = {}
     for line in lines[1:]:
         if not line.startswith("|"):
@@ -351,6 +387,13 @@ def judge(sandbox: Path, spec: str, archive_dir: Path) -> dict:
     # 判过 = 冻结 pass 集在重放全部保持 pass（冻结 fail 场景转 pass 视为改善，
     # 不惩罚——重放保真度的核心不变量是「已验证能力不回退」）
     frozen_pass = [n for n, s in frozen.items() if s == "pass"]
+    if not frozen_pass:
+        # 冻结尺状态无一为 pass（状态值词汇异常/格式漂移等）：failed_keep 恒空
+        # → verdict 无条件 pass，回归检测静默失效。告警提示核查冻结尺，
+        # 不改判定语义（全 fail 冻结尺按不变量本就无保持义务）。
+        print(f"警告: 冻结尺无 pass 场景（状态取值: "
+              f"{sorted(set(frozen.values()))[:5]}）→ 回归检测失效，"
+              f"请核查冻结尺格式: {archive_dir}", file=sys.stderr)
     failed_keep = [n for n in frozen_pass if replay.get(n) != "pass"]
     return {
         "verdict": "pass" if not failed_keep else "fail",
@@ -377,7 +420,11 @@ def cmd_list_arms(base_commit, arms) -> int:
 
 
 def cmd_check_arm(arm_name: str, spec: str, fenixd_root: Path) -> int:
-    base_commit, arms = load_arms()
+    try:
+        base_commit, arms = load_arms()
+    except ARMS_LOAD_ERRORS as e:
+        print(f"arms.yaml 读取/解析失败: {e}", file=sys.stderr)
+        return 1
     if arm_name not in arms:
         print(f"未知臂: {arm_name}", file=sys.stderr)
         return 1
@@ -442,7 +489,11 @@ def cmd_check_arm(arm_name: str, spec: str, fenixd_root: Path) -> int:
 
 
 def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
-    base_commit, arms = load_arms()
+    try:
+        base_commit, arms = load_arms()
+    except ARMS_LOAD_ERRORS as e:
+        print(f"arms.yaml 读取/解析失败: {e}", file=sys.stderr)
+        return 1
     if arm_name not in arms:
         print(f"未知臂: {arm_name}", file=sys.stderr)
         return 1
@@ -477,7 +528,7 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
     run_id = f"{spec}.{arm_name}.{ts}"
     started = time.monotonic()
     try:
-        surgeon = prepare_surgeon(arm_name, arm, sandbox, fenixd_root)
+        surgeon = prepare_surgeon(arm_name, arm, sandbox, fenixd_root, base_commit)
     except (RuntimeError, OSError) as e:
         print(f"外科医生准备失败: {e}", file=sys.stderr)
         return 1
@@ -518,8 +569,10 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
             "surgeon_commit": surgeon.get("surgeon_base_commit"),
             "mechanism": surgeon.get("mechanism"),
             "patch_sha256": surgeon.get("patch_sha256"),
-            "config_sha256": hashlib.sha256(cfg_path.read_bytes()).hexdigest()
-            if cfg_path.is_file() else None,
+            # 配置冻结佐证 = prepare_surgeon 卫生覆盖写盘后立即计算的冻结时点
+            # 哈希（实验前冻结语义）；不用 daemon 跑完后重算的终态哈希——
+            # fenixd 具备配置写入能力，终态值可被 daemon 改写污染。
+            "config_sha256": surgeon.get("config_sha256"),
             "model_routing": {
                 "subagent_model": (yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
                                    .get("agents", {}).get("subagent_model")
@@ -557,6 +610,55 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
             "regressed": len(record["regressed_scenarios"]),
             "timed_out": timed_out,
         }, ensure_ascii=False))
+    except Exception as e:  # noqa: BLE001 — 判定/记录阶段异常不得吞掉已跑完的一轮
+        # daemon 已完整跑完：异常路径仍落盘 framework-error 运行记录（schema
+        # 与正常记录一致，昂贵的一轮重放成果不丢失），按基架错误 rc=1 收口，
+        # 不裸栈击穿退出码契约（0/1/2/3）。
+        wallclock = round(time.monotonic() - started, 1)
+        record = {
+            "run_id": run_id,
+            "arm": arm_name,
+            "spec": spec,
+            "group": entry.get("group"),
+            "patient_commit": entry.get("patient"),
+            "surgeon_commit": surgeon.get("surgeon_base_commit"),
+            "mechanism": surgeon.get("mechanism"),
+            "patch_sha256": surgeon.get("patch_sha256"),
+            "config_sha256": surgeon.get("config_sha256"),
+            "model_routing": None,
+            "replay_start_status": "ready",
+            "daemon_final_status": None,
+            "daemon_rc": None,
+            "error": None,
+            "rounds": None,
+            "tokens": {"in": None, "out": None},
+            "wallclock": wallclock,
+            "timeout_s": timeout_s,
+            "timed_out": None,
+            "rerun": bool(rerun),
+            "verdict": "framework-error",
+            "scenario_results": [],
+            "frozen_pass_n": None,
+            "replay_pass_n": None,
+            "regressed_scenarios": [],
+            "reason": (f"重放收口异常（daemon 已跑完，判定/记录阶段失败）: "
+                       f"{type(e).__name__}: {e}"),
+            "daemon_log": str(daemon_log),
+            "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }
+        out_path = RUNS_DIR / f"{run_id}.json"
+        out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2),
+                            encoding="utf-8")
+        print(f"重放收口异常（已按 framework-error 落盘 {out_path}）: "
+              f"{type(e).__name__}: {e}", file=sys.stderr)
+        print(json.dumps({
+            "run_record": str(out_path),
+            "verdict": record["verdict"],
+            "daemon_final_status": None,
+            "regressed": 0,
+            "timed_out": None,
+        }, ensure_ascii=False))
+        return 1
     finally:
         # 重放收口（含异常路径）：回收本次 patch 臂临时 surgeon worktree
         remove_surgeon_worktree(surgeon.get("surgeon_checkout"), fenixd_root)
@@ -579,8 +681,19 @@ def cmd_rejudge(run_record_path: str, fenixd_root: Path) -> int:
     if not src.is_file():
         print(f"运行记录不存在: {src}", file=sys.stderr)
         return 1
-    rec = json.loads(src.read_text(encoding="utf-8"))
-    spec, arm = rec["spec"], rec["arm"]
+    try:
+        rec = json.loads(src.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        print(f"运行记录读取/解析失败: {e}", file=sys.stderr)
+        return 1
+    if not isinstance(rec, dict):
+        print(f"运行记录非 JSON 对象: {src}", file=sys.stderr)
+        return 1
+    run_id = rec.get("run_id")
+    spec, arm = rec.get("spec"), rec.get("arm")
+    if not run_id or not spec or not arm:
+        print(f"运行记录缺 run_id/spec/arm 字段: {src}", file=sys.stderr)
+        return 1
     manifest_path = REPO_ROOT / "data" / "path2" / "snapshot_manifest.json"
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -597,7 +710,7 @@ def cmd_rejudge(run_record_path: str, fenixd_root: Path) -> int:
         return 1
     judgment = judge(sandbox, spec, fenixd_root / "spec" / "archive" / entry["dir"])
     out = {
-        "rejudge_of": rec["run_id"],
+        "rejudge_of": run_id,
         "arm": arm,
         "spec": spec,
         "original_verdict": rec.get("verdict"),
@@ -609,7 +722,7 @@ def cmd_rejudge(run_record_path: str, fenixd_root: Path) -> int:
         "regressed_scenarios": judgment.get("regressed_scenarios", []),
         "rejudged_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
-    out_path = src.with_name(f"{rec['run_id']}.rejudge.json")
+    out_path = src.with_name(f"{run_id}.rejudge.json")
     out_path.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({
         "rejudge_record": str(out_path),
@@ -636,8 +749,8 @@ def main(argv=None) -> int:
     fenixd_root = Path(args.fenixd_root).resolve()
     try:
         base_commit, arms = load_arms()
-    except OSError as e:
-        print(f"arms.yaml 读取失败: {e}", file=sys.stderr)
+    except ARMS_LOAD_ERRORS as e:
+        print(f"arms.yaml 读取/解析失败: {e}", file=sys.stderr)
         return 1
 
     if args.list_arms:

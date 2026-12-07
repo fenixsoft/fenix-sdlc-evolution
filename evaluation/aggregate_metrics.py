@@ -6,7 +6,9 @@ SPEC: build-ablation-eval-harness（T4.1）。
 
 输入：--runs <目录>（run_replay.py / run_swebench.py 产出的运行记录 JSON，
 带 arm 标签；支持 593 归档离线回填的同构记录——verdict/rounds/tokens 字段
-在场的记录均可聚合）。
+在场的记录均可聚合）。run_replay --rejudge 的重判产物（<run_id>.rejudge.json）
+非运行记录形态（同一格的复判结论，无 tokens 等运行字段），聚合时排除并向
+stderr 提示排除数量，避免与原始记录双计同一格。
 
 输出（--out <json>）：
   SPEC 级（按臂分组；非 infra 判据 = verdict 以 infra 开头或 timed_out=true，
@@ -74,7 +76,14 @@ def load_runs(runs_dir: Path):
         print(f"错误: runs 目录不存在: {runs_dir}", file=sys.stderr)
         sys.exit(2)
     records = []
+    n_rejudge = 0
     for p in sorted(runs_dir.glob("*.json")):
+        if ".rejudge." in p.name:
+            # run_replay --rejudge 产物（<run_id>.rejudge.json）：同一格的复判
+            # 结论，非运行记录形态；verdict 在场可通过 record_defect 校验，混入
+            # 聚合会与原始记录双计同一格，按坏记录容错同一契约排除并提示。
+            n_rejudge += 1
+            continue
         try:
             rec = json.loads(p.read_text(encoding="utf-8"))
             if not isinstance(rec, dict):
@@ -85,6 +94,9 @@ def load_runs(runs_dir: Path):
             records.append(rec)
         except (OSError, json.JSONDecodeError, ValueError) as e:
             print(f"警告: 跳过 {p.name}（{e}）", file=sys.stderr)
+    if n_rejudge:
+        print(f"提示: 排除 {n_rejudge} 个 rejudge 产物（*.rejudge.json，"
+              f"非运行记录形态）", file=sys.stderr)
     if not records:
         print(f"错误: runs 目录为空（无有效运行记录）: {runs_dir}", file=sys.stderr)
         sys.exit(2)
