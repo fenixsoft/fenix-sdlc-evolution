@@ -152,3 +152,26 @@
   - 证据：tests/ 目录仅 5 个模块对应 evaluation/ 五工具，grep 全 tests/ 无任何对 scan_archive/select30/pin_snapshot 的引用（唯一命中 test_build_sandboxes.py:19 引 snapshot_manifest.json 夹具路径）；今晚 fix run（code-fix-1796663428）的测试命令为 pytest tests/test_run_swebench.py tests/test_run_replay.py tests/test_aggregate_metrics.py tests/test_build_sandboxes.py，不含 path2 且对应测试文件不存在；两个 major：scan_archive 的 RUN_FILE 正则把名称自带 6 位以上数字尾段的 spec 截短致 run_count 恒 0（c078f5c 修复）、select30 的 take() 选取循环不复查 diversity_ok 可突破每域最多 3 条约束（33ec630 修复）。
   - 调查评估：问题源：夜间评审处置 build-ablation-eval-harness 交付物时暴露，缺口本体可归到 add-evaluation-regression-suite 的章程边界。核实：覆盖缺口以 tests/ 目录清单+grep 实证；两个 major 的存在与修复以评审产物与 fix commit 实证。根因（形态层）：add-evaluation-regression-suite 明确把章程定为「evaluation/ 五工具」，path2 三脚本不在章程内属有意排除，但排除后未给它们任何替代防线，夜间评审成了唯一安全网——恰好是最贵的防线（每次 path2 缺陷潜伏≥1 天才被发现）。与存量关系：非重复立项，是对 regression-suite 能力页章程的边界补全；该页已蒸馏的夹具纪律（tmp 目录自造样本、不依赖实验残留）可直接沿用。结论：值得小规模立项，二选一——补最小契约测试，或显式豁免并留痕风险归属。
   - 建议：为 data/path2 三脚本扩 tests/ 最小黑盒契约用例（退出码/stderr 关键词/产物 JSON 形状，沿用 tmp 夹具纪律），并在 regression-suite 能力页补记章程边界变更；若评估后决定不补，则在能力页显式记录「path2 由夜间评审兜底」的风险归属。
+
+## 2026-12-09
+
+### 浪费
+- **code-review 停滞连续第三日，窗口纯等待约 6 分钟**
+  - 影响：窗口内两个 run 的 API 停滞（api-stall，对模型服务请求长时间无响应的等待段）合计 370 秒≈6.2 分钟纯等待，其中 code-review-1796749342（例行窗口评审 run）停滞 287.0 秒、占其墙钟 640.1 秒的 44.8%，距告警双线（累计 300 秒/占比 50%）分别差 13 秒与 5.2 个百分点，未产生任何信号；两 run 均成功收尾无已发生损失，复发敞口为同类评审 run 再次发生时单次约 5 分钟级纯等待，近三日累计观测停滞约 824.5 秒≈13.7 分钟。
+  - 证据：数字经 run 档案回源：code-review-1796749342.jsonl 终态 run_metrics 行的 stall_details（停滞轮明细）3 轮——第 5/19/23 轮分别 108.7/64.2/114.1 秒、request_bytes（请求体量）63108/343469/449293 字节，latency_grade_counts（逐轮延迟分级）info=3、warning=0；code-fix-1796749982.jsonl 第 9 轮停滞 83.0 秒、请求 85179 字节；阈值源码 .fenix/core/admin_monitor.py:1166 与 :1170（300 秒/50%）双线未触，admin_alerts.json 全库仅 8 条且窗口内 0 条。
+  - 调查评估：在 code-review→code-fix 例行车道（对已交付 evaluation 评测工具的周期评审与修复，窗口内 15 条台账单 run 全清）暴露。已核实事实：停滞连续第三日出现（12-06 301 秒/71.7% 已告警、12-07 153.6 秒/46.6%、本日 287 秒/44.8%），数字经档案回源逐项一致；新增关键证据是第 5 轮停滞请求仅 63108 字节，打破前两日「停滞轮体量全部超 9.7 万字节」的 5/5 相关（累计 6 轮中 5 轮超 15 万、1 轮 6.3 万）——「大请求上行慢」假说被削弱但未被证伪（63KB 仍非小请求、单例反例）。根因仍只能写形态层：「大请求上行慢」与「provider 服务端长尾」两假说并存无法裁决，因为取证面缺口未补——latency_rounds=24 仅是轮次计数、stall_details 只记停滞轮，非停滞轮体量不留存，12-07 建议的全轮次体量对照至今无法计算（agent_runner/latency.py mtime 12-05 10:12、runner.py 12-05 13:21 未再更新）；12-05 建议的单 run 级观测（停滞超 5 分钟或占比超 30% 落只记录不升级信号）也未落地——本日 44.8%>30% 本应命中而无任何信号。与存量工作关系：归档 SPEC evo-add-run-stall-budget-warning 已覆盖告警面，活跃区与归档无观测面相关 SPEC，两项观测面建议均待框架侧落地（本项目车道按纪律不改框架代码，未落地属预期但需保持催办可见）。结论：单日损失小，但三日同型证据加一条反例已足够支撑一次小型框架改动，重点在补数据面而非新告警。
+  - 建议：框架侧在 agent_runner/latency.py 构造 stall_details 的同一处为全部延迟轮次（含非停滞轮）留存 request_bytes（并行数组或每轮摘要），使停滞轮/非停滞轮体量分布对照可算；同时把 12-05 提的单 run 级观测（停滞合计超 5 分钟或占比超 30% 落只记录不升级的 info 信号）一并落地——两处改动同属一条代码路径，可一个批次完成。
+
+### 失误
+- **SPEC 锁伴生文件泄漏第四日，双实例仍未清理**
+  - 影响：仓库卫生级失误延续第 4 天：spec/changes/add-evaluation-regression-suite/.tasks.md.lock（SPEC 收尾 flock 锁的 0 字节伴生文件）挂未跟踪持续污染 git status，build-ablation-eval-harness 的同型实例仍在 git 跟踪中（将随归档永久入库）；无功能损失，复发敞口为每个新 SPEC 收尾再泄漏 1 例（既有 SPEC 命中率 2/2）。
+  - 证据：git status 唯一未跟踪项仍为 spec/changes/add-evaluation-regression-suite/.tasks.md.lock（mtime 12-05 01:52）；git ls-files 仍含 spec/changes/build-ablation-eval-harness/.tasks.md.lock；窗口内修复提交 9784ce0 与 merge b94c4b1（12-09 01:24-01:25）未触碰——code-fix 车道输入仅台账条目、该通道机制上不存在，12-07 判定维持；新增旁证：fs_utils.py:227（with_file_lock 的锁文件创建点，用后不删）泄漏面更广，.fenix/ 下另有约 20 个 .lock 伴生（如 .fenix/code-review/.fix-progress.json.lock、.fenix/verify-progress/ 两个 SPEC 目录各 3 个），因 .fenix 不入库而无 git 影响，佐证泄漏是锁机制通病而非 spec/ 特例。
+  - 调查评估：延续 12-06/12-07 判定的进展更新（泄漏第 4 天）。已核实事实：双实例原样在案，窗口内无任何 SPEC 活动（两个 SPEC 均处 pushed 终态、无新 SPEC 起草），12-07 预期的修复载体（下次框架卫生类 SPEC 或人工顺手提交）未出现属环境使然，非建议再次落空的执行失误；窗口内唯一的项目侧提交是评测工具修复批次（9784ce0，15 条台账、8 文件 +214/-85），不涉及 spec/ 卫生。根因维持系统性缺口判定：fs_utils.with_file_lock 用后不删 + .gitignore 无锁规则，非单次手滑。与存量工作关系：活跃区与归档无锁卫生相关 SPEC，本日 code-fix 批次 15 条全部是评测工具代码缺陷、无一涉及仓库卫生。结论：危害仍限仓库卫生，但 4 天 2 实例加泄漏面扩展到 .fenix/ 全域的证据，说明执行载体应显式化（一笔专用提交）而非继续等窗口搭车。
+  - 建议：用一笔项目侧卫生提交一次性落地两动作：.gitignore 增补 `**/.tasks.md.lock`（或更广 `**/.*.lock`），并 git rm --cached spec/changes/build-ablation-eval-harness/.tasks.md.lock 把已入库实例移出跟踪；由 admin 顺手提交或并入下次含项目侧文件变更的批次，不再挂在 code-fix 台账预期上。框架侧长期解法（with_file_lock 收尾 finally 清理）维持 12-06 建议。
+
+### 可改进
+- **知识 audit 第 6 轮同结果空转，悬空条目悬置 5 天**
+  - 影响：audit 体检（知识库锚点与 lint 的周期巡检）连续第 6 轮输出逐字相同结果（修 0 / 转写 0 / 待人工 4 / 过 9）并各落 1 笔提交，窗口内 1 笔；4 条「锚点悬空」（知识页内链接指向不存在目标）待人工条目自 12-04 22:55 悬置约 5 天；复发敞口为按日节拍每日 1 笔空转提交，直至人工处置或降噪落地。
+  - 证据：spec/knowledge/log.md 尾部 6 行 lint|audit 记录（12-04 22:55 起每日 1 行至 12-09 00:03）结果逐字相同；窗口内对应提交 dd5be1d（12-09 00:03，仅 spec/knowledge/log.md +1 行）；todo.md 2026-12-04 节 4 条锚点悬空条目未动（swebench-executor.md F2P/P2P、replay-scheduling.md 3/4、patient-sandbox.md 1/2、metrics-aggregation.md evaluation/runs/）。
+  - 调查评估：延续 12-06/12-07 判定的进展更新（4 轮→6 轮，悬置 49 小时→约 5 天）。已核实事实：6 轮记录与提交逐一在案，同 4 条悬空每轮可复现未被修。根因维持：体检循环对零变化结果仍按节拍重复提交留痕、机械可修条目无自动修复通道，系统性缺口；降噪与自动修复均属框架侧改动，本项目车道按纪律不自行修改框架代码，未落地属预期、空转延续非新增损失形态。与存量工作关系：todo.md 已有 4 条对应条目，修复本身不重复立项；活跃区与归档无 audit 降噪相关 SPEC。结论：维持既有判定，本条仅为保持催办可见的进展更新，不新增建议。
+  - 建议：维持 12-06 建议：体检结果与上一轮逐字一致时不新增 log 行、不落提交（状态变化才落 commit）；给锚点悬空开自动修复通道（链接目标语义可确认时自动改写，不可判定才转人工），优先消化悬置 5 天的存量 4 条。
