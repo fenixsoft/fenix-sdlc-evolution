@@ -50,9 +50,9 @@ from pathlib import Path
 import yaml
 
 try:
-    from eval_common import check_complete, run_git
+    from eval_common import _terminate_proc_group, check_complete, run_git
 except ImportError:  # 脚本直跑（sys.path[0]=evaluation/）之外的包式导入回退
-    from evaluation.eval_common import check_complete, run_git
+    from evaluation.eval_common import _terminate_proc_group, check_complete, run_git
 
 EVAL_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = EVAL_ROOT.parent
@@ -206,6 +206,14 @@ def prepare_surgeon(arm_name: str, arm: dict, sandbox: Path, fenixd_root: Path,
         yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8"
     )
     info["config_sha256"] = hashlib.sha256(cfg_file.read_bytes()).hexdigest()
+    # model_routing 与 config_sha256 同一实验前冻结时点提取：daemon 具备配置
+    # 写入能力，收口阶段重读终态 config 的 subagent_model 可被改写污染——
+    # 与 config_sha256「必须取冻结值」的防污染口径一致。
+    agents_cfg = cfg.get("agents")
+    info["model_routing"] = {
+        "subagent_model": (agents_cfg.get("subagent_model")
+                           if isinstance(agents_cfg, dict) else None),
+    }
     info["approve_mode_forced"] = "manual"
     return info
 
@@ -235,6 +243,23 @@ def register_spec_ready(sandbox: Path, spec: str, surgeon_code_root: Path):
 # ── daemon 驱动 ─────────────────────────────────────────────────────
 
 
+def _to_int_or_none(v):
+    """STATE.md 文本解析出的数值字段类型归一：可转数字 → int，否则 None。
+
+    read_spec_state 按 `- key: value` 文本解析 STATE.md，数值字段（_tokens_in/
+    _tokens_out/_impl_run_budget_used）恒为字符串；字符串直通进运行记录会被
+    聚合器 record_defect 以「tokens.in/out（需数字）」按坏记录整条拒收，
+    token 口径对 replay 数据系统性失效。可转数字的归一为 int，转不了的
+    （含缺失/非数值文本）归一为 None，让记录回到「缺 token 合法」路径而非
+    被整条拒收。
+    """
+    if isinstance(v, (int, float)):
+        return v
+    if isinstance(v, str) and v.strip().isdigit():
+        return int(v.strip())
+    return None
+
+
 def read_spec_state(sandbox: Path, spec: str) -> dict:
     """文本解析 STATE.md 中该 SPEC 的状态字段（判定器独立读产物）。"""
     state_file = sandbox / ".fenix" / "STATE.md"
@@ -252,23 +277,6 @@ def read_spec_state(sandbox: Path, spec: str) -> dict:
         if km:
             entry[km.group(1)] = km.group(2).strip()
     return entry
-
-
-def _terminate_proc_group(proc: subprocess.Popen) -> None:
-    """daemon 收口：先向其进程组 SIGTERM（start_new_session 独立成组，子进程
-    一并收到传播，不留孤儿），宽限 30s 后 SIGKILL 兜底；进程组不可达时回落
-    到主进程 terminate/kill。"""
-    try:
-        os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
-    except (ProcessLookupError, PermissionError):
-        proc.terminate()
-    try:
-        proc.wait(timeout=30)
-    except subprocess.TimeoutExpired:
-        try:
-            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            proc.kill()
 
 
 def drive_daemon(sandbox: Path, spec: str, timeout_s: int, log_path: Path):
@@ -311,9 +319,9 @@ def drive_daemon(sandbox: Path, spec: str, timeout_s: int, log_path: Path):
     stats = {
         "final_status": entry.get("status", "(daemon 退出，无状态)"),
         "daemon_rc": rc,
-        "rounds": entry.get("_impl_run_budget_used"),
-        "tokens_in": entry.get("_tokens_in"),
-        "tokens_out": entry.get("_tokens_out"),
+        "rounds": _to_int_or_none(entry.get("_impl_run_budget_used")),
+        "tokens_in": _to_int_or_none(entry.get("_tokens_in")),
+        "tokens_out": _to_int_or_none(entry.get("_tokens_out")),
         "error": entry.get("error"),
     }
     return stats, timed_out
@@ -420,6 +428,9 @@ def cmd_list_arms(base_commit, arms) -> int:
 
 
 def cmd_check_arm(arm_name: str, spec: str, fenixd_root: Path) -> int:
+    if not spec:
+        print("--check-arm 需要配对 --sandbox <spec>", file=sys.stderr)
+        return 1
     try:
         base_commit, arms = load_arms()
     except ARMS_LOAD_ERRORS as e:
@@ -559,7 +570,6 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
         else:
             judgment = judge(sandbox, spec,
                              fenixd_root / "spec" / "archive" / entry["dir"])
-        cfg_path = sandbox / ".fenix" / "config.yaml"
         record = {
             "run_id": run_id,
             "arm": arm_name,
@@ -573,11 +583,11 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
             # 哈希（实验前冻结语义）；不用 daemon 跑完后重算的终态哈希——
             # fenixd 具备配置写入能力，终态值可被 daemon 改写污染。
             "config_sha256": surgeon.get("config_sha256"),
-            "model_routing": {
-                "subagent_model": (yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
-                                   .get("agents", {}).get("subagent_model")
-                                   if cfg_path.is_file() else None),
-            },
+            # model_routing = prepare_surgeon 冻结 config_sha256 的同一实验前
+            # 时点值（surgeon info）；不在收口阶段重读沙箱 config——daemon
+            # 具备配置写入能力，终态值可被改写污染（与 config_sha256 冻结口径
+            # 一致）。
+            "model_routing": surgeon.get("model_routing"),
             "replay_start_status": "ready",
             "daemon_final_status": stats["final_status"],
             "daemon_rc": daemon_rc,

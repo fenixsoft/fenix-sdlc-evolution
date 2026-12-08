@@ -65,7 +65,9 @@ def diversity_ok(e, max_per_domain=3):
     return all(used_domains[d] < max_per_domain for d in domains(e))
 
 def take(cands, k, tag, reason_key):
-    cands = [e for e in cands if e not in picked]
+    # 按 id 判重：picked 是 dict 列表，值相等会把内容相同的两条不同记录误判为已选
+    picked_ids = {id(e) for e in picked}
+    cands = [e for e in cands if id(e) not in picked_ids]
     cands.sort(key=lambda e: (-score_common(e) - e[reason_key] * 2, rng.random()))
     out = []
     for e in cands:
@@ -90,7 +92,8 @@ gR = take([e for e in pool if e['rework']], 10, 'R', '_rw')
 # A 组：裁决权重 = 裁决记录数，信号类型多样性（每类最多 2 个）
 signal_used = Counter()
 gA = []
-cands = sorted([e for e in pool if e['adjudication_n'] > 0 and e not in picked],
+picked_ids = {id(e) for e in picked}
+cands = sorted([e for e in pool if e['adjudication_n'] > 0 and id(e) not in picked_ids],
                key=lambda e: (-e['adjudication_n'], rng.random()))
 for e in cands:
     if len(gA) >= 10:
@@ -115,7 +118,8 @@ gS = take([e for e in pool if not e['adjudication_n'] and not e['rework']], 10, 
 # 兜底：不足则从剩余池补
 for tag, cond in (('S', lambda e: not e['adjudication_n'] and not e['rework']), ('A', lambda e: True)):
     while sum(1 for e in picked if e['group'] == tag) < 10:
-        rest = [e for e in pool if cond(e) and e not in picked and diversity_ok(e)]
+        picked_ids = {id(e) for e in picked}
+        rest = [e for e in pool if cond(e) and id(e) not in picked_ids and diversity_ok(e)]
         if not rest:
             break
         rest.sort(key=lambda e: (-score_common(e), rng.random()))

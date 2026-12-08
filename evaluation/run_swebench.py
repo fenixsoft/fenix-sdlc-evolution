@@ -40,13 +40,17 @@ import json
 import os
 import re
 import shutil
-import signal
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 import yaml
+
+try:
+    from eval_common import _terminate_proc_group
+except ImportError:  # 脚本直跑（sys.path[0]=evaluation/）之外的包式导入回退
+    from evaluation.eval_common import _terminate_proc_group
 
 EVAL_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = EVAL_ROOT.parent
@@ -254,24 +258,6 @@ def write_mini_spec(sandbox: Path, instance: dict):
     )
 
 
-def _terminate_proc_group(proc: subprocess.Popen) -> None:
-    """外科医生 agent 收口（对齐 run_replay.drive_daemon 同款写法）：先向其
-    进程组 SIGTERM（start_new_session 独立成组，claude 派生的 bash 等工具
-    子进程一并收到传播，不留孤儿继续占用资源/污染患者沙箱），宽限 30s 后
-    SIGKILL 兜底；进程组不可达时回落到主进程 terminate/kill。"""
-    try:
-        os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
-    except (ProcessLookupError, PermissionError):
-        proc.terminate()
-    try:
-        proc.wait(timeout=30)
-    except subprocess.TimeoutExpired:
-        try:
-            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            proc.kill()
-
-
 def surgeon_impl_sweep(sandbox: Path, instance: dict, fenixd_root: Path,
                        timeout_s: int) -> dict:
     """实现：外科医生车道（fenixd agent 形态 = claude CLI 子进程，模型路由
@@ -287,12 +273,19 @@ def surgeon_impl_sweep(sandbox: Path, instance: dict, fenixd_root: Path,
         f"不做任何 git 提交。完成后输出修改文件清单。"
     )
     started = time.monotonic()
-    proc = subprocess.Popen(
-        ["claude", "-p", prompt, "--model", model] if model else ["claude", "-p", prompt],
-        cwd=str(sandbox), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        text=True,
-        start_new_session=True,  # 独立进程组：超时收口 killpg 可传播到工具子进程
-    )
+    try:
+        proc = subprocess.Popen(
+            ["claude", "-p", prompt, "--model", model] if model else ["claude", "-p", prompt],
+            cwd=str(sandbox), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,  # 独立进程组：超时收口 killpg 可传播到工具子进程
+        )
+    except OSError as e:
+        # 可执行缺失（FileNotFoundError）之外还有无执行位（PermissionError）、
+        # 进程数受限等 OSError：按基架错误语义出仓（SystemExit → rc=1 +
+        # stderr 说明，同 load_instance/write_mini_spec 口径），不裸栈击穿
+        # 退出码契约
+        raise SystemExit(f"基架错误（外科医生 agent 启动失败）: {e}")
     try:
         stdout, stderr = proc.communicate(timeout=timeout_s)
     except subprocess.TimeoutExpired:
@@ -337,43 +330,58 @@ def apply_test_patch(sandbox: Path, instance: dict) -> bool:
 #                比对前剥离 [param] 后缀再匹配）
 #   数据杂项:     "#15789"（django 实例 P2P 中存在的非测试名条目，官方 log
 #                解析器同样匹配不上 → 剔除不参与判定，如实标 unmatched）
-# pytest -v 输出行: "<文件路径>::<类>::<函数> PASSED|FAILED|ERROR|SKIPPED"
+# pytest -v 输出行: "<文件路径>::<类>::<函数> PASSED|FAILED|ERROR|SKIPPED|XPASS|XFAIL"
+
+# pytest verbose 状态词表（单一常量源）：结果行的状态交替与「形似结果行」
+# unparsed 检测共用同一词表，避免两处漂移再漏状态。XPASS = 非严格 xfail
+# 转通过（该测试实际通过，按 passed 语义入表，见 _pytest_status）；XFAIL
+# 保持独立状态不计 pass——F2P 须真转通过（预期失败不算转通过），P2P 中
+# 出现 XFAIL 即基线可通过的测试如今失败（被 xfail 标记掩盖的回归），按
+# 回归计（见 judge 的零回归判据，宁可误报不漏报）。
+PYTEST_STATUSES = ("PASSED", "FAILED", "ERROR", "SKIPPED", "XPASS", "XFAIL")
+
+
+def _pytest_status(raw: str) -> str:
+    """verbose 状态 → 结果行状态值：XPASS（非严格 xfail 转通过）按 passed
+    语义入表（该测试实际通过），其余原样小写。"""
+    return "passed" if raw == "XPASS" else raw.lower()
 
 
 def _parse_pytest_verbose(out: str) -> list:
     """pytest -v 输出 → [{path, class, func, status}]。
 
     兼容两种形态（冒烟 django 实测）：
-      逐行 verbose: "<path>::<Class>::<func> PASSED|FAILED|ERROR|SKIPPED"
+      逐行 verbose: "<path>::<Class>::<func> PASSED|FAILED|ERROR|SKIPPED|XPASS|XFAIL"
       短摘要行:     "PASSED|FAILED|ERROR <path>::<Class>::<func>"（无后缀形态）
     函数段可带 [param] 参数化后缀（如 test_foo[param-1] PASSED）；参数内容
     可含 /、逗号等任意非空白非冒号字符（xarray/astropy 参数化实测），故
     函数段按非空白非冒号贪婪匹配，不用受限字符类（漏匹配会把对应结果行
     静默丢弃，官方名落 unmatched → F2P 假阴性判 fail）。
-    形似结果行但未被解析的行计数告警（stderr），不静默丢行。
+    形似结果行但未被解析的行计数告警（stderr），不静默丢行。状态词表与
+    unparsed 检测共用 PYTEST_STATUSES 常量（防两处词表漂移）。
     """
     rows = []
     unparsed = 0
+    status_alt = "|".join(PYTEST_STATUSES)
     for line in out.splitlines():
         s = line.strip()
         m = re.match(
-            r"^([\w/\.-]+\.py)::(?:([\w\.]+)::)?([^\s:]+)\s+"
-            r"(PASSED|FAILED|ERROR|SKIPPED|XFAIL)\b", s)
+            rf"^([\w/\.-]+\.py)::(?:([\w\.]+)::)?([^\s:]+)\s+"
+            rf"({status_alt})\b", s)
         if not m:
             m = re.match(
-                r"^(PASSED|FAILED|ERROR|SKIPPED|XFAIL)\s+"
-                r"([\w/\.-]+\.py)::(?:([\w\.]+)::)?([^\s:]+)\s*$", s)
+                rf"^({status_alt})\s+"
+                rf"([\w/\.-]+\.py)::(?:([\w\.]+)::)?([^\s:]+)\s*$", s)
             if m:
                 g = m.groups()
                 rows.append({"path": g[1], "cls": g[2] or "",
-                             "func": g[3], "status": g[0].lower()})
+                             "func": g[3], "status": _pytest_status(g[0])})
                 continue
-            if "::" in s and re.search(
-                    r"\b(?:PASSED|FAILED|ERROR|SKIPPED|XFAIL)\b", s):
+            if "::" in s and re.search(rf"\b(?:{status_alt})\b", s):
                 unparsed += 1
             continue
         rows.append({"path": m.group(1), "cls": m.group(2) or "",
-                     "func": m.group(3), "status": m.group(4).lower()})
+                     "func": m.group(3), "status": _pytest_status(m.group(4))})
     if unparsed:
         print(f"警告: {unparsed} 行 pytest verbose 结果行未被解析"
               "（正则盲区，相关官方测试名将落 unmatched）", file=sys.stderr)
@@ -455,7 +463,8 @@ def judge(py: str, sandbox: Path, instance: dict, timeout: int) -> dict:
     f2p_r = map_names(f2p)
     p2p_r = map_names(p2p)
     f2p_all_pass = bool(f2p_r) and all(v == "passed" for v in f2p_r.values())
-    # P2P：unmatched 剔除（官方口径），其余零回归
+    # P2P：unmatched 剔除（官方口径），其余零回归（XFAIL ≠ passed，按回归
+    # 计——裁决见 PYTEST_STATUSES 词表注释）
     p2p_effective = {k: v for k, v in p2p_r.items() if v != "unmatched"}
     p2p_no_regress = all(v == "passed" for v in p2p_effective.values())
     verdict = "pass" if (f2p_all_pass and p2p_no_regress) else "fail"
@@ -544,8 +553,12 @@ def main(argv=None) -> int:
     except subprocess.TimeoutExpired:
         print("infra 失败（实现超时）", file=sys.stderr)
         return 2
-    except FileNotFoundError as e:
-        print(f"基架错误（外科医生 agent 不可用）: {e}", file=sys.stderr)
+    except OSError as e:
+        # FileNotFoundError（可执行缺失）是其子类；无执行位/资源受限等其余
+        # OSError 同按基架错误 rc=1 收口，不裸栈击穿退出码契约（agent 启动
+        # 本身已在 surgeon_impl_sweep 内按 SystemExit 收口，此处兜住车道
+        # 其余 OSError，如 fenixd config 不可读/不可写日志等）
+        print(f"基架错误（外科医生 agent 启动失败）: {e}", file=sys.stderr)
         return 1
 
     # 3.5 实现 agent 非零退出（claude CLI 认证失效/限流/模型名错误等）：不

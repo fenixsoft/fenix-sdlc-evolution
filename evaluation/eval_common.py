@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""evaluation 公共助手（build_sandboxes / run_replay 共享，Path 2 基架）。
+"""evaluation 公共助手（build_sandboxes / run_replay / run_swebench 共享）。
 
-判定与构建两侧共享的 git 助手与沙箱完整性判据收敛到本模块单点维护，
-两个入口脚本统一导入（评审 1fa56fe82e93：消除 run_git / check_complete
-双处逐字重复带来的复制粘贴漂移风险）。
+判定与构建两侧共享的 git 助手、沙箱完整性判据与子进程组收口收敛到本模块
+单点维护，入口脚本统一导入（评审 1fa56fe82e93：消除 run_git / check_complete
+双处逐字重复带来的复制粘贴漂移风险，进程组收口同理）。
 
 模块级零第三方依赖（config_parsable 判据内的 yaml 按需导入），可独立导入。
 """
 
 from __future__ import annotations
 
+import os
+import signal
 import subprocess
 from pathlib import Path
 
@@ -80,3 +82,21 @@ def check_complete(sandbox: Path, name: str, patient_commit: str):
     if not config_parsable(sandbox):
         return False, "沙箱 .fenix/config.yaml 缺失或不可解析"
     return True, "ok"
+
+
+def _terminate_proc_group(proc: subprocess.Popen) -> None:
+    """子进程组收口（本模块单点维护，入口脚本统一导入，不再各持逐字副本）：
+    先向其进程组 SIGTERM（start_new_session 独立成组，claude/daemon 派生的
+    bash 等工具子进程一并收到传播，不留孤儿继续占用资源/污染患者沙箱），
+    宽限 30s 后 SIGKILL 兜底；进程组不可达时回落到主进程 terminate/kill。"""
+    try:
+        os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+    except (ProcessLookupError, PermissionError):
+        proc.terminate()
+    try:
+        proc.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            proc.kill()

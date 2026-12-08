@@ -23,12 +23,15 @@ stderr 提示排除数量，避免与原始记录双计同一格。
     breaker_rate       熔断占比（daemon_final_status=blocked 或 error 字段
                        非空的运行占比）
   周期级 counts：
-    total_runs / infra_failures / rerun_count / verdict_pass / verdict_fail
+    total_runs / infra_failures / rerun_count / verdict_pass / verdict_fail /
+    frozen_pass_n_zero（冻结尺无一 pass 场景的记录数；占比超阈值 stderr 告警）
   预算对齐双口径（按臂，tokens 以 in+out 求和，缺 token 的记录不计入）：
     pass_rate_at_equal_token  等 token 通过率（统一预算 B = 全部臂有效格 token
                               的全局中位数；各臂只计 token ≤ B 的格子通过率；
                               顶层 budget_aligned_comparison 输出）
-    token_at_equal_pass_rate  等通过率 token（达成各臂最小通过率所需 token）
+    target_pass_rate + cost_per_pass  等通过率成本口径（目标通过率 P = 各臂
+                              first_pass_rate 的最大值；cost_per_pass = 各臂
+                              总 token/通过格数，达成同等通过率的成本端点）
   两口径均以字段输出（非单指标），供报告双口径并陈。spec_level.<arm>.
   budget_aligned 的臂内版本字段名为 pass_rate_at_arm_p50_budget（预算 =
   臂内有效格 token 中位数，非全局 B），与顶层全局 B 口径字段名已区分。
@@ -248,7 +251,30 @@ def period_level(records) -> dict:
         "rerun_count": sum(1 for r in records if r.get("rerun")),
         "verdict_pass": sum(1 for r in records if r.get("verdict") == "pass"),
         "verdict_fail": sum(1 for r in records if r.get("verdict") == "fail"),
+        "frozen_pass_n_zero": sum(
+            1 for r in records if r.get("frozen_pass_n") == 0),
     }
+
+
+# 冻结尺健康度探针：run_replay judge 在冻结尺无一 pass 场景（渲染器格式漂移/
+# 状态词汇变化）时 verdict 无条件 pass——回归检测静默失效，仅 judge 侧
+# stderr 提示，无人值守批量重放必然无人查看。聚合侧统计 frozen_pass_n=0 的
+# 记录占比，超阈值向 stderr 告警（与 data/path2/scan_archive.py 报告解析
+# 健康度同口径：占比超阈值告警，只走 stderr，不改记录形态）。frozen_pass_n
+# 缺失的记录（run_swebench / infra 收口）不进分母——探针只覆盖真正做过
+# 冻结尺比对的记录。
+FROZEN_SCALE_DEGRADE_THRESHOLD = 0.2
+
+
+def warn_frozen_scale_degenerate(period: dict, records) -> None:
+    """frozen_pass_n=0 占比超阈值时 stderr 告警（冻结尺格式漂移健康度探针）。"""
+    n_judged = sum(1 for r in records if r.get("frozen_pass_n") is not None)
+    n_zero = period.get("frozen_pass_n_zero", 0)
+    if n_judged and n_zero / n_judged > FROZEN_SCALE_DEGRADE_THRESHOLD:
+        print(f"警告: 冻结尺疑似退化——{n_zero}/{n_judged} 条记录 frozen_pass_n=0"
+              f"（占比超阈值 {FROZEN_SCALE_DEGRADE_THRESHOLD:.0%}），冻结尺可能"
+              f"格式漂移/状态词汇变化，judge verdict=pass 的回归检测已失效",
+              file=sys.stderr)
 
 
 def main(argv=None) -> int:
@@ -259,9 +285,11 @@ def main(argv=None) -> int:
 
     records = load_runs(Path(args.runs))
     spec, tok_cells = spec_level(records)
+    period = period_level(records)
+    warn_frozen_scale_degenerate(period, records)
     metrics = {
         "spec_level": spec,
-        "period_level": period_level(records),
+        "period_level": period,
         "budget_aligned_comparison": budget_aligned_comparison(spec, tok_cells),
         "source_dir": str(args.runs),
     }

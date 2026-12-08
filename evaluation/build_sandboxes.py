@@ -25,7 +25,7 @@
 输出: stdout 摘要 JSON
   {"built": n, "skipped": n, "failed": n, "validate": n,
    "invalid": n, "failures": [{"spec":..., "reason":...}]}
-退出码: 0 = 无 failed（validate 模式无 invalid）；1 = 有 failed/invalid 或用法错误。
+退出码: 0 = 无 failed/invalid；1 = 有 failed/invalid；2 = 用法错误（argparse 默认）。
 """
 
 from __future__ import annotations
@@ -67,7 +67,14 @@ SANDBOX_BASE = EVAL_ROOT / "sandboxes"
 def load_manifest(path: Path):
     if not path.is_file():
         raise SystemExit(f"manifest 不存在: {path}")
-    entries = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        entries = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        # 上游产物损坏时给出可操作指引而非裸栈（对齐 pin_snapshot.py /
+        # select30.py 对上游 JSON 的守卫模式）
+        raise SystemExit(
+            f"{path} 损坏（JSON 解析失败：{exc}），重新运行 pin_snapshot.py 可再生"
+        )
     if not isinstance(entries, list) or not entries:
         raise SystemExit(f"manifest 为空或非列表: {path}")
     return entries
@@ -297,7 +304,20 @@ def build_one(entry, fenixd_root: Path, manifest_path: Path, force: bool):
 def validate_one(entry):
     name = entry["name"]
     sandbox = sandbox_path(name)
-    ok, reason = check_complete(sandbox, name, entry["patient"])
+    patient = entry.get("patient")
+    if not patient:
+        # 与 build_one 同源守卫：pin_snapshot 对无法解析锚点的条目产出
+        # patient=None（unresolvable: true）。沙箱目录恰好在场时（如 manifest
+        # 重新生成、历史重写致锚点失解析），check_complete 的 f-string 会对
+        # None 切片抛 TypeError——不在 main 的 (RuntimeError, OSError) 捕获
+        # 范围，整轮 validate 裸 traceback 终止、汇总不落盘，故入口即按
+        # invalid 登记，不调 check_complete
+        return {
+            "spec": name,
+            "status": "invalid",
+            "reason": "锚点未解析（patient 缺失）",
+        }
+    ok, reason = check_complete(sandbox, name, patient)
     return {"spec": name, "status": "valid" if ok else "invalid", "reason": reason}
 
 
