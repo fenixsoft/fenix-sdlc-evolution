@@ -94,7 +94,15 @@ def parse_deliverables(spec_dir):
     if not m:
         # 存量 spec 无声明段：从勾选行中提取明显路径
         # sorted 去重截断：set 迭代序随 PYTHONHASHSEED 逐进程漂移，截断子集必须确定性
-        return sorted(set(re.findall(r'`((?:core|bin|docs|agents|spec|tests)/[^`\s]+)`', text)))[:20]
+        hits = sorted(set(re.findall(r'`((?:core|bin|docs|agents|spec|tests)/[^`\s]+)`', text)))[:20]
+        if not hits:
+            # 顶层目录白名单是 fenixd 顶层源码目录的硬编码快照（非动态生成：fenixd 顶层
+            # 混有 dist/__pycache__/vendor 等杂项，动态拼分支会把垃圾路径采进交付域），
+            # 新增顶层目录（如 evaluation/、data/）的存量交付路径会漏采；整体命中 0 条时
+            # 告警暴露，避免 downstream_touch 静默失真。
+            print(f'警告: {spec_dir.name} 无 Deliverables 声明段，且顶层目录兜底清单'
+                  f'（core|bin|docs|agents|spec|tests）命中 0 条，存量交付路径可能漏采', file=sys.stderr)
+        return hits
     paths = re.findall(r'-\s*path:\s*(\S+)', m.group(1))
     return [p for p in paths if not p.startswith(('.fenix/', '~/'))]
 
@@ -149,12 +157,16 @@ def count_runs(spec, runs_index):
 
 
 def verify_rounds(spec):
-    """verify-progress/<spec>/ 下的验证产物轮次（report 时间戳去重）"""
+    """verify-progress/<spec>/ 下的验证产物轮次（report 文件名去重，.bak 备份副本不计轮）"""
     d = FENIXD / '.fenix' / 'verify-progress' / spec
     if not d.exists():
         return 0
     stamps = set()
-    for f in d.rglob('report*.json*'):
+    # glob 收窄到 *.json 排除备份：report.json.bak 是上一份报告的备份副本（如
+    # fix-mobile-touch-disclosure），不是独立验证轮次，计轮会虚增 verify_rounds 扭曲
+    # select30 分层；真实多轮形态是 report.json + report-verify-<spec>-<epoch>-*.json，
+    # 均 .json 结尾，计数不受影响。文件名去重保留：嵌套目录同名 report.json 只计一轮。
+    for f in d.rglob('report*.json'):
         stamps.add(f.name)
     return len(stamps) if stamps else (1 if any(d.iterdir()) else 0)
 

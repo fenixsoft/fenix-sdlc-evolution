@@ -44,9 +44,26 @@ def merge_commits(spec):
     return rows
 
 
+# blob_at 异常失败留痕：(commit, path, rc, stderr)。「路径不存在」（null=SPEC 新增契约）不计入
+_BLOB_GIT_FAILURES = []
+
+
 def blob_at(commit, path):
-    out = git('rev-parse', '--quiet', f'{commit}:{path}')
-    return out or None
+    """返回 path 在 commit 的 blob 哈希；None=该路径在患者提交不存在（SPEC 新增文件，契约不变）。
+
+    git 进程异常失败（仓库锁、对象库损坏、not a git repository 等）返回值与「路径不存在」
+    相同，会把前态静默误标为新增。--verify --quiet 下路径不存在=rc 1 且无任何输出（--quiet
+    仅在 --verify 模式抑制报错），其余 rc!=0 必有 stderr，据此区分失败类型：异常失败累计
+    留痕，main 收尾打印条数与样本，不中断主流程。
+    """
+    r = subprocess.run(['git', 'rev-parse', '--quiet', '--verify', f'{commit}:{path}'],
+                       cwd=FENIXD, capture_output=True, text=True)
+    if r.returncode != 0:
+        if r.stderr.strip():
+            # 非「路径不存在」语义的异常失败：留痕待排查，返回值契约不变
+            _BLOB_GIT_FAILURES.append((commit, path, r.returncode, r.stderr.strip()))
+        return None
+    return r.stdout.strip() or None
 
 
 def main():
@@ -115,6 +132,11 @@ def main():
     for m in manifest:
         flag = 'OK' if (not m['approximate'] and m.get('patient')) else ('~' if m.get('patient') else 'X')
         print(f"[{flag}] {m['group']} {m['name']} 患者={str(m.get('patient'))[:10]} 前态文件={len(m.get('pre_state', {}))} 重放轮={m['replay_rounds']} P期知识页={m.get('knowledge_n', '-')}")
+    if _BLOB_GIT_FAILURES:
+        print('警告: blob_at git 查询异常失败 %d 次，相关前态可能被误标为新增；样本: %s'
+              % (len(_BLOB_GIT_FAILURES),
+                 ' | '.join('%s:%s rc=%d %s' % (c, p, rc, msg.splitlines()[0])
+                            for c, p, rc, msg in _BLOB_GIT_FAILURES[:3])), file=sys.stderr)
 
 
 if __name__ == '__main__':
