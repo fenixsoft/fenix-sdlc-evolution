@@ -178,3 +178,22 @@
   - 证据：spec/knowledge/log.md 尾部 6 行 lint|audit 记录（12-04 22:55 起每日 1 行至 12-09 00:03）结果逐字相同；窗口内对应提交 dd5be1d（12-09 00:03，仅 spec/knowledge/log.md +1 行）；todo.md 2026-12-04 节 4 条锚点悬空条目未动（swebench-executor.md F2P/P2P、replay-scheduling.md 3/4、patient-sandbox.md 1/2、metrics-aggregation.md evaluation/runs/）。
   - 调查评估：延续 12-06/12-07 判定的进展更新（4 轮→6 轮，悬置 49 小时→约 5 天）。已核实事实：6 轮记录与提交逐一在案，同 4 条悬空每轮可复现未被修。根因维持：体检循环对零变化结果仍按节拍重复提交留痕、机械可修条目无自动修复通道，系统性缺口；降噪与自动修复均属框架侧改动，本项目车道按纪律不自行修改框架代码，未落地属预期、空转延续非新增损失形态。与存量工作关系：todo.md 已有 4 条对应条目，修复本身不重复立项；活跃区与归档无 audit 降噪相关 SPEC。结论：维持既有判定，本条仅为保持催办可见的进展更新，不新增建议。
   - 建议：维持 12-06 建议：体检结果与上一轮逐字一致时不新增 log 行、不落提交（状态变化才落 commit）；给锚点悬空开自动修复通道（链接目标语义可确认时自动改写，不可判定才转人工），优先消化悬置 5 天的存量 4 条。
+
+## 2026-12-10
+
+### 浪费
+- （当日无）
+
+### 失误
+- **SPEC锁伴生文件泄漏第5天，双实例仍未清理**
+  - 影响：仓库卫生级失误延续第 5 天：add-evaluation-regression-suite 的 0 字节 .tasks.md.lock（SPEC 收尾 flock 锁的伴生文件）挂未跟踪持续污染 git status，自 12-05 01:52 起已约 5 天；build-ablation-eval-harness 的同型实例仍在 git 跟踪中（将随 SPEC 归档永久入库）；无功能损失，复发敞口为每个新 SPEC 收尾再泄漏 1 例（活跃区 2 个 SPEC 命中率 2/2）。
+  - 证据：git status 唯一未跟踪项仍为 spec/changes/add-evaluation-regression-suite/.tasks.md.lock；git ls-files 第 37 行仍含 spec/changes/build-ablation-eval-harness/.tasks.md.lock；窗口内 5 笔提交（c817c87/d5c6eeb/075c815/2e7ba2b 四笔评测工具修复、4e0645d 一笔 audit 留痕）无一触碰 spec/ 下锁文件；.fenix/stray_untracked_registry.json（框架的游离未跟踪文件登记表）已登记该文件，first_seen 2026-12-04T17:53:07Z、escalated_at 为空（仅登记、未升级告警）。
+  - 调查评估：延续 12-06/12-07/12-09 判定的进展更新（泄漏第 5 天）。在 SPEC 收尾管道环节暴露，本次回源复核：双实例原样在案（git ls-files 与 git status 均重新核实）。已核实事实：窗口内 code-fix 车道修复的 10 条台账（code-review 输出的缺陷清单）全部是 evaluation/ 与 data/path2/ 工具缺陷（四笔提交改动面可证），机制上不含仓库卫生类条目，「下轮批次顺手修」通道不存在，专用卫生提交载体未出现属环境使然而非新失误。根因维持系统性缺口判定：.fenix/core/fs_utils.py 的 with_file_lock（tasks.md 任务回写与验证修复段注入共用的 flock 文件锁机制）锁文件用后不删，叠加 .gitignore 无锁规则，非单次手滑。与存量工作关系：活跃区（add-evaluation-regression-suite、build-ablation-eval-harness 均已 pushed 终态）与归档均无锁卫生相关 SPEC。结论：危害仍限仓库卫生，但连续 4 天搭车预期落空说明执行载体必须显式化为一笔专用提交。
+  - 建议：用一笔专用卫生提交一次性落地两动作：.gitignore 增补 `**/.tasks.md.lock` 规则，并 git rm --cached spec/changes/build-ablation-eval-harness/.tasks.md.lock 把已入库实例移出跟踪；框架侧长期解法（with_file_lock 收尾 finally 清理锁文件，需先评估并发窗口重建竞态）维持 12-06 建议不变。
+
+### 可改进
+- **知识audit第7轮同结果空转，悬空锚点悬置约5天**
+  - 影响：audit 体检（知识库锚点与 lint 的周期巡检）连续第 7 轮输出逐字相同结果（修 0 / 转写 0 / 待人工 4 / 过 9）并各落 1 笔提交，窗口内 1 笔；4 条锚点悬空（知识页内链接指向不存在目标）待人工条目自 12-04 22:55 悬置约 5 天；复发敞口为按日节拍每日 1 笔空转提交，直至人工处置或框架侧降噪落地。
+  - 证据：spec/knowledge/log.md 尾部 3 行（12-08 00:04、12-09 00:03、12-10 00:01）结果逐字相同，全文累计 7 行待人工记录；窗口内对应提交 4e0645d（12-10 00:01，仅 spec/knowledge/log.md +1 行）；抽查 metrics-aggregation.md:30 仍引用悬空锚点 evaluation/runs/（实验残留目录，回归套件夹具纪律已明确不得作测试固定依赖）。
+  - 调查评估：延续 12-06/12-07/12-09 判定的进展更新（6 轮→7 轮，悬置约 5 天）。在知识真相源维护环节暴露。已核实事实：7 轮记录与提交逐一在案（log.md 回源 + git show 4e0645d 核实仅 +1 行），同 4 条悬空（swebench-executor.md F2P/P2P、replay-scheduling.md 3/4、patient-sandbox.md 1/2、metrics-aggregation.md evaluation/runs/）每轮可复现未被修，本次抽查 metrics-aggregation.md:30 锚点仍在。根因维持：体检循环对零变化结果仍按节拍重复提交留痕、机械可修条目无自动修复通道，系统性缺口；降噪与自动修复均属框架侧改动，本项目车道按纪律不自行修改框架代码，未落地属预期、空转延续非新增损失形态。与存量工作关系：todo.md 已有 4 条对应悬空条目在案，修复本身不重复立项；活跃区与归档无 audit 降噪相关 SPEC。结论：维持既有判定，本条仅为保持催办可见的进展更新，不新增建议。
+  - 建议：维持 12-06 建议：体检结果与上一轮逐字一致时不新增 log 行、不落提交（状态变化才落 commit）；给锚点悬空开自动修复通道（链接目标语义可确认时自动改写、不可判定才转人工），优先消化悬置约 5 天的存量 4 条。
