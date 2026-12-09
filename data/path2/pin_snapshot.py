@@ -44,7 +44,8 @@ def merge_commits(spec):
     return rows
 
 
-# blob_at 异常失败留痕：(commit, path, rc, stderr)。「路径不存在」（null=SPEC 新增契约）不计入
+# git 异常失败留痕（blob_at 的 rev-parse 与 ls_tree_at 的 ls-tree 共用）：(commit, 查询, rc, stderr)。
+# 「路径不存在」（null=SPEC 新增契约）与「目录确实为空」（ls-tree rc=0 无输出）是正常语义，不计入
 _BLOB_GIT_FAILURES = []
 
 
@@ -66,6 +67,21 @@ def blob_at(commit, path):
     return r.stdout.strip() or None
 
 
+def ls_tree_at(commit, *args):
+    """git ls-tree <commit> [args] 的异常失败留痕版，返回 stdout（strip 后）。
+
+    ls-tree 无「路径不存在」失败语义（不存在的路径 rc=0 且输出为空，属正常「目录为空」）；
+    rc!=0 必为仓库级异常（仓库锁、对象库损坏等），沿用 git() 会把空串静默落为
+    knowledge_tree=[]/knowledge_n=0/patient_tree_files=0，知识快照与患者树规模被低估且无留痕。
+    复用 blob_at 的判别思路：rc!=0 且 stderr 非空时计入 _BLOB_GIT_FAILURES（与 rev-parse
+    异常失败合并统计，main 收尾打印），返回值契约不变（正常路径输出逐字节不变）。
+    """
+    r = subprocess.run(['git', 'ls-tree', commit] + list(args), cwd=FENIXD, capture_output=True, text=True)
+    if r.returncode != 0 and r.stderr.strip():
+        _BLOB_GIT_FAILURES.append((commit, 'ls-tree ' + ' '.join(args), r.returncode, r.stderr.strip()))
+    return r.stdout.strip()
+
+
 def main():
     global FENIXD
     ap = argparse.ArgumentParser(description='为 30 个选中 SPEC 解析快照锚点')
@@ -80,6 +96,23 @@ def main():
         sel = json.loads(sel_path.read_text(encoding='utf-8'))
     except json.JSONDecodeError as exc:
         raise SystemExit('%s 损坏（JSON 解析失败：%s），重新运行 select30.py 可再生' % (sel_path, exc))
+    # 最小 schema 校验：上游 select30.py 输出结构漂移（顶层非列表/条目缺键）时，
+    # 循环内 e['name']、e['deliverables'] 与收尾 group/name/dir/date 取值会裸栈 KeyError/TypeError，
+    # 这里与上方 JSONDecodeError 守卫风格对齐，指明缺失键名并给出可再生指引
+    if not isinstance(sel, list):
+        raise SystemExit('%s 结构异常（顶层应为列表，实际为 %s），重新运行 select30.py 可再生'
+                         % (sel_path, type(sel).__name__))
+    for i, e in enumerate(sel):
+        if not isinstance(e, dict):
+            raise SystemExit('%s 条目 #%d 不是对象（实际为 %s），重新运行 select30.py 可再生'
+                             % (sel_path, i, type(e).__name__))
+        missing = [k for k in ('group', 'name', 'dir', 'date', 'deliverables') if k not in e]
+        if missing:
+            raise SystemExit('%s 条目 #%d（%s）缺少必需键 %s，重新运行 select30.py 可再生'
+                             % (sel_path, i, e.get('name', '?'), '、'.join(missing)))
+        if not isinstance(e['deliverables'], list):
+            raise SystemExit('%s 条目 #%d（%s）deliverables 应为列表（实际为 %s），重新运行 select30.py 可再生'
+                             % (sel_path, i, e.get('name', '?'), type(e['deliverables']).__name__))
     probe = subprocess.run(['git', 'rev-parse', '--git-dir'], cwd=FENIXD, capture_output=True, text=True)
     if probe.returncode != 0:
         print('错误: FENIXD 根 %s 不是可用的 git 仓库（git rev-parse --git-dir 失败）: %s'
@@ -120,9 +153,9 @@ def main():
             for p in e['deliverables']:
                 pre[p] = blob_at(entry['patient'], p)
             entry['pre_state'] = pre
-            entry['knowledge_tree'] = [l for l in git('ls-tree', '-r', '--name-only', entry['patient'], '--', 'spec/knowledge').splitlines() if l]
+            entry['knowledge_tree'] = [l for l in ls_tree_at(entry['patient'], '-r', '--name-only', '--', 'spec/knowledge').splitlines() if l]
             entry['knowledge_n'] = len(entry['knowledge_tree'])
-            entry['patient_tree_files'] = len(git('ls-tree', '-r', '--name-only', entry['patient']).splitlines())
+            entry['patient_tree_files'] = len(ls_tree_at(entry['patient'], '-r', '--name-only').splitlines())
         manifest.append({**{k: e[k] for k in ('group', 'name', 'dir', 'date')}, **entry})
     (HERE / 'snapshot_manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding='utf-8')
     ok = sum(1 for m in manifest if m.get('patient') and not m['approximate'])
@@ -133,7 +166,8 @@ def main():
         flag = 'OK' if (not m['approximate'] and m.get('patient')) else ('~' if m.get('patient') else 'X')
         print(f"[{flag}] {m['group']} {m['name']} 患者={str(m.get('patient'))[:10]} 前态文件={len(m.get('pre_state', {}))} 重放轮={m['replay_rounds']} P期知识页={m.get('knowledge_n', '-')}")
     if _BLOB_GIT_FAILURES:
-        print('警告: blob_at git 查询异常失败 %d 次，相关前态可能被误标为新增；样本: %s'
+        print('警告: git 查询异常失败 %d 次（rev-parse/ls-tree），相关前态可能被误标为新增、'
+              '知识快照与患者树规模可能被低估；样本: %s'
               % (len(_BLOB_GIT_FAILURES),
                  ' | '.join('%s:%s rc=%d %s' % (c, p, rc, msg.splitlines()[0])
                             for c, p, rc, msg in _BLOB_GIT_FAILURES[:3])), file=sys.stderr)

@@ -180,6 +180,14 @@ def prepare_surgeon(arm_name: str, arm: dict, sandbox: Path, fenixd_root: Path,
             override = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
             cfg_file = fenix_dir / "config.yaml"
             base_cfg = yaml.safe_load(cfg_file.read_text(encoding="utf-8"))
+            # deep_merge 前先做映射校验：覆盖文件为空时 safe_load → None，deep_merge
+            # 遍历 .items() 抛 AttributeError、YAML 语法错抛 YAMLError（本函数不设防，
+            # 须在此抛 RuntimeError 落回调用方受控捕获面；判据对齐 cmd_check_arm
+            # 的 cfg 校验）
+            if not isinstance(override, dict):
+                raise RuntimeError(f"cfg 覆盖为空或非映射: {cfg_path}")
+            if not isinstance(base_cfg, dict):
+                raise RuntimeError(f"沙箱 baseline config 非映射: {cfg_file}")
             merged = deep_merge(base_cfg, override)
             cfg_file.write_text(
                 yaml.safe_dump(merged, allow_unicode=True, sort_keys=False),
@@ -201,7 +209,15 @@ def prepare_surgeon(arm_name: str, arm: dict, sandbox: Path, fenixd_root: Path,
     # 卫生覆盖：重放不自动 push（防污染 fenixd 远程；判定尺在 verified 产出）
     cfg_file = fenix_dir / "config.yaml"
     cfg = yaml.safe_load(cfg_file.read_text(encoding="utf-8"))
-    cfg.setdefault("gates", {})["approve_mode"] = "manual"
+    if not isinstance(cfg, dict):
+        raise RuntimeError(f"沙箱 config 非映射（无法强制 approve_mode=manual）: {cfg_file}")
+    # 模板 gates 段为 null 时 setdefault 返回 None，对其赋值抛 TypeError
+    #（null 段形态经 build_sandboxes 评审确认真实存在）→ 改为空 dict 重建守卫
+    gates = cfg.get("gates")
+    if not isinstance(gates, dict):
+        gates = {}
+    cfg["gates"] = gates
+    gates["approve_mode"] = "manual"
     cfg_file.write_text(
         yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8"
     )
@@ -499,6 +515,30 @@ def cmd_check_arm(arm_name: str, spec: str, fenixd_root: Path) -> int:
     return 0
 
 
+def load_snapshot_manifest(manifest_path: Path):
+    """读取 snapshot_manifest.json 并做最小结构校验（顶层为非空列表、条目为
+    含 name/patient 键的对象）。失败打印指向 pin_snapshot.py 重生的可操作
+    指引并返回 None，调用方按基架错误（rc=1）收口——JSON 损坏（JSONDecodeError）
+    与条目结构漂移（缺 name 键）不再裸栈，对齐 build_sandboxes.load_manifest
+    对上游 JSON 的守卫模式（cmd_replay/cmd_rejudge 双处共享本函数，消除重复）。"""
+    try:
+        entries = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        print(f"snapshot_manifest 读取/解析失败（重新运行 pin_snapshot.py 可再生）: {e}",
+              file=sys.stderr)
+        return None
+    if not isinstance(entries, list) or not entries:
+        print(f"snapshot_manifest 为空或非列表（重新运行 pin_snapshot.py 可再生）: "
+              f"{manifest_path}", file=sys.stderr)
+        return None
+    for e in entries:
+        if not isinstance(e, dict) or "name" not in e or "patient" not in e:
+            print(f"snapshot_manifest 条目结构漂移（条目非对象或缺 name/patient 键，"
+                  f"重新运行 pin_snapshot.py 可再生）: {manifest_path}", file=sys.stderr)
+            return None
+    return entries
+
+
 def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
     try:
         base_commit, arms = load_arms()
@@ -512,16 +552,22 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
     sandbox = SANDBOX_BASE / spec
     # 沙箱完整性（与 build_sandboxes 同判据，判据收敛于 eval_common）
     manifest_path = REPO_ROOT / "data" / "path2" / "snapshot_manifest.json"
-    try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except OSError as e:
-        print(f"snapshot_manifest 读取失败: {e}", file=sys.stderr)
+    manifest = load_snapshot_manifest(manifest_path)
+    if manifest is None:
         return 1
     entry = next((e for e in manifest if e["name"] == spec), None)
     if entry is None:
         print(f"spec 不在 snapshot_manifest: {spec}", file=sys.stderr)
         return 1
-    ok, reason = check_complete(sandbox, spec, entry["patient"])
+    patient = entry.get("patient")
+    if not patient:
+        # 与 build_sandboxes.validate_one 同源守卫：pin_snapshot 对无法解析锚点
+        # 的条目产出 patient=None（unresolvable: true）。沙箱目录恰好在场时
+        # check_complete 的 f-string 会对 None 切片抛 TypeError——不在本命令的
+        # 受控捕获面，整轮重放裸 traceback 终止，故入口即按基架错误拒绝重放
+        print(f"{spec}: manifest 锚点未解析（patient 缺失），拒绝重放", file=sys.stderr)
+        return 1
+    ok, reason = check_complete(sandbox, spec, patient)
     if not ok:
         print(f"沙箱不完整: {reason}", file=sys.stderr)
         return 1
@@ -540,7 +586,10 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
     started = time.monotonic()
     try:
         surgeon = prepare_surgeon(arm_name, arm, sandbox, fenixd_root, base_commit)
-    except (RuntimeError, OSError) as e:
+    # prepare_surgeon 对臂 yaml 内容异常形态的受控失败面与 load_arms 同口径
+    #（YAMLError/KeyError/AttributeError，内部已把非映射内容转译 RuntimeError），
+    # 一并捕获按基架错误 rc=1 收口，不裸栈击穿退出码契约（0/1/2/3）。
+    except (RuntimeError, *ARMS_LOAD_ERRORS) as e:
         print(f"外科医生准备失败: {e}", file=sys.stderr)
         return 1
     try:
@@ -705,10 +754,8 @@ def cmd_rejudge(run_record_path: str, fenixd_root: Path) -> int:
         print(f"运行记录缺 run_id/spec/arm 字段: {src}", file=sys.stderr)
         return 1
     manifest_path = REPO_ROOT / "data" / "path2" / "snapshot_manifest.json"
-    try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except OSError as e:
-        print(f"snapshot_manifest 读取失败: {e}", file=sys.stderr)
+    manifest = load_snapshot_manifest(manifest_path)
+    if manifest is None:
         return 1
     entry = next((e for e in manifest if e["name"] == spec), None)
     if entry is None:

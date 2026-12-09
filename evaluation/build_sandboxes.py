@@ -81,7 +81,14 @@ def load_manifest(path: Path):
 
 
 def select_entries(entries, group, only):
-    """按 --group / --only 过滤 manifest 条目。返回 (sel, unknown_specs)。"""
+    """按 --group / --only 过滤 manifest 条目。返回 (sel, unknown_specs)。
+
+    unknown_specs 为 (spec 名, 归因文案) 列表，交由 main 统一登记 failures：
+    真不在 manifest 的归因「不在 manifest 中」；存在但被 --group 过滤掉的
+    单列区分文案——known 判定基准是全量 entries 而非过滤后的 sel，避免把
+    group 过滤误报成条目缺失、误导排障（评审 f5002c886f94）。两类均保持
+    显式失败（failed>=1），不留名义沙箱。
+    """
     sel = entries
     unknown_specs = []
     if group:
@@ -89,11 +96,16 @@ def select_entries(entries, group, only):
     if only:
         wanted = [s.strip() for s in only.split(",") if s.strip()]
         sel = [e for e in sel if e.get("name") in wanted]
-        known = {e.get("name") for e in sel}
+        known_all = {e.get("name") for e in entries}
+        known_sel = {e.get("name") for e in sel}
         for w in wanted:
-            if w not in known:
-                # 交由 main 统一以 failures 登记不存在条目
-                unknown_specs.append(w)
+            if w in known_sel:
+                continue
+            if group and w in known_all:
+                reason = f"--only 条目存在但不属于组 {group}"
+            else:
+                reason = "--only 条目不在 manifest 中"
+            unknown_specs.append((w, reason))
     return sel, unknown_specs
 
 
@@ -187,6 +199,17 @@ def ensure_tarfile_filter_support():
         )
 
 
+def _ensure_section(cfg: dict, name: str) -> dict:
+    """取 cfg[name] 并保证其为 dict：段缺失则置空 dict，存在但为 null/标量
+    （如 yaml 中 `admin:` 不带子键）则重建为空 dict——模板脏数据只丢失该段
+    旧值，不再于深处抛 TypeError 使 30 个沙箱逐条失败且原因晦涩
+    （评审 5788e5757207，与原 evaluation 段守卫同口径统一）。"""
+    sec = cfg.setdefault(name, {})
+    if not isinstance(sec, dict):
+        sec = cfg[name] = {}
+    return sec
+
+
 def build_config(entry, sandbox: Path, fenixd_root: Path, manifest_path: Path):
     """以 fenixd 主树 .fenix/config.yaml 为模板生成沙箱配置。"""
     src_cfg = fenixd_root / ".fenix" / "config.yaml"
@@ -196,21 +219,19 @@ def build_config(entry, sandbox: Path, fenixd_root: Path, manifest_path: Path):
     if not isinstance(cfg, dict):
         raise RuntimeError(f"fenixd 配置非映射: {src_cfg}")
     sandbox_abs = str(sandbox.resolve())
-    cfg.setdefault("project", {})["root"] = sandbox_abs
-    cfg.setdefault("worktree", {})["base_dir"] = os.path.join(
+    _ensure_section(cfg, "project")["root"] = sandbox_abs
+    _ensure_section(cfg, "worktree")["base_dir"] = os.path.join(
         sandbox_abs, ".claude", "worktrees"
     )
     # 沙箱卫生覆盖（基架级，非臂语义）：关闭与重放无关的 admin 周期任务
     # （code-review/self-review/code_review_fix 在沙箱 daemon 里周期派发会
     # 抢占重放窗口与 token——冒烟探针实锤：9 分钟窗口内 admin 跑了完整一轮
     # code-review run）。臂语义覆盖由 run_replay 的 cfg 臂负责，此处不涉臂。
-    cfg.setdefault("admin", {})["enabled"] = False
+    _ensure_section(cfg, "admin")["enabled"] = False
     cfg["admin"].setdefault("code_review", {})["enabled"] = False
     cfg["admin"].setdefault("code_review_fix", {})["enabled"] = False
     cfg["admin"].setdefault("self_review", {})["enabled"] = False
-    ev = cfg.setdefault("evaluation", {})
-    if not isinstance(ev, dict):
-        ev = cfg["evaluation"] = {}
+    ev = _ensure_section(cfg, "evaluation")
     ev["source_spec"] = entry["name"]
     ev["group"] = entry.get("group")
     ev["patient_commit"] = entry["patient"]
@@ -282,10 +303,11 @@ def build_one(entry, fenixd_root: Path, manifest_path: Path, force: bool):
         restored, missing = restore_knowledge(entry, sandbox, fenixd_root)
         build_config(entry, sandbox, fenixd_root, manifest_path)
     except Exception as e:
-        # build_config 对损坏模板抛 yaml.YAMLError、对 project/worktree/admin
-        # 嵌套字段为 null/标量抛 TypeError——均非 RuntimeError/OSError，会击穿
-        # main 的逐条容错使整轮终止、汇总不落盘，故一律转译 RuntimeError，
-        # 保证单条失败以 failures 条目呈现（评审 889788c6b6b2）
+        # build_config 对损坏模板抛 yaml.YAMLError 等非 RuntimeError/OSError
+        # 异常，会击穿 main 的逐条容错使整轮终止、汇总不落盘，故一律转译
+        # RuntimeError，保证单条失败以 failures 条目呈现（评审 889788c6b6b2。
+        # project/worktree/admin 段 null/标量形态已由 _ensure_section 守卫，
+        # 评审 5788e5757207，不再贡献此类异常）
         raise RuntimeError(f"构建失败: {e}") from e
     meta_p = sandbox / ".fenix" / "sandbox-meta.json"
     meta = json.loads(meta_p.read_text(encoding="utf-8"))
@@ -347,8 +369,8 @@ def main(argv=None) -> int:
     sel, unknown_specs = select_entries(entries, args.group, args.only)
     failures = []
     built = skipped = failed = valid = invalid = 0
-    for name in unknown_specs:
-        failures.append({"spec": name, "reason": "--only 条目不在 manifest 中"})
+    for name, reason in unknown_specs:
+        failures.append({"spec": name, "reason": reason})
         failed += 1
 
     for entry in sel:

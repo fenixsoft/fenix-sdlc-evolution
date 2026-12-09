@@ -116,14 +116,30 @@ def load_instance(instance_id: str) -> dict:
 def repo_cache(repo: str) -> Path:
     """上游仓裸仓缓存（partial clone，按需取 blob；经本地代理）。"""
     cache = SANDBOX_BASE / "_repos" / (repo.replace("/", "__") + ".git")
-    if not cache.is_dir():
-        cache.parent.mkdir(parents=True, exist_ok=True)
-        url = f"https://github.com/{repo}.git"
+    if cache.is_dir():
+        # 廉价完整性探测（本地 rev-parse，毫秒级）：clone 超时被强杀/中途
+        # 断电等会残留已 init 但对象不全的半成品缓存，仅凭 is_dir() 当完整
+        # 缓存复用会让后续 worktree add 报难以溯源的 git 错误按 rc=2 永久
+        # 失败——一次网络超时即毒化该 repo 全部后续重放。探测不过删残骸
+        # 重 clone（自愈），不留需人工删目录才能解开的死局。
+        probe = run(["git", "-C", str(cache), "rev-parse", "--git-dir"], check=False)
+        if probe.returncode == 0:
+            return cache
+        shutil.rmtree(cache, ignore_errors=True)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    url = f"https://github.com/{repo}.git"
+    try:
         run(
             ["git", "-c", f"http.proxy={PROXY}", "-c", f"https.proxy={PROXY}",
              "clone", "--filter=blob:none", "--no-checkout", url, str(cache)],
             timeout=1800,
         )
+    except (RuntimeError, subprocess.TimeoutExpired):
+        # clone 失败（含 TimeoutExpired 强杀）不留半成品缓存目录：残骸会被
+        # is_dir() 当完整缓存复用，毒化该 repo 后续全部重放；删除后上抛，
+        # 异常语义（infra rc=2）与原行为一致
+        shutil.rmtree(cache, ignore_errors=True)
+        raise
     return cache
 
 
@@ -263,8 +279,23 @@ def surgeon_impl_sweep(sandbox: Path, instance: dict, fenixd_root: Path,
     """实现：外科医生车道（fenixd agent 形态 = claude CLI 子进程，模型路由
     取 fenixd 主树配置）在患者沙箱按 mini-SPEC 实现。返回 tokens/模型路由。
     """
-    cfg = yaml.safe_load((fenixd_root / ".fenix" / "config.yaml").read_text(encoding="utf-8"))
-    model = (cfg.get("agents", {}) or {}).get("subagent_model") or ""
+    cfg_path = fenixd_root / ".fenix" / "config.yaml"
+    try:
+        cfg = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, yaml.YAMLError) as e:
+        # yaml.YAMLError 非 ValueError 子类须显式列出，文件缺失/不可读
+        # （OSError）同理：均按基架错误语义出仓（SystemExit → rc=1 +
+        # stderr 说明，同下方 agent 启动失败口径），不裸栈击穿退出码契约
+        raise SystemExit(f"基架错误（fenixd config 不可读或损坏）: {cfg_path}: {e}")
+    if not isinstance(cfg, dict):
+        # 空文件（safe_load → None）/顶层列表等形态直接 .get 会以
+        # AttributeError 逃出 main 的 (TimeoutExpired, OSError) 捕获面，
+        # 同口径收口
+        raise SystemExit(f"基架错误（fenixd config 顶层非映射）: {cfg_path}")
+    agents = cfg.get("agents")
+    # agents 段为列表/标量等非映射形态按缺失处理（回退默认模型路由，与
+    # agents 段缺省同语义），避免 .get 以 AttributeError 逃出捕获面
+    model = (agents.get("subagent_model") or "") if isinstance(agents, dict) else ""
     iid = instance["instance_id"]
     prompt = (
         f"你是实现者。读 {sandbox}/spec/changes/{iid}/proposal.md 与 tasks.md，"
@@ -347,12 +378,24 @@ def _pytest_status(raw: str) -> str:
     return "passed" if raw == "XPASS" else raw.lower()
 
 
+def _cls_of(raw) -> str:
+    """verbose 行类段（"TestOuter::TestInner::" 形态，可多级；无类时为
+    None/空串）→ 结果行 cls 值：去尾部 "::" 后按 "." 拼接（多级嵌套得
+    "TestOuter.TestInner"，单级退化为原单类名），与 _match_test_name 的
+    cls.endswith(官方名末段类名) 消歧语义兼容。"""
+    return (raw or "").rstrip(":").replace("::", ".")
+
+
 def _parse_pytest_verbose(out: str) -> list:
     """pytest -v 输出 → [{path, class, func, status}]。
 
     兼容两种形态（冒烟 django 实测）：
       逐行 verbose: "<path>::<Class>::<func> PASSED|FAILED|ERROR|SKIPPED|XPASS|XFAIL"
       短摘要行:     "PASSED|FAILED|ERROR <path>::<Class>::<func>"（无后缀形态）
+    类段支持多级嵌套（如 path::TestOuter::TestInner::test_foo）：func 取最后
+    一个 :: 段，cls 取其余段以 "." 拼接——单段形态退化为原行为，多段形态
+    不再整行落 unparsed（否则相关官方测试名映射不到结果行 → unmatched →
+    F2P 假阴性判 fail）。
     函数段可带 [param] 参数化后缀（如 test_foo[param-1] PASSED）；参数内容
     可含 /、逗号等任意非空白非冒号字符（xarray/astropy 参数化实测），故
     函数段按非空白非冒号贪婪匹配，不用受限字符类（漏匹配会把对应结果行
@@ -363,24 +406,26 @@ def _parse_pytest_verbose(out: str) -> list:
     rows = []
     unparsed = 0
     status_alt = "|".join(PYTEST_STATUSES)
+    # 类段 = 至少一级 "<段>::"（允许多级嵌套），func 段不含冒号取末段
+    cls_seg = rf"((?:[\w\.]+::)+)?"
     for line in out.splitlines():
         s = line.strip()
         m = re.match(
-            rf"^([\w/\.-]+\.py)::(?:([\w\.]+)::)?([^\s:]+)\s+"
+            rf"^([\w/\.-]+\.py)::{cls_seg}([^\s:]+)\s+"
             rf"({status_alt})\b", s)
         if not m:
             m = re.match(
                 rf"^({status_alt})\s+"
-                rf"([\w/\.-]+\.py)::(?:([\w\.]+)::)?([^\s:]+)\s*$", s)
+                rf"([\w/\.-]+\.py)::{cls_seg}([^\s:]+)\s*$", s)
             if m:
                 g = m.groups()
-                rows.append({"path": g[1], "cls": g[2] or "",
+                rows.append({"path": g[1], "cls": _cls_of(g[2]),
                              "func": g[3], "status": _pytest_status(g[0])})
                 continue
             if "::" in s and re.search(rf"\b(?:{status_alt})\b", s):
                 unparsed += 1
             continue
-        rows.append({"path": m.group(1), "cls": m.group(2) or "",
+        rows.append({"path": m.group(1), "cls": _cls_of(m.group(2)),
                      "func": m.group(3), "status": _pytest_status(m.group(4))})
     if unparsed:
         print(f"警告: {unparsed} 行 pytest verbose 结果行未被解析"
