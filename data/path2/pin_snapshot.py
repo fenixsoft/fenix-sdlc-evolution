@@ -31,9 +31,12 @@ def git(*args, cwd=None, check=False):
 
 def merge_commits(spec):
     """该 spec 的全部 merge implementer branch 提交（最早在前）"""
-    out = git('log', '--all', '--format=%H %cI %s', '--grep=merge implementer branch fenix/%s-' % spec)
-    # --grep 是子串匹配，会混入以 <spec>- 为前缀的兄弟 spec（如 add-xxx-ui-*）；
+    # --fixed-strings 按字面初筛（与 130 行兜底路径口径归一）：--grep 默认按正则解释，
+    # spec 名含 . + 等元字符时会漏配该 spec 的真实 merge 提交；字面匹配仍是子串语义，
+    # 会混入以 <spec>- 为前缀的兄弟 spec（如 add-xxx-ui-*），
     # 这里按分支段正则后过滤：fenix/<spec>- 后必须紧跟数字并收尾，grep 只作初筛
+    out = git('log', '--all', '--format=%H %cI %s', '--fixed-strings',
+              '--grep=merge implementer branch fenix/%s-' % spec)
     pat = re.compile(r'fenix/%s-\d+(?:-\d+)?$' % re.escape(spec))
     rows = []
     for line in out.splitlines():

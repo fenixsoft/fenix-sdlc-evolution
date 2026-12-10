@@ -199,14 +199,15 @@ def ensure_tarfile_filter_support():
         )
 
 
-def _ensure_section(cfg: dict, name: str) -> dict:
-    """取 cfg[name] 并保证其为 dict：段缺失则置空 dict，存在但为 null/标量
-    （如 yaml 中 `admin:` 不带子键）则重建为空 dict——模板脏数据只丢失该段
-    旧值，不再于深处抛 TypeError 使 30 个沙箱逐条失败且原因晦涩
-    （评审 5788e5757207，与原 evaluation 段守卫同口径统一）。"""
-    sec = cfg.setdefault(name, {})
+def _ensure_section(parent: dict, name: str) -> dict:
+    """取 parent[name] 并保证其为 dict：段缺失则置空 dict，存在但为 null/标量
+    （如 yaml 中 `admin:` 不带子键，或 admin 下 `code_review: true`）则重建为
+    空 dict——模板脏数据只丢失该段旧值，不再于深处抛 TypeError 使 30 个沙箱
+    逐条失败且原因晦涩（评审 5788e5757207，与原 evaluation 段守卫同口径统一；
+    1470491746eb 泛化为接受任意父 dict，亦覆盖 admin 下嵌套键）。"""
+    sec = parent.setdefault(name, {})
     if not isinstance(sec, dict):
-        sec = cfg[name] = {}
+        sec = parent[name] = {}
     return sec
 
 
@@ -227,10 +228,15 @@ def build_config(entry, sandbox: Path, fenixd_root: Path, manifest_path: Path):
     # （code-review/self-review/code_review_fix 在沙箱 daemon 里周期派发会
     # 抢占重放窗口与 token——冒烟探针实锤：9 分钟窗口内 admin 跑了完整一轮
     # code-review run）。臂语义覆盖由 run_replay 的 cfg 臂负责，此处不涉臂。
-    _ensure_section(cfg, "admin")["enabled"] = False
-    cfg["admin"].setdefault("code_review", {})["enabled"] = False
-    cfg["admin"].setdefault("code_review_fix", {})["enabled"] = False
-    cfg["admin"].setdefault("self_review", {})["enabled"] = False
+    admin = _ensure_section(cfg, "admin")
+    admin["enabled"] = False
+    # admin 嵌套键同守卫（评审 1470491746eb）：模板中 `code_review: true` 等
+    # 标量/列表形态会让 setdefault 原样返回非 dict 值、下标赋值在深处抛
+    # TypeError，失败原因晦涩——复用 _ensure_section 重建为空 dict，脏模板
+    # 只丢失该子段旧值
+    _ensure_section(admin, "code_review")["enabled"] = False
+    _ensure_section(admin, "code_review_fix")["enabled"] = False
+    _ensure_section(admin, "self_review")["enabled"] = False
     ev = _ensure_section(cfg, "evaluation")
     ev["source_spec"] = entry["name"]
     ev["group"] = entry.get("group")
@@ -306,8 +312,9 @@ def build_one(entry, fenixd_root: Path, manifest_path: Path, force: bool):
         # build_config 对损坏模板抛 yaml.YAMLError 等非 RuntimeError/OSError
         # 异常，会击穿 main 的逐条容错使整轮终止、汇总不落盘，故一律转译
         # RuntimeError，保证单条失败以 failures 条目呈现（评审 889788c6b6b2。
-        # project/worktree/admin 段 null/标量形态已由 _ensure_section 守卫，
-        # 评审 5788e5757207，不再贡献此类异常）
+        # project/worktree/admin 段及 admin 下嵌套键 null/标量形态已由
+        # _ensure_section 守卫（评审 5788e5757207、1470491746eb），不再贡献
+        # 此类异常）
         raise RuntimeError(f"构建失败: {e}") from e
     meta_p = sandbox / ".fenix" / "sandbox-meta.json"
     meta = json.loads(meta_p.read_text(encoding="utf-8"))

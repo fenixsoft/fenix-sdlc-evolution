@@ -598,6 +598,11 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
         register_spec_ready(sandbox, spec, surgeon_code_root)
     except Exception as e:  # noqa: BLE001 — 注册失败=基架错误
         print(f"SPEC 注册失败: {e}", file=sys.stderr)
+        # 本 except 早于 drive_daemon 外层 try 的 finally 收口：patch 臂此时
+        # 已在 prepare_surgeon 创建临时 surgeon worktree，先回收再 return，
+        # 防检出目录与主仓 worktree 注册持续累积（对齐补丁应用失败路径的
+        # 同一收口）。
+        remove_surgeon_worktree(surgeon.get("surgeon_checkout"), fenixd_root)
         return 1
 
     daemon_log = RUNS_DIR / f"{run_id}.daemon.log"
@@ -765,7 +770,16 @@ def cmd_rejudge(run_record_path: str, fenixd_root: Path) -> int:
     if not sandbox.is_dir():
         print(f"沙箱不存在: {sandbox}", file=sys.stderr)
         return 1
-    judgment = judge(sandbox, spec, fenixd_root / "spec" / "archive" / entry["dir"])
+    # 判定阶段与 cmd_replay 收口段同口径受控捕获：judge 内部异常（归档尺
+    # read_text 的 OSError 等）与 entry["dir"] 取参（load_snapshot_manifest
+    # 只校验 name/patient 两键）不得裸栈穿透 main——打印指向性基架错误并按
+    # rc=1 收口，不裸栈击穿退出码契约（0/1/2/3）。
+    try:
+        judgment = judge(sandbox, spec,
+                         fenixd_root / "spec" / "archive" / entry["dir"])
+    except Exception as e:  # noqa: BLE001 — 判定阶段异常=基架错误
+        print(f"判定阶段失败: {type(e).__name__}: {e}", file=sys.stderr)
+        return 1
     out = {
         "rejudge_of": run_id,
         "arm": arm,
