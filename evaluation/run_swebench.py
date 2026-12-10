@@ -310,6 +310,10 @@ def surgeon_impl_sweep(sandbox: Path, instance: dict, fenixd_root: Path,
             cwd=str(sandbox), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True,
             start_new_session=True,  # 独立进程组：超时收口 killpg 可传播到工具子进程
+            # 剥离 PYTHONPATH（同 run_replay.drive_daemon 口径）：宿主条目在
+            # sys.path 里排在沙箱 venv site-packages 之前，agent 会静默混入
+            # 宿主同名包，实现环境随宿主状态漂移
+            env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"},
         )
     except OSError as e:
         # 可执行缺失（FileNotFoundError）之外还有无执行位（PermissionError）、
@@ -319,10 +323,24 @@ def surgeon_impl_sweep(sandbox: Path, instance: dict, fenixd_root: Path,
         raise SystemExit(f"基架错误（外科医生 agent 启动失败）: {e}")
     try:
         stdout, stderr = proc.communicate(timeout=timeout_s)
-    except subprocess.TimeoutExpired:
+    except subprocess.TimeoutExpired as e:
         # 先收口整个进程组再透传超时（调用方按 infra 记 rc=2）；沙箱状态
         # 须在判定前冻结，不留孤儿继续写文件
         _terminate_proc_group(proc)
+        # 超时路径仍把已缓冲的部分输出落盘（昂贵的一轮 agent 成果不丢失，
+        # 同 run_replay 异常路径纪律）：下方正常落盘点（impl_log 写入）在
+        # communicate 异常点之后不可达，不补写则调用方 infra 记录引用的
+        # impl_log 无从检视。TimeoutExpired 携带的部分输出为 bytes（text
+        # 模式亦然）或 None，统一按 str 容错解码
+        partial_out = e.stdout if isinstance(e.stdout, str) else (e.stdout or b"").decode("utf-8", "replace")
+        partial_err = e.stderr if isinstance(e.stderr, str) else (e.stderr or b"").decode("utf-8", "replace")
+        (sandbox / "impl_agent.out").write_text(
+            f"timeout={timeout_s}s\nmodel={model}\n"
+            f"wallclock={round(time.monotonic() - started, 1)}\n\n"
+            f"--- stdout (partial) ---\n{partial_out[-4000:]}\n"
+            f"--- stderr (partial) ---\n{partial_err[-2000:]}",
+            encoding="utf-8",
+        )
         raise
     wall = round(time.monotonic() - started, 1)
     impl_log = sandbox / "impl_agent.out"
@@ -339,7 +357,7 @@ def surgeon_impl_sweep(sandbox: Path, instance: dict, fenixd_root: Path,
     }
 
 
-def apply_test_patch(sandbox: Path, instance: dict) -> bool:
+def apply_test_patch(sandbox: Path, instance: dict) -> tuple[bool, list[str]]:
     """应用官方测试补丁；返回 (ok, 涉及测试文件集)。"""
     proc = subprocess.run(
         ["git", "apply", "--whitespace=nowarn", "-"],
@@ -481,7 +499,11 @@ def judge(py: str, sandbox: Path, instance: dict, timeout: int) -> dict:
     # 仓库级测试环境（冒烟 django 实测缺陷修复）：Django 仓测试需要官方
     # settings 模块（tests/test_sqlite.py）；-v 必须带且不得叠加 -q（-q 会
     # 吞掉逐行 verbose 状态行，只剩无后缀摘要行）。
-    env = dict(os.environ)
+    # 剥离 PYTHONPATH（同 run_replay.drive_daemon 口径，确需注入时改为显式
+    # 白名单指向沙箱路径）：宿主条目在 sys.path 里排在沙箱 venv
+    # site-packages 之前，与任务仓依赖同名/版本漂移时静默混入宿主包版本，
+    # F2P/P2P 结果随宿主状态漂移、可复现性受损
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     if (sandbox / "tests" / "test_sqlite.py").is_file():
         # 直接覆盖而非 setdefault：判定环境须与宿主解耦，宿主残留的
         # DJANGO_SETTINGS_MODULE（指向宿主项目）会让 pytest 在沙箱内加载
@@ -596,7 +618,41 @@ def main(argv=None) -> int:
     try:
         impl = surgeon_impl_sweep(sandbox, instance, fenixd_root, args.timeout)
     except subprocess.TimeoutExpired:
-        print("infra 失败（实现超时）", file=sys.stderr)
+        # 实现超时是至多 timeout 秒模型时间的一档常见 infra 形态且最贵：
+        # 与下方 impl rc≠0（3.5）同口径落 infra=True 记录（verdict=
+        # infra_impl_timeout）供消费侧 aggregate_metrics 识别剔除（不进
+        # first_pass_rate 分母），台账无痕则该轮花费无法对账。impl 字典本
+        # 轮不存在，impl_rc/impl_agent 按同形态置空；impl_log（超时部分
+        # 输出）由 surgeon_impl_sweep 的超时路径落沙箱，此处引用路径供
+        # 检视；沙箱保留（同其余 infra 退出路径，rerun 语义下
+        # checkout_base 会删除重建）
+        wallclock = round(time.monotonic() - started, 1)
+        ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+        record = {
+            "run_id": f"{iid}.baseline.{ts}",
+            "instance_id": iid,
+            "repo": instance["repo"],
+            "base_commit": instance["base_commit"],
+            "setup_commit": instance["environment_setup_commit"],
+            "interpreter": py_note,
+            "setup_ok": setup_ok,
+            "infra": True,
+            "verdict": "infra_impl_timeout",
+            "impl_rc": None,
+            "impl_agent": None,
+            "impl_log": str(sandbox / "impl_agent.out"),
+            "fail_to_pass_result": {},
+            "pass_to_pass_result": {},
+            "tokens": {"in": None, "out": None},
+            "wallclock": wallclock,
+            "impl_timeout_s": args.timeout,
+            "judge_timeout_s": max(300, args.timeout // 2),
+            "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }
+        RUNS_DIR.mkdir(parents=True, exist_ok=True)
+        out_path = RUNS_DIR / f"{iid}.baseline.{ts}.json"
+        out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"infra 失败（实现超时，判定无效，记录: {out_path}）", file=sys.stderr)
         return 2
     except OSError as e:
         # FileNotFoundError（可执行缺失）是其子类；无执行位/资源受限等其余
