@@ -93,6 +93,33 @@ def deep_merge(base: dict, override: dict) -> dict:
     return out
 
 
+def _override_diff_paths(override: dict, base_cfg: dict,
+                         prefix: str = "") -> tuple[list[str], list[str]]:
+    """cfg 覆盖相对 baseline config 的逐层键差异路径 → (改既有键, 新增键)。
+
+    deep_merge 把拼写错误的嵌套键（如 admin.code_review 误写 code_revew）
+    当新增子键合入，fenixd 侧未知子键被静默忽略——cfg 臂静默退化为与
+    baseline 等价的 no-op 臂且全程无告警。baseline config 无某键不必然是错
+    （fenixd 大量配置键走 _get_config 代码默认值，YAML 不必在场），故不做
+    硬校验、只做差异路径显式化：调用方把两组路径打到 stderr，供人工对照
+    arms.yaml cfg_semantics 确认臂机制真实生效（改既有键=机制在动；新增键=
+    若为拼写错误即 no-op 臂）。
+    """
+    changed: list[str] = []
+    added: list[str] = []
+    for k, v in override.items():
+        path = f"{prefix}.{k}" if prefix else str(k)
+        if k not in base_cfg:
+            added.append(path)  # 新增子树整体一条（其下嵌套不再展开）
+        elif isinstance(v, dict) and isinstance(base_cfg[k], dict):
+            sub_changed, sub_added = _override_diff_paths(v, base_cfg[k], path)
+            changed.extend(sub_changed)
+            added.extend(sub_added)
+        else:
+            changed.append(path)
+    return changed, added
+
+
 # ── 外科医生准备 ────────────────────────────────────────────────────
 
 
@@ -189,6 +216,14 @@ def prepare_surgeon(arm_name: str, arm: dict, sandbox: Path, fenixd_root: Path,
             if not isinstance(base_cfg, dict):
                 raise RuntimeError(f"沙箱 baseline config 非映射: {cfg_file}")
             merged = deep_merge(base_cfg, override)
+            # apply 后把覆盖相对 baseline 的差异路径打到 stderr：嵌套键拼写
+            # 错误（错键被 deep_merge 当新增子键合入、fenixd 侧静默忽略）不再
+            # 无痕——无人值守重放的日志里也留有「新增键」提示，供人工对照
+            # cfg_semantics 确认臂机制真实生效。
+            changed_paths, added_paths = _override_diff_paths(override, base_cfg)
+            print(f"{arm_name}: cfg 覆盖生效路径: 改既有键 {changed_paths}; "
+                  f"新增键 {added_paths}（baseline config 无此键，若为拼写错误"
+                  f"该臂将静默 no-op）", file=sys.stderr)
             cfg_file.write_text(
                 yaml.safe_dump(merged, allow_unicode=True, sort_keys=False),
                 encoding="utf-8",
@@ -481,7 +516,10 @@ def cmd_check_arm(arm_name: str, spec: str, fenixd_root: Path) -> int:
               f"{head[:10]}（幂等校验通过）")
         return 0
     # cfg / baseline 臂：校验 cfg 可解析、顶层键 ⊆ 沙箱 baseline config 词表
-    #（写错键名/层级在 check-arm 阶段即报错，不必等重放跑完从指标反推）
+    #（写错顶层键名在 check-arm 阶段即报错，不必等重放跑完从指标反推）；
+    # 嵌套键不做硬校验（fenixd 配置键可走 _get_config 代码默认值，baseline
+    # YAML 无此键不必然错），改为逐层差异路径显式化，供人工确认臂机制真实
+    # 生效（嵌套拼写错误 → 新增键路径现身，不再静默 no-op）
     if arm.get("config_overrides"):
         try:
             cfg = yaml.safe_load(
@@ -509,7 +547,11 @@ def cmd_check_arm(arm_name: str, spec: str, fenixd_root: Path) -> int:
                   f"（不在 baseline config 词表 {sorted(base_cfg)} 内）",
                   file=sys.stderr)
             return 1
-        print(f"{arm_name}: cfg 覆盖可解析且顶层键均在 config 词表内（键: {sorted(cfg)}）")
+        changed_paths, added_paths = _override_diff_paths(cfg, base_cfg)
+        print(f"{arm_name}: cfg 覆盖可解析且顶层键均在 config 词表内"
+              f"（改既有键: {changed_paths}; 新增键: {added_paths}——嵌套键不做"
+              f"硬校验，baseline config 无此键时若为拼写错误该臂将静默 no-op，"
+              f"请对照 arms.yaml cfg_semantics 确认）")
         return 0
     print(f"{arm_name}: baseline（无机制覆盖）")
     return 0
@@ -537,6 +579,75 @@ def load_snapshot_manifest(manifest_path: Path):
                   f"重新运行 pin_snapshot.py 可再生）: {manifest_path}", file=sys.stderr)
             return None
     return entries
+
+
+class ReplayInterrupted(Exception):
+    """SIGTERM/SIGINT 受控中断（继承 Exception 以进 cmd_replay 收口捕获面）。"""
+
+
+def _interrupt_to_exception(signum, _frame) -> None:
+    """SIGTERM/SIGINT 信号处理器：转抛 ReplayInterrupted（受控中断）。
+
+    SIGTERM（无人值守编排排水/超时杀进程的默认信号）默认直接杀进程、
+    KeyboardInterrupt 属 BaseException 不被 except Exception 捕获——二者均
+    绕过 cmd_replay 收口面，daemon 已跑数十分钟的昂贵一轮无运行记录落盘。
+    转抛继承 Exception 的自定义异常即复用既有 framework-error 落盘与
+    surgeon worktree 回收（finally），退出码 1 不偏离 0/1/2/3 契约。
+    """
+    raise ReplayInterrupted(f"收到信号 {signal.Signals(signum).name}，重放受控中断")
+
+
+def _build_record(*, run_id, arm_name, spec, entry, surgeon, daemon_log,
+                  timeout_s, rerun, started, judgment, stats, timed_out) -> dict:
+    """运行记录统一构造：正常收口与异常/中断收口共用同一 schema（防漂移）。
+
+    stats=None（daemon 阶段中断或收口前异常，无 daemon 读数）时运行侧字段
+    全 None，字段集与正常记录完全一致；model_routing 一律取 surgeon info 的
+    实验前冻结值（prepare_surgeon 与 config_sha256 同一时点提取），异常路径
+    不再硬编码 None 造成口径漂移。
+    """
+    if stats is None:
+        stats = {}
+    return {
+        "run_id": run_id,
+        "arm": arm_name,
+        "spec": spec,
+        "group": entry.get("group"),
+        "patient_commit": entry["patient"],
+        "surgeon_commit": surgeon.get("surgeon_base_commit"),
+        "mechanism": surgeon.get("mechanism"),
+        "patch_sha256": surgeon.get("patch_sha256"),
+        # 配置冻结佐证 = prepare_surgeon 卫生覆盖写盘后立即计算的冻结时点
+        # 哈希（实验前冻结语义）；不用 daemon 跑完后重算的终态哈希——
+        # fenixd 具备配置写入能力，终态值可被 daemon 改写污染。
+        "config_sha256": surgeon.get("config_sha256"),
+        # model_routing = prepare_surgeon 冻结 config_sha256 的同一实验前
+        # 时点值（surgeon info）；不在收口阶段重读沙箱 config——daemon
+        # 具备配置写入能力，终态值可被改写污染（与 config_sha256 冻结口径
+        # 一致，正常/异常路径同口径取冻结值）。
+        "model_routing": surgeon.get("model_routing"),
+        "replay_start_status": "ready",
+        "daemon_final_status": stats.get("final_status"),
+        "daemon_rc": stats.get("daemon_rc"),
+        "error": stats.get("error"),
+        "rounds": stats.get("rounds"),
+        "tokens": {
+            "in": stats.get("tokens_in"),
+            "out": stats.get("tokens_out"),
+        },
+        "wallclock": round(time.monotonic() - started, 1),
+        "timeout_s": timeout_s,
+        "timed_out": timed_out,
+        "rerun": bool(rerun),
+        "verdict": judgment.get("verdict"),
+        "scenario_results": judgment.get("scenario_results", []),
+        "frozen_pass_n": judgment.get("frozen_pass_n"),
+        "replay_pass_n": judgment.get("replay_pass_n"),
+        "regressed_scenarios": judgment.get("regressed_scenarios", []),
+        "reason": judgment.get("reason"),
+        "daemon_log": str(daemon_log),
+        "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
 
 
 def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
@@ -606,9 +717,15 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
         return 1
 
     daemon_log = RUNS_DIR / f"{run_id}.daemon.log"
+    # 中断受控收口：SIGTERM/键盘中断默认绕过下方 except Exception 收口面
+    #（SIGTERM 直接杀进程、KeyboardInterrupt 属 BaseException），昂贵的一轮
+    # 重放无运行记录落盘 → 二者转抛继承 Exception 的 ReplayInterrupted，复用
+    # 既有 framework-error 落盘与 finally surgeon worktree 回收，退出码 1
+    # 不偏离 0/1/2/3 契约（本进程随即收口退出，无需还原旧 handler）。
+    signal.signal(signal.SIGTERM, _interrupt_to_exception)
+    signal.signal(signal.SIGINT, _interrupt_to_exception)
     try:
         stats, timed_out = drive_daemon(sandbox, spec, timeout_s, daemon_log)
-        wallclock = round(time.monotonic() - started, 1)
 
         daemon_rc = stats.get("daemon_rc")
         if (daemon_rc is not None and daemon_rc != 0
@@ -624,46 +741,12 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
         else:
             judgment = judge(sandbox, spec,
                              fenixd_root / "spec" / "archive" / entry["dir"])
-        record = {
-            "run_id": run_id,
-            "arm": arm_name,
-            "spec": spec,
-            "group": entry.get("group"),
-            "patient_commit": entry["patient"],
-            "surgeon_commit": surgeon.get("surgeon_base_commit"),
-            "mechanism": surgeon.get("mechanism"),
-            "patch_sha256": surgeon.get("patch_sha256"),
-            # 配置冻结佐证 = prepare_surgeon 卫生覆盖写盘后立即计算的冻结时点
-            # 哈希（实验前冻结语义）；不用 daemon 跑完后重算的终态哈希——
-            # fenixd 具备配置写入能力，终态值可被 daemon 改写污染。
-            "config_sha256": surgeon.get("config_sha256"),
-            # model_routing = prepare_surgeon 冻结 config_sha256 的同一实验前
-            # 时点值（surgeon info）；不在收口阶段重读沙箱 config——daemon
-            # 具备配置写入能力，终态值可被改写污染（与 config_sha256 冻结口径
-            # 一致）。
-            "model_routing": surgeon.get("model_routing"),
-            "replay_start_status": "ready",
-            "daemon_final_status": stats["final_status"],
-            "daemon_rc": daemon_rc,
-            "error": stats.get("error"),
-            "rounds": stats.get("rounds"),
-            "tokens": {
-                "in": stats.get("tokens_in"),
-                "out": stats.get("tokens_out"),
-            },
-            "wallclock": wallclock,
-            "timeout_s": timeout_s,
-            "timed_out": timed_out,
-            "rerun": bool(rerun),
-            "verdict": judgment.get("verdict"),
-            "scenario_results": judgment.get("scenario_results", []),
-            "frozen_pass_n": judgment.get("frozen_pass_n"),
-            "replay_pass_n": judgment.get("replay_pass_n"),
-            "regressed_scenarios": judgment.get("regressed_scenarios", []),
-            "reason": judgment.get("reason"),
-            "daemon_log": str(daemon_log),
-            "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        }
+        record = _build_record(
+            run_id=run_id, arm_name=arm_name, spec=spec, entry=entry,
+            surgeon=surgeon, daemon_log=daemon_log, timeout_s=timeout_s,
+            rerun=rerun, started=started, judgment=judgment,
+            stats=stats, timed_out=timed_out,
+        )
         out_path = RUNS_DIR / f"{run_id}.json"
         out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2),
                             encoding="utf-8")
@@ -677,39 +760,22 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
     except Exception as e:  # noqa: BLE001 — 判定/记录阶段异常不得吞掉已跑完的一轮
         # daemon 已完整跑完：异常路径仍落盘 framework-error 运行记录（schema
         # 与正常记录一致，昂贵的一轮重放成果不丢失），按基架错误 rc=1 收口，
-        # 不裸栈击穿退出码契约（0/1/2/3）。
-        wallclock = round(time.monotonic() - started, 1)
-        record = {
-            "run_id": run_id,
-            "arm": arm_name,
-            "spec": spec,
-            "group": entry.get("group"),
-            "patient_commit": entry.get("patient"),
-            "surgeon_commit": surgeon.get("surgeon_base_commit"),
-            "mechanism": surgeon.get("mechanism"),
-            "patch_sha256": surgeon.get("patch_sha256"),
-            "config_sha256": surgeon.get("config_sha256"),
-            "model_routing": None,
-            "replay_start_status": "ready",
-            "daemon_final_status": None,
-            "daemon_rc": None,
-            "error": None,
-            "rounds": None,
-            "tokens": {"in": None, "out": None},
-            "wallclock": wallclock,
-            "timeout_s": timeout_s,
-            "timed_out": None,
-            "rerun": bool(rerun),
+        # 不裸栈击穿退出码契约（0/1/2/3）。SIGTERM/键盘中断经
+        # _interrupt_to_exception 转抛的 ReplayInterrupted（继承 Exception）
+        # 亦走本路径受控收口——运行侧字段 stats=None 全 None，model_routing
+        # 同口径取 surgeon 冻结值。
+        judgment = {
             "verdict": "framework-error",
             "scenario_results": [],
-            "frozen_pass_n": None,
-            "replay_pass_n": None,
-            "regressed_scenarios": [],
-            "reason": (f"重放收口异常（daemon 已跑完，判定/记录阶段失败）: "
+            "reason": (f"重放收口异常（daemon 中断或判定/记录阶段失败）: "
                        f"{type(e).__name__}: {e}"),
-            "daemon_log": str(daemon_log),
-            "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         }
+        record = _build_record(
+            run_id=run_id, arm_name=arm_name, spec=spec, entry=entry,
+            surgeon=surgeon, daemon_log=daemon_log, timeout_s=timeout_s,
+            rerun=rerun, started=started, judgment=judgment,
+            stats=None, timed_out=None,
+        )
         out_path = RUNS_DIR / f"{run_id}.json"
         out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2),
                             encoding="utf-8")
