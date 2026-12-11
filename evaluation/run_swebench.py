@@ -546,6 +546,43 @@ def judge(py: str, sandbox: Path, instance: dict, timeout: int) -> dict:
     }
 
 
+def _base_record(iid: str, instance: dict, py_note: str, args, *,
+                 setup_ok: bool, verdict: str, wallclock: float, ts: str) -> dict:
+    """运行记录公共字段单一来源（schema 核对表）：各路径在其返回值上增量
+    补键（infra 标注 / impl 摘要 / 判定实值），增改字段只改此处，避免多份
+    dict 字面量人工同步漂移。
+
+    字段清单（消费侧 aggregate_metrics 按字段识别）：
+      - 外部契约必含：instance_id / fail_to_pass_result / pass_to_pass_result
+        / verdict / tokens / wallclock / setup_commit（infra 轮 f2p/p2p 以空
+        映射占位，判定轮由调用方补实值）
+      - infra 剔除判据：verdict 以 "infra" 开头（is_infra）——infra 路径须
+        以 infra_* verdict + infra=True 标注键收口（rc=2 口径；判定层
+        test_patch 缺陷按 judge 内注释记基架错误 rc=1，记录形态同 infra）
+      - 其余公共键：run_id / repo / base_commit / interpreter / setup_ok /
+        impl_timeout_s / judge_timeout_s / recorded_at
+    """
+    return {
+        "run_id": f"{iid}.baseline.{ts}",
+        "instance_id": iid,
+        "repo": instance["repo"],
+        "base_commit": instance["base_commit"],
+        "setup_commit": instance["environment_setup_commit"],
+        "interpreter": py_note,
+        "setup_ok": setup_ok,
+        "verdict": verdict,
+        "fail_to_pass_result": {},
+        "pass_to_pass_result": {},
+        # claude -p 无 token 回传通道，如实记 null（缺数字 token 的记录不进
+        # token 口径，不影响判定口径）
+        "tokens": {"in": None, "out": None},
+        "wallclock": wallclock,
+        "impl_timeout_s": args.timeout,
+        "judge_timeout_s": max(300, args.timeout // 2),
+        "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="SWE-bench Verified 执行器（Path 1）")
     ap.add_argument("--instance", required=True)
@@ -588,25 +625,13 @@ def main(argv=None) -> int:
     if not setup_ok:
         wallclock = round(time.monotonic() - started, 1)
         ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-        record = {
-            "run_id": f"{iid}.baseline.{ts}",
-            "instance_id": iid,
-            "repo": instance["repo"],
-            "base_commit": instance["base_commit"],
-            "setup_commit": instance["environment_setup_commit"],
-            "interpreter": py_note,
-            "setup_ok": False,
-            "infra": True,
-            "verdict": "infra_setup_failed",
-            "fail_to_pass_result": {},
-            "pass_to_pass_result": {},
-            "tokens": {"in": None, "out": None},
-            "wallclock": wallclock,
-            "impl_timeout_s": args.timeout,
-            "judge_timeout_s": max(300, args.timeout // 2),
-            "setup_log": str(setup_log),
-            "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        }
+        record = _base_record(iid, instance, py_note, args, setup_ok=False,
+                              verdict="infra_setup_failed",
+                              wallclock=wallclock, ts=ts)
+        record.update(
+            infra=True,
+            setup_log=str(setup_log),
+        )
         RUNS_DIR.mkdir(parents=True, exist_ok=True)
         out_path = RUNS_DIR / f"{iid}.baseline.{ts}.json"
         out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -628,27 +653,15 @@ def main(argv=None) -> int:
         # checkout_base 会删除重建）
         wallclock = round(time.monotonic() - started, 1)
         ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-        record = {
-            "run_id": f"{iid}.baseline.{ts}",
-            "instance_id": iid,
-            "repo": instance["repo"],
-            "base_commit": instance["base_commit"],
-            "setup_commit": instance["environment_setup_commit"],
-            "interpreter": py_note,
-            "setup_ok": setup_ok,
-            "infra": True,
-            "verdict": "infra_impl_timeout",
-            "impl_rc": None,
-            "impl_agent": None,
-            "impl_log": str(sandbox / "impl_agent.out"),
-            "fail_to_pass_result": {},
-            "pass_to_pass_result": {},
-            "tokens": {"in": None, "out": None},
-            "wallclock": wallclock,
-            "impl_timeout_s": args.timeout,
-            "judge_timeout_s": max(300, args.timeout // 2),
-            "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        }
+        record = _base_record(iid, instance, py_note, args, setup_ok=setup_ok,
+                              verdict="infra_impl_timeout",
+                              wallclock=wallclock, ts=ts)
+        record.update(
+            infra=True,
+            impl_rc=None,
+            impl_agent=None,
+            impl_log=str(sandbox / "impl_agent.out"),
+        )
         RUNS_DIR.mkdir(parents=True, exist_ok=True)
         out_path = RUNS_DIR / f"{iid}.baseline.{ts}.json"
         out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -669,27 +682,15 @@ def main(argv=None) -> int:
     if impl["rc"] != 0:
         wallclock = round(time.monotonic() - started, 1)
         ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-        record = {
-            "run_id": f"{iid}.baseline.{ts}",
-            "instance_id": iid,
-            "repo": instance["repo"],
-            "base_commit": instance["base_commit"],
-            "setup_commit": instance["environment_setup_commit"],
-            "interpreter": py_note,
-            "setup_ok": setup_ok,
-            "infra": True,
-            "verdict": "infra_impl_failed",
-            "impl_rc": impl["rc"],
-            "impl_agent": impl,
-            "impl_log": impl["log"],
-            "fail_to_pass_result": {},
-            "pass_to_pass_result": {},
-            "tokens": {"in": None, "out": None},
-            "wallclock": wallclock,
-            "impl_timeout_s": args.timeout,
-            "judge_timeout_s": max(300, args.timeout // 2),
-            "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        }
+        record = _base_record(iid, instance, py_note, args, setup_ok=setup_ok,
+                              verdict="infra_impl_failed",
+                              wallclock=wallclock, ts=ts)
+        record.update(
+            infra=True,
+            impl_rc=impl["rc"],
+            impl_agent=impl,
+            impl_log=impl["log"],
+        )
         RUNS_DIR.mkdir(parents=True, exist_ok=True)
         out_path = RUNS_DIR / f"{iid}.baseline.{ts}.json"
         out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -701,32 +702,58 @@ def main(argv=None) -> int:
     try:
         judgment = judge(py, sandbox, instance, timeout=judge_timeout_s)
     except (subprocess.TimeoutExpired, RuntimeError) as e:
-        print(f"判定失败（test_patch/pytest 层）: {e}", file=sys.stderr)
+        # 判定层失败（test_patch 应用失败 / pytest 超时）同样是一轮 impl
+        # agent 已完整跑完（至多 timeout 秒模型时间）的基架/infra 形态：与
+        # 上方三个 infra 路径同口径落 infra=True 记录（verdict=
+        # infra_judge_failed，附判定失败原因与 impl 摘要）供消费侧
+        # aggregate_metrics 识别剔除——台账无痕则该轮花费无法对账。退出码
+        # 维持本路径既有口径：test_patch 缺陷=基架错误 rc=1（见 judge 内
+        # 注释），pytest 超时=infra 失败 rc=2；记录形态与三个 infra 路径
+        # 同构（infra_* verdict），沙箱保留供检视（同其余 infra 退出路径，
+        # rerun 语义下 checkout_base 会删除重建）。
+        wallclock = round(time.monotonic() - started, 1)
+        ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+        record = _base_record(iid, instance, py_note, args, setup_ok=setup_ok,
+                              verdict="infra_judge_failed",
+                              wallclock=wallclock, ts=ts)
+        record.update(
+            infra=True,
+            impl_rc=impl["rc"],
+            impl_agent=impl,
+            impl_log=impl["log"],
+            judge_error=str(e),
+        )
+        RUNS_DIR.mkdir(parents=True, exist_ok=True)
+        out_path = RUNS_DIR / f"{iid}.baseline.{ts}.json"
+        out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"判定失败（test_patch/pytest 层，判定无效，记录: {out_path}）: {e}",
+              file=sys.stderr)
         return 1 if "test_patch" in str(e) else 2
 
     wallclock = round(time.monotonic() - started, 1)
     ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-    record = {
-        "run_id": f"{iid}.baseline.{ts}",
-        "instance_id": iid,
-        "repo": instance["repo"],
-        "base_commit": instance["base_commit"],
-        "setup_commit": instance["environment_setup_commit"],
-        "interpreter": py_note,
-        "setup_ok": setup_ok,
-        "fail_to_pass_result": judgment["fail_to_pass_result"],
-        "pass_to_pass_result": judgment["pass_to_pass_result"],
-        "f2p_all_pass": judgment["f2p_all_pass"],
-        "p2p_no_regress": judgment["p2p_no_regress"],
-        "verdict": judgment["verdict"],
-        "impl_agent": impl,
-        "tokens": {"in": None, "out": None},  # claude -p 无 token 回传通道，如实记 null
-        "wallclock": wallclock,
-        "impl_timeout_s": args.timeout,
-        "judge_timeout_s": judge_timeout_s,
-        "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-    }
+    # 沙箱凭证留存：第 5 步默认（无 --keep-sandbox）worktree remove 会删除
+    # 整个沙箱，impl_agent.out 与 setup.log 随之消失——impl 日志是 record 的
+    # impl_agent.log 引用的唯一可检视实现凭证，悬空后 agent 是否真实按
+    # mini-SPEC 实现无从审计。判定后先复制到 RUNS_DIR（run 级命名，同
+    # instance 多轮互不覆盖；--keep-sandbox 下同样复制——rerun 语义下
+    # checkout_base 仍会删除重建沙箱，副本才是持久引用），record 引用副本。
     RUNS_DIR.mkdir(parents=True, exist_ok=True)
+    kept_impl_log = RUNS_DIR / f"{iid}.baseline.{ts}.impl.log"
+    kept_setup_log = RUNS_DIR / f"{iid}.baseline.{ts}.setup.log"
+    shutil.copyfile(sandbox / "impl_agent.out", kept_impl_log)
+    shutil.copyfile(setup_log, kept_setup_log)
+    impl["log"] = str(kept_impl_log)
+    record = _base_record(iid, instance, py_note, args, setup_ok=setup_ok,
+                          verdict=judgment["verdict"], wallclock=wallclock, ts=ts)
+    record.update(
+        fail_to_pass_result=judgment["fail_to_pass_result"],
+        pass_to_pass_result=judgment["pass_to_pass_result"],
+        f2p_all_pass=judgment["f2p_all_pass"],
+        p2p_no_regress=judgment["p2p_no_regress"],
+        impl_agent=impl,
+        setup_log=str(kept_setup_log),
+    )
     out_path = RUNS_DIR / f"{iid}.baseline.{ts}.json"
     out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({

@@ -77,6 +77,22 @@ def load_manifest(path: Path):
         )
     if not isinstance(entries, list) or not entries:
         raise SystemExit(f"manifest 为空或非列表: {path}")
+    # 条目级 schema 校验（对齐 pin_snapshot.py 对 selected30.json、run_replay
+    # load_snapshot_manifest 的守卫模式）：main 循环 entry["name"] 在 try 块之
+    # 外，条目缺 name 键（上游输出结构漂移或手工编辑 manifest）会裸栈 KeyError
+    # 终止整轮构建、汇总不落盘——装载时即拦截，指明条目序号并给出可再生指引
+    for i, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            raise SystemExit(
+                f"{path} 条目 #{i} 不是对象（实际为 {type(entry).__name__}），"
+                "重新运行 pin_snapshot.py 可再生"
+            )
+        name = entry.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise SystemExit(
+                f"{path} 条目 #{i} 缺少非空字符串 name 键，"
+                "重新运行 pin_snapshot.py 可再生"
+            )
     return entries
 
 
@@ -116,7 +132,16 @@ def sandbox_path(name: str) -> Path:
 def remove_sandbox(sandbox: Path, fenixd_root: Path):
     """删除沙箱（先 prune worktree 注册，再删目录）。"""
     if sandbox.exists():
-        shutil.rmtree(sandbox, ignore_errors=True)
+        try:
+            shutil.rmtree(sandbox)
+        except OSError as exc:
+            # 目录因权限/文件占用删不掉时留痕：目录仍在场时后续 worktree add
+            # 必然失败且 prune 无法回收注册——把根因（含 errno）打到 stderr，
+            # 不让排障者只看到 worktree add 的表层症状
+            print(
+                f"警告: 沙箱目录删除失败（errno={exc.errno}）: {sandbox}: {exc}",
+                file=sys.stderr,
+            )
     # 清理 fenixd 主仓残留的 worktree 注册（目录已删时 prune 即回收）
     subprocess.run(
         ["git", "worktree", "prune"], cwd=str(fenixd_root), capture_output=True

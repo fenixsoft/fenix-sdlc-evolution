@@ -35,8 +35,10 @@ def merge_commits(spec):
     # spec 名含 . + 等元字符时会漏配该 spec 的真实 merge 提交；字面匹配仍是子串语义，
     # 会混入以 <spec>- 为前缀的兄弟 spec（如 add-xxx-ui-*），
     # 这里按分支段正则后过滤：fenix/<spec>- 后必须紧跟数字并收尾，grep 只作初筛
+    # check=True：git log 异常失败（仓库锁、对象库损坏等）时 stderr 留痕警告，
+    # 避免「查询失败」被当「无 merge 提交」静默降级为 approximate/unresolvable
     out = git('log', '--all', '--format=%H %cI %s', '--fixed-strings',
-              '--grep=merge implementer branch fenix/%s-' % spec)
+              '--grep=merge implementer branch fenix/%s-' % spec, check=True)
     pat = re.compile(r'fenix/%s-\d+(?:-\d+)?$' % re.escape(spec))
     rows = []
     for line in out.splitlines():
@@ -49,7 +51,7 @@ def merge_commits(spec):
 
 # git 异常失败留痕（blob_at 的 rev-parse 与 ls_tree_at 的 ls-tree 共用）：(commit, 查询, rc, stderr)。
 # 「路径不存在」（null=SPEC 新增契约）与「目录确实为空」（ls-tree rc=0 无输出）是正常语义，不计入
-_BLOB_GIT_FAILURES = []
+_GIT_QUERY_FAILURES = []
 
 
 def blob_at(commit, path):
@@ -65,7 +67,7 @@ def blob_at(commit, path):
     if r.returncode != 0:
         if r.stderr.strip():
             # 非「路径不存在」语义的异常失败：留痕待排查，返回值契约不变
-            _BLOB_GIT_FAILURES.append((commit, path, r.returncode, r.stderr.strip()))
+            _GIT_QUERY_FAILURES.append((commit, path, r.returncode, r.stderr.strip()))
         return None
     return r.stdout.strip() or None
 
@@ -76,12 +78,12 @@ def ls_tree_at(commit, *args):
     ls-tree 无「路径不存在」失败语义（不存在的路径 rc=0 且输出为空，属正常「目录为空」）；
     rc!=0 必为仓库级异常（仓库锁、对象库损坏等），沿用 git() 会把空串静默落为
     knowledge_tree=[]/knowledge_n=0/patient_tree_files=0，知识快照与患者树规模被低估且无留痕。
-    复用 blob_at 的判别思路：rc!=0 且 stderr 非空时计入 _BLOB_GIT_FAILURES（与 rev-parse
+    复用 blob_at 的判别思路：rc!=0 且 stderr 非空时计入 _GIT_QUERY_FAILURES（与 rev-parse
     异常失败合并统计，main 收尾打印），返回值契约不变（正常路径输出逐字节不变）。
     """
     r = subprocess.run(['git', 'ls-tree', commit] + list(args), cwd=FENIXD, capture_output=True, text=True)
     if r.returncode != 0 and r.stderr.strip():
-        _BLOB_GIT_FAILURES.append((commit, 'ls-tree ' + ' '.join(args), r.returncode, r.stderr.strip()))
+        _GIT_QUERY_FAILURES.append((commit, 'ls-tree ' + ' '.join(args), r.returncode, r.stderr.strip()))
     return r.stdout.strip()
 
 
@@ -129,17 +131,28 @@ def main():
         merges = merge_commits(spec)
         if not merges:
             # 兜底：取最早含 spec 名的提交的父提交（近似，标记 approximate）
-            # --grep 按正则解释，spec 名含 . + 等元字符时初筛失真，这里按字面匹配（--fixed-strings）
-            out = git('log', '--all', '--format=%H %cI', '--fixed-strings', '--grep=' + spec)
-            lines = out.splitlines()
-            if lines:
-                c = lines[-1].split(' ')[0]
+            # --grep 按正则解释，spec 名含 . + 等元字符时初筛失真，这里按字面匹配（--fixed-strings）；
+            # 与主路径同口径：format 带上 %s 后按分支段正则后过滤，排除以 <spec>- 为前缀的
+            # 兄弟 spec 提交（spec 名是兄弟 spec 名前缀时字面初筛会混入，如 code-review 与
+            # code-review-fix 并存），无候选则退化为 unresolvable，宁缺毋错锚
+            # check=True：同 merge_commits，git log 异常失败留痕警告，不静默降级
+            out = git('log', '--all', '--format=%H %cI %s', '--fixed-strings', '--grep=' + spec, check=True)
+            pat = re.compile(r'fenix/%s-\d+(?:-\d+)?$' % re.escape(spec))
+            cand = []
+            for line in out.splitlines():
+                parts = line.split(' ', 2)
+                if len(parts) == 3 and pat.search(parts[2]):
+                    cand.append((parts[0], parts[1]))
+            if cand:
+                # git log 默认新→旧排序，取末行=最早提交；anchor_date 与正常路径 schema 对齐
+                c, anchor_date = cand[-1]
                 parent = git('rev-parse', f'{c}^', check=True)
                 entry = {'approximate': True, 'patient': parent, 'anchor_commit': c,
-                         'merge_commits': [], 'replay_rounds': 0}
+                         'anchor_date': anchor_date, 'merge_commits': [], 'replay_rounds': 0}
             else:
                 entry = {'approximate': True, 'patient': None, 'anchor_commit': None,
-                         'merge_commits': [], 'replay_rounds': 0, 'unresolvable': True}
+                         'anchor_date': None, 'merge_commits': [], 'replay_rounds': 0,
+                         'unresolvable': True}
         else:
             first_merge = merges[0]
             parent = git('rev-parse', f'{first_merge["commit"]}^', check=True)
@@ -168,12 +181,12 @@ def main():
     for m in manifest:
         flag = 'OK' if (not m['approximate'] and m.get('patient')) else ('~' if m.get('patient') else 'X')
         print(f"[{flag}] {m['group']} {m['name']} 患者={str(m.get('patient'))[:10]} 前态文件={len(m.get('pre_state', {}))} 重放轮={m['replay_rounds']} P期知识页={m.get('knowledge_n', '-')}")
-    if _BLOB_GIT_FAILURES:
+    if _GIT_QUERY_FAILURES:
         print('警告: git 查询异常失败 %d 次（rev-parse/ls-tree），相关前态可能被误标为新增、'
               '知识快照与患者树规模可能被低估；样本: %s'
-              % (len(_BLOB_GIT_FAILURES),
+              % (len(_GIT_QUERY_FAILURES),
                  ' | '.join('%s:%s rc=%d %s' % (c, p, rc, msg.splitlines()[0])
-                            for c, p, rc, msg in _BLOB_GIT_FAILURES[:3])), file=sys.stderr)
+                            for c, p, rc, msg in _GIT_QUERY_FAILURES[:3])), file=sys.stderr)
 
 
 if __name__ == '__main__':
