@@ -34,6 +34,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -91,6 +92,28 @@ def load_manifest(path: Path):
         if not isinstance(name, str) or not name.strip():
             raise SystemExit(
                 f"{path} 条目 #{i} 缺少非空字符串 name 键，"
+                "重新运行 pin_snapshot.py 可再生"
+            )
+        # name 是 sandbox_path 的唯一路径段：含 ../、路径分隔符或绝对路径
+        # 形态时，remove_sandbox 的 rmtree 与 worktree add 会作用到
+        # SANDBOX_BASE 之外（手工编辑 manifest 是本工具明示设防场景；
+        # pin_snapshot 产出的 kebab-case 名不受影响），装载时即拦截
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
+            raise SystemExit(
+                f"{path} 条目 #{i} name 非法"
+                f"（须匹配 ^[A-Za-z0-9][A-Za-z0-9._-]*$，拒绝 ../ 与绝对"
+                f"路径形态，实际为 {name!r}），"
+                "重新运行 pin_snapshot.py 可再生"
+            )
+        # dir 同为必需键（与 name/patient 守卫口径对齐）：build_one 以
+        # entry["dir"] 取归档目录，条目缺 dir 时虽被其 try 块的 except
+        # Exception 转译为 RuntimeError 不致裸栈，但失败原因只剩晦涩的
+        # "'dir'" 且 worktree 检出已白做——装载时即拦截，指明条目序号并
+        # 给出可再生指引
+        dir_ = entry.get("dir")
+        if not isinstance(dir_, str) or not dir_.strip():
+            raise SystemExit(
+                f"{path} 条目 #{i} 缺少非空字符串 dir 键，"
                 "重新运行 pin_snapshot.py 可再生"
             )
     return entries
@@ -403,6 +426,19 @@ def main(argv=None) -> int:
     built = skipped = failed = valid = invalid = 0
     for name, reason in unknown_specs:
         failures.append({"spec": name, "reason": reason})
+        failed += 1
+    if not sel and not args.only and not args.validate:
+        # --group 零命中与 --only 未知条目同口径显式失败：select_entries 声明
+        # 的「不留名义沙箱」此前只覆盖 --only 分支，纯组过滤零命中会静默
+        # built=0 退出 0，按退出码判断的批量编排会误以为该组已覆盖完成
+        # （无 --group 时 sel=entries 而 load_manifest 已保证非空，故此处
+        # sel 为空必为 --group 零命中）
+        failures.append(
+            {
+                "spec": f"--group {args.group}",
+                "reason": f"组 {args.group} 在 manifest 中零条目，无可构建目标",
+            }
+        )
         failed += 1
 
     for entry in sel:

@@ -73,7 +73,14 @@ SCENARIO_TABLE_RE = re.compile(r"^\|\s*场景\s*\|", re.MULTILINE)
 
 def load_arms():
     data = yaml.safe_load(ARMS_YAML.read_text(encoding="utf-8"))
-    return data.get("surgeon_base_commit"), data["arms"]
+    arms = data["arms"]
+    # arms 段本身为非映射（列表/标量）时在此受控抛 KeyError 进 ARMS_LOAD_ERRORS
+    # 捕获面（main 按 rc=1 收口并打印指向 arms.yaml 的排查指引）：--arm 路径
+    # 靠「arm_name not in arms」成员判断兜底，--list-arms 的 arms.items() 却会
+    # 裸 AttributeError 击穿 0/1/2/3 退出码契约，故装载单源处统一收口。
+    if not isinstance(arms, dict):
+        raise KeyError(f"arms.yaml 的 arms 段缺失或非映射: {ARMS_YAML}")
+    return data.get("surgeon_base_commit"), arms
 
 
 # load_arms 的受控失败面：文件不可读（OSError）、YAML 解析失败（YAMLError）、
@@ -137,6 +144,33 @@ def remove_surgeon_worktree(checkout, fenixd_root: Path) -> None:
         run_git(["worktree", "prune"], fenixd_root)
     except (RuntimeError, OSError) as e:
         print(f"警告: surgeon worktree 清理失败: {e}", file=sys.stderr)
+
+
+def _settle_config_backup(surgeon: dict, restore: bool) -> None:
+    """cfg 覆盖写盘前备份（prepare_surgeon 留下的 config.yaml.bak）的收口。
+
+    restore=True（SPEC 注册失败路径）：回写备份还原沙箱 config.yaml——cfg 臂
+    已把 config_overrides 写进沙箱，不还原会残留并污染后续 baseline 臂的基线
+    读数（cmd_replay 新鲜性校验防线的危害链在该失败路径的第二道闭合）；
+    restore=False（注册成功路径）：备份使命完成，仅清理不留 .bak 残留。
+    收口失败只告警不抛，不掩盖主流程结果（与 remove_surgeon_worktree 同口径）。
+    """
+    backup = surgeon.get("config_backup")
+    if not backup:
+        return
+    backup_path = Path(backup)
+    cfg_file = backup_path.with_name("config.yaml")
+    try:
+        if restore:
+            shutil.copy2(backup_path, cfg_file)
+        backup_path.unlink()
+    except OSError as e:
+        if restore:
+            print(f"警告: 沙箱 config.yaml 还原失败（cfg 覆盖残留可能污染后续"
+                  f"baseline 臂基线，请以 build_sandboxes.py --force 重建沙箱）: {e}",
+                  file=sys.stderr)
+        else:
+            print(f"警告: 沙箱 config.yaml 备份清理失败: {e}", file=sys.stderr)
 
 
 def prepare_surgeon(arm_name: str, arm: dict, sandbox: Path, fenixd_root: Path,
@@ -224,6 +258,12 @@ def prepare_surgeon(arm_name: str, arm: dict, sandbox: Path, fenixd_root: Path,
             print(f"{arm_name}: cfg 覆盖生效路径: 改既有键 {changed_paths}; "
                   f"新增键 {added_paths}（baseline config 无此键，若为拼写错误"
                   f"该臂将静默 no-op）", file=sys.stderr)
+            # 覆盖写盘前先备份沙箱 config.yaml（此刻沙箱刚过新鲜性校验，备份
+            # 即新鲜基线）：SPEC 注册失败路径由 cmd_replay → _settle_config_backup
+            # 回写还原，防上一 cfg 臂的 config_overrides 残留污染后续 baseline 臂。
+            backup = cfg_file.with_name("config.yaml.bak")
+            shutil.copy2(cfg_file, backup)
+            info["config_backup"] = str(backup)
             cfg_file.write_text(
                 yaml.safe_dump(merged, allow_unicode=True, sort_keys=False),
                 encoding="utf-8",
@@ -714,7 +754,13 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
         # 防检出目录与主仓 worktree 注册持续累积（对齐补丁应用失败路径的
         # 同一收口）。
         remove_surgeon_worktree(surgeon.get("surgeon_checkout"), fenixd_root)
+        # cfg 臂此时已把 config_overrides 写进沙箱 config.yaml，return 前回写
+        # 备份还原——否则用户按提示清理 STATE.md 后直接重跑 baseline 臂，基线
+        # 读数被上一 cfg 臂的覆盖静默污染（685 行注释的危害链在此路径闭合）。
+        _settle_config_backup(surgeon, restore=True)
         return 1
+    # 注册成功 → 覆盖前备份（cfg 臂）使命完成，仅清理不留 .bak 残留
+    _settle_config_backup(surgeon, restore=False)
 
     daemon_log = RUNS_DIR / f"{run_id}.daemon.log"
     # 中断受控收口：SIGTERM/键盘中断默认绕过下方 except Exception 收口面
