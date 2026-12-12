@@ -29,6 +29,18 @@ def git(*args, cwd=None, check=False):
     return r.stdout.strip()
 
 
+def is_spec_merge_branch(subject, spec):
+    """subject 是否命中本 spec 的 merge implementer branch（fenix/<spec>-<单段数字>）。
+
+    按 subject 拆出 fenix/ 之后的分支名后整体精确比对：分支后缀只允许一段数字。
+    不用可选双段数字（(?:-\\d+)?）——那会把名为 <spec>-<纯数字> 的前缀兄弟 spec
+    的分支（如 <spec>-575976-1789674928）并入本 spec，merges[0] 锚到兄弟更早的
+    merge 提交，患者锚点与 replay_rounds 静默错位。
+    """
+    branch = subject.rsplit('fenix/', 1)[-1]
+    return re.fullmatch(re.escape(spec) + r'-\d+$', branch) is not None
+
+
 def merge_commits(spec):
     """该 spec 的全部 merge implementer branch 提交（最早在前）"""
     # --fixed-strings 按字面初筛（与 130 行兜底路径口径归一）：--grep 默认按正则解释，
@@ -39,11 +51,10 @@ def merge_commits(spec):
     # 避免「查询失败」被当「无 merge 提交」静默降级为 approximate/unresolvable
     out = git('log', '--all', '--format=%H %cI %s', '--fixed-strings',
               '--grep=merge implementer branch fenix/%s-' % spec, check=True)
-    pat = re.compile(r'fenix/%s-\d+(?:-\d+)?$' % re.escape(spec))
     rows = []
     for line in out.splitlines():
         parts = line.split(' ', 2)
-        if len(parts) == 3 and pat.search(parts[2]):
+        if len(parts) == 3 and is_spec_merge_branch(parts[2], spec):
             rows.append({'commit': parts[0], 'date': parts[1], 'subject': parts[2]})
     rows.reverse()  # 最早在前
     return rows
@@ -137,11 +148,10 @@ def main():
             # code-review-fix 并存），无候选则退化为 unresolvable，宁缺毋错锚
             # check=True：同 merge_commits，git log 异常失败留痕警告，不静默降级
             out = git('log', '--all', '--format=%H %cI %s', '--fixed-strings', '--grep=' + spec, check=True)
-            pat = re.compile(r'fenix/%s-\d+(?:-\d+)?$' % re.escape(spec))
             cand = []
             for line in out.splitlines():
                 parts = line.split(' ', 2)
-                if len(parts) == 3 and pat.search(parts[2]):
+                if len(parts) == 3 and is_spec_merge_branch(parts[2], spec):
                     cand.append((parts[0], parts[1]))
             if cand:
                 # git log 默认新→旧排序，取末行=最早提交；anchor_date 与正常路径 schema 对齐

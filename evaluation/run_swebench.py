@@ -583,6 +583,59 @@ def _base_record(iid: str, instance: dict, py_note: str, args, *,
     }
 
 
+def _write_infra_record(*, iid: str, instance: dict, py_note: str, args,
+                        setup_ok: bool, verdict: str, started: float,
+                        extras: dict, stderr_note: str, rc: int,
+                        stderr_detail: str = "",
+                        keep_impl_log: Path | None = None,
+                        keep_setup_log: Path | None = None) -> int:
+    """infra 退出路径「建记录-落凭证-落盘-打印-退出码」收口单一来源。
+
+    四个 infra 路径（setup 降级 / impl 超时 / impl 非零退出 / judge 失败）
+    的同构收口收敛于此，各路径只传 verdict 与差异键（extras 附加键 /
+    stderr 文案 / 退出码），增改字段或口径只改此处，避免四处人工同步漂移
+    （infra=True 漏标会使消费侧 aggregate_metrics 把该轮误入有效指标分母）。
+
+    keep_impl_log / keep_setup_log：沙箱内 impl_agent.out / setup.log 在落
+    记录前先复制进 RUNS_DIR（run 级命名，同判定成功路径口径），record 引用
+    副本——rerun 语义下 checkout_base 会删除重建沙箱，引用沙箱内路径的凭证
+    随沙箱销毁悬空，该轮花费无从对账。复制失败（源缺失/不可读等 OSError）
+    退回引用沙箱内原路径（本轮沙箱仍在）：台账留痕优先于凭证检视，不因
+    凭证复制失败击穿退出码契约。
+    """
+    wallclock = round(time.monotonic() - started, 1)
+    ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    RUNS_DIR.mkdir(parents=True, exist_ok=True)
+    record = _base_record(iid, instance, py_note, args, setup_ok=setup_ok,
+                          verdict=verdict, wallclock=wallclock, ts=ts)
+    record.update(extras)
+    if keep_impl_log is not None:
+        kept_impl_log = RUNS_DIR / f"{iid}.baseline.{ts}.impl.log"
+        try:
+            shutil.copyfile(keep_impl_log, kept_impl_log)
+        except OSError:
+            pass  # 源缺失/不可读：退回引用沙箱内原路径（见 docstring）
+        else:
+            record["impl_log"] = str(kept_impl_log)
+            # impl_agent 摘要内嵌的 log 同步指副本（impl_failed/judge 路径
+            # 与判定成功路径同口径；timeout 路径 impl_agent 为 None 无此键）
+            if isinstance(record.get("impl_agent"), dict):
+                record["impl_agent"]["log"] = str(kept_impl_log)
+    if keep_setup_log is not None:
+        kept_setup_log = RUNS_DIR / f"{iid}.baseline.{ts}.setup.log"
+        try:
+            shutil.copyfile(keep_setup_log, kept_setup_log)
+        except OSError:
+            pass  # 同上：退回引用沙箱内原路径
+        else:
+            record["setup_log"] = str(kept_setup_log)
+    out_path = RUNS_DIR / f"{iid}.baseline.{ts}.json"
+    out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"{stderr_note}，判定无效，记录: {out_path}）{stderr_detail}",
+          file=sys.stderr)
+    return rc
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="SWE-bench Verified 执行器（Path 1）")
     ap.add_argument("--instance", required=True)
@@ -623,20 +676,11 @@ def main(argv=None) -> int:
     # rework_loop_tokens）；沙箱保留供检视（同其余 infra 退出路径，rerun
     # 语义下 checkout_base 会删除重建）。
     if not setup_ok:
-        wallclock = round(time.monotonic() - started, 1)
-        ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-        record = _base_record(iid, instance, py_note, args, setup_ok=False,
-                              verdict="infra_setup_failed",
-                              wallclock=wallclock, ts=ts)
-        record.update(
-            infra=True,
-            setup_log=str(setup_log),
-        )
-        RUNS_DIR.mkdir(parents=True, exist_ok=True)
-        out_path = RUNS_DIR / f"{iid}.baseline.{ts}.json"
-        out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(f"infra 失败（环境装配降级，判定无效，记录: {out_path}）", file=sys.stderr)
-        return 2
+        return _write_infra_record(
+            iid=iid, instance=instance, py_note=py_note, args=args,
+            setup_ok=False, verdict="infra_setup_failed", started=started,
+            extras={"infra": True, "setup_log": str(setup_log)},
+            stderr_note="infra 失败（环境装配降级", rc=2)
 
     # 3. 需求→SPEC（简化）+ 外科医生实现
     write_mini_spec(sandbox, instance)
@@ -648,25 +692,16 @@ def main(argv=None) -> int:
         # infra_impl_timeout）供消费侧 aggregate_metrics 识别剔除（不进
         # first_pass_rate 分母），台账无痕则该轮花费无法对账。impl 字典本
         # 轮不存在，impl_rc/impl_agent 按同形态置空；impl_log（超时部分
-        # 输出）由 surgeon_impl_sweep 的超时路径落沙箱，此处引用路径供
-        # 检视；沙箱保留（同其余 infra 退出路径，rerun 语义下
-        # checkout_base 会删除重建）
-        wallclock = round(time.monotonic() - started, 1)
-        ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-        record = _base_record(iid, instance, py_note, args, setup_ok=setup_ok,
-                              verdict="infra_impl_timeout",
-                              wallclock=wallclock, ts=ts)
-        record.update(
-            infra=True,
-            impl_rc=None,
-            impl_agent=None,
-            impl_log=str(sandbox / "impl_agent.out"),
-        )
-        RUNS_DIR.mkdir(parents=True, exist_ok=True)
-        out_path = RUNS_DIR / f"{iid}.baseline.{ts}.json"
-        out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(f"infra 失败（实现超时，判定无效，记录: {out_path}）", file=sys.stderr)
-        return 2
+        # 输出）由 surgeon_impl_sweep 的超时路径落沙箱，落记录前复制进
+        # RUNS_DIR 引用副本（rerun 语义下 checkout_base 会删除重建沙箱，
+        # 副本才是持久引用，同判定成功路径口径）
+        return _write_infra_record(
+            iid=iid, instance=instance, py_note=py_note, args=args,
+            setup_ok=setup_ok, verdict="infra_impl_timeout", started=started,
+            extras={"infra": True, "impl_rc": None, "impl_agent": None,
+                    "impl_log": str(sandbox / "impl_agent.out")},
+            stderr_note="infra 失败（实现超时", rc=2,
+            keep_impl_log=sandbox / "impl_agent.out")
     except OSError as e:
         # FileNotFoundError（可执行缺失）是其子类；无执行位/资源受限等其余
         # OSError 同按基架错误 rc=1 收口，不裸栈击穿退出码契约（agent 启动
@@ -678,24 +713,16 @@ def main(argv=None) -> int:
     # 3.5 实现 agent 非零退出（claude CLI 认证失效/限流/模型名错误等）：不
     # 进入判定——无代码修改会让 F2P 全 unmatched 把 agent 故障伪造成机制
     # 失败（verdict=fail 计入有效指标）。与上方 setup_ok 闸同口径：落 infra
-    # 标记记录（附加 impl_rc 字段）并按退出码约定记 infra（rc=2）。
+    # 标记记录（附加 impl_rc 字段）并按退出码约定记 infra（rc=2）；impl_log
+    # 落记录前复制进 RUNS_DIR 引用副本（rerun 语义下沙箱会删除重建）。
     if impl["rc"] != 0:
-        wallclock = round(time.monotonic() - started, 1)
-        ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-        record = _base_record(iid, instance, py_note, args, setup_ok=setup_ok,
-                              verdict="infra_impl_failed",
-                              wallclock=wallclock, ts=ts)
-        record.update(
-            infra=True,
-            impl_rc=impl["rc"],
-            impl_agent=impl,
-            impl_log=impl["log"],
-        )
-        RUNS_DIR.mkdir(parents=True, exist_ok=True)
-        out_path = RUNS_DIR / f"{iid}.baseline.{ts}.json"
-        out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(f"infra 失败（实现 agent 非零退出 rc={impl['rc']}，判定无效，记录: {out_path}）", file=sys.stderr)
-        return 2
+        return _write_infra_record(
+            iid=iid, instance=instance, py_note=py_note, args=args,
+            setup_ok=setup_ok, verdict="infra_impl_failed", started=started,
+            extras={"infra": True, "impl_rc": impl["rc"], "impl_agent": impl,
+                    "impl_log": impl["log"]},
+            stderr_note=f"infra 失败（实现 agent 非零退出 rc={impl['rc']}",
+            rc=2, keep_impl_log=sandbox / "impl_agent.out")
 
     # 4. 官方测试补丁 + 判定（judge 内部应用 test_patch）
     judge_timeout_s = max(300, args.timeout // 2)
@@ -709,26 +736,19 @@ def main(argv=None) -> int:
         # aggregate_metrics 识别剔除——台账无痕则该轮花费无法对账。退出码
         # 维持本路径既有口径：test_patch 缺陷=基架错误 rc=1（见 judge 内
         # 注释），pytest 超时=infra 失败 rc=2；记录形态与三个 infra 路径
-        # 同构（infra_* verdict），沙箱保留供检视（同其余 infra 退出路径，
-        # rerun 语义下 checkout_base 会删除重建）。
-        wallclock = round(time.monotonic() - started, 1)
-        ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-        record = _base_record(iid, instance, py_note, args, setup_ok=setup_ok,
-                              verdict="infra_judge_failed",
-                              wallclock=wallclock, ts=ts)
-        record.update(
-            infra=True,
-            impl_rc=impl["rc"],
-            impl_agent=impl,
-            impl_log=impl["log"],
-            judge_error=str(e),
-        )
-        RUNS_DIR.mkdir(parents=True, exist_ok=True)
-        out_path = RUNS_DIR / f"{iid}.baseline.{ts}.json"
-        out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(f"判定失败（test_patch/pytest 层，判定无效，记录: {out_path}）: {e}",
-              file=sys.stderr)
-        return 1 if "test_patch" in str(e) else 2
+        # 同构（infra_* verdict），impl 日志连同 setup.log 在落记录前复制进
+        # RUNS_DIR 引用副本（rerun 语义下 checkout_base 会删除重建沙箱，
+        # 副本才是持久引用，同判定成功路径口径）。
+        return _write_infra_record(
+            iid=iid, instance=instance, py_note=py_note, args=args,
+            setup_ok=setup_ok, verdict="infra_judge_failed", started=started,
+            extras={"infra": True, "impl_rc": impl["rc"], "impl_agent": impl,
+                    "impl_log": impl["log"], "judge_error": str(e)},
+            stderr_note="判定失败（test_patch/pytest 层",
+            stderr_detail=f": {e}",
+            rc=1 if "test_patch" in str(e) else 2,
+            keep_impl_log=sandbox / "impl_agent.out",
+            keep_setup_log=setup_log)
 
     wallclock = round(time.monotonic() - started, 1)
     ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
