@@ -38,7 +38,7 @@ def is_spec_merge_branch(subject, spec):
     merge 提交，患者锚点与 replay_rounds 静默错位。
     """
     branch = subject.rsplit('fenix/', 1)[-1]
-    return re.fullmatch(re.escape(spec) + r'-\d+$', branch) is not None
+    return re.fullmatch(re.escape(spec) + r'-\d+', branch) is not None
 
 
 def merge_commits(spec):
@@ -115,6 +115,8 @@ def main():
     # 最小 schema 校验：上游 select30.py 输出结构漂移（顶层非列表/条目缺键）时，
     # 循环内 e['name']、e['deliverables'] 与收尾 group/name/dir/date 取值会裸栈 KeyError/TypeError，
     # 这里与上方 JSONDecodeError 守卫风格对齐，指明缺失键名并给出可再生指引
+    # deliverables 元素非字符串同理：作 pre_state 字典键不可哈希会 TypeError 裸栈，
+    # 且失败发生在大量 git 查询完成之后，浪费已做的工作，故在校验阶段即拦截
     if not isinstance(sel, list):
         raise SystemExit('%s 结构异常（顶层应为列表，实际为 %s），重新运行 select30.py 可再生'
                          % (sel_path, type(sel).__name__))
@@ -129,6 +131,10 @@ def main():
         if not isinstance(e['deliverables'], list):
             raise SystemExit('%s 条目 #%d（%s）deliverables 应为列表（实际为 %s），重新运行 select30.py 可再生'
                              % (sel_path, i, e.get('name', '?'), type(e['deliverables']).__name__))
+        for j, p in enumerate(e['deliverables']):
+            if not isinstance(p, str):
+                raise SystemExit('%s 条目 #%d（%s）deliverables 元素 #%d 应为字符串（实际为 %s），重新运行 select30.py 可再生'
+                                 % (sel_path, i, e.get('name', '?'), j, type(p).__name__))
     probe = subprocess.run(['git', 'rev-parse', '--git-dir'], cwd=FENIXD, capture_output=True, text=True)
     if probe.returncode != 0:
         print('错误: FENIXD 根 %s 不是可用的 git 仓库（git rev-parse --git-dir 失败）: %s'

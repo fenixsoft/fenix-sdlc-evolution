@@ -73,6 +73,11 @@ SCENARIO_TABLE_RE = re.compile(r"^\|\s*场景\s*\|", re.MULTILINE)
 
 def load_arms():
     data = yaml.safe_load(ARMS_YAML.read_text(encoding="utf-8"))
+    # 顶层本身为非映射（文件被截断写空 → safe_load 返回 None，或手改成列表）
+    # 时 data["arms"] 下标访问抛 TypeError，不在 ARMS_LOAD_ERRORS 捕获元组内
+    # → 在此与下方 arms 段守卫同口径受控抛 KeyError，并入同一受控失败面。
+    if not isinstance(data, dict):
+        raise KeyError(f"arms.yaml 顶层为空或非映射: {ARMS_YAML}")
     arms = data["arms"]
     # arms 段本身为非映射（列表/标量）时在此受控抛 KeyError 进 ARMS_LOAD_ERRORS
     # 捕获面（main 按 rc=1 收口并打印指向 arms.yaml 的排查指引）：--arm 路径
@@ -211,11 +216,29 @@ def prepare_surgeon(arm_name: str, arm: dict, sandbox: Path, fenixd_root: Path,
         copy_root = SANDBOX_BASE / "_surgeon" / arm_name
         copy_root.mkdir(parents=True, exist_ok=True)
         surgeon_copy = copy_root / time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-        run_git(
-            ["worktree", "add", "--detach", str(surgeon_copy.resolve()),
-             info["surgeon_base_commit"]],
-            cwd=fenixd_root,
-        )
+        try:
+            run_git(
+                ["worktree", "add", "--detach", str(surgeon_copy.resolve()),
+                 info["surgeon_base_commit"]],
+                cwd=fenixd_root,
+            )
+        except RuntimeError:
+            # 失败现场可能残留主仓 worktree 注册或半建成检出（prune 后短窗内
+            # 仍可见），对齐 build_one 对同一操作的处置：prune 后重试一次，
+            # 仍失败则回收本次已建检出再抛错，防残留跨 run 持续累积
+            subprocess.run(
+                ["git", "worktree", "prune"], cwd=str(fenixd_root), capture_output=True
+            )
+            time.sleep(0.5)
+            try:
+                run_git(
+                    ["worktree", "add", "--detach", str(surgeon_copy.resolve()),
+                     info["surgeon_base_commit"]],
+                    cwd=fenixd_root,
+                )
+            except RuntimeError:
+                remove_surgeon_worktree(surgeon_copy, fenixd_root)
+                raise
         patch_path = EVAL_ROOT / "arms" / arm["patch"]
         proc = subprocess.run(
             ["git", "apply", str(patch_path.resolve())],
@@ -547,7 +570,14 @@ def cmd_check_arm(arm_name: str, spec: str, fenixd_root: Path) -> int:
         # --check 跑在 fenixd 当前工作区，而重放补丁应用在 surgeon_base_commit
         # 的 detach worktree 上：HEAD 已漂移离开 arms.yaml 冻结基点（或工作区
         # 有未提交改动）时校验结论可能失真，告警提示结论的适用边界。
-        head = run_git(["rev-parse", "HEAD"], fenixd_root).strip()
+        # run_git 受控收口（对齐 cmd_replay 对同一调用的捕获口径）：--fenixd-root
+        # 指向不存在/非 git 仓库时按基架错误 rc=1 输出指向性报错，不裸栈。
+        try:
+            head = run_git(["rev-parse", "HEAD"], fenixd_root).strip()
+        except (RuntimeError, OSError) as e:
+            print(f"fenixd 根不可用（无法读取 HEAD，请核查 --fenixd-root 指向的"
+                  f" git 检出）: {e}", file=sys.stderr)
+            return 1
         if base_commit and head != base_commit:
             print(f"警告: fenixd HEAD ({head[:10]}) 与 arms.yaml surgeon_base_commit "
                   f"({base_commit[:10]}) 不一致，patch 校验结论可能不对应重放基点",
