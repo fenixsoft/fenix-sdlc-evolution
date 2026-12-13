@@ -82,6 +82,7 @@ def load_manifest(path: Path):
     # load_snapshot_manifest 的守卫模式）：main 循环 entry["name"] 在 try 块之
     # 外，条目缺 name 键（上游输出结构漂移或手工编辑 manifest）会裸栈 KeyError
     # 终止整轮构建、汇总不落盘——装载时即拦截，指明条目序号并给出可再生指引
+    seen_names = set()
     for i, entry in enumerate(entries):
         if not isinstance(entry, dict):
             raise SystemExit(
@@ -105,6 +106,17 @@ def load_manifest(path: Path):
                 f"路径形态，实际为 {name!r}），"
                 "重新运行 pin_snapshot.py 可再生"
             )
+        # name 须在 manifest 内唯一：重复条目映射到同一 sandbox_path，第二次
+        # 构建会先 remove_sandbox 删掉并覆盖前一次成果，下游按 spec 名消费
+        # sandbox-meta.json 时取到最后一次构建的状态且无任何留痕（手工编辑
+        # 或上游漂移均可触发，评审 eba1b011eeaf），装载时即拦截
+        if name in seen_names:
+            raise SystemExit(
+                f"{path} 条目 #{i} name 重复（{name!r} 已由前序条目占用，"
+                "同名条目会互相覆盖构建成果），"
+                "重新运行 pin_snapshot.py 可再生"
+            )
+        seen_names.add(name)
         # dir 同为必需键（与 name/patient 守卫口径对齐）：build_one 以
         # entry["dir"] 取归档目录，条目缺 dir 时虽被其 try 块的 except
         # Exception 转译为 RuntimeError 不致裸栈，但失败原因只剩晦涩的
@@ -114,6 +126,18 @@ def load_manifest(path: Path):
         if not isinstance(dir_, str) or not dir_.strip():
             raise SystemExit(
                 f"{path} 条目 #{i} 缺少非空字符串 dir 键，"
+                "重新运行 pin_snapshot.py 可再生"
+            )
+        # dir 与 name 同为单一路径段（与 name 守卫同口径）：copy_four_pieces
+        # 以 fenixd_root/spec/archive/<dir> 拼接归档路径，dir 含 ../、路径
+        # 分隔符或绝对路径形态时会把归档目录之外的同名四件套复制进患者
+        # 沙箱（手工编辑 manifest 是本工具明示设防场景；pin_snapshot 产出
+        # 的日期前缀 kebab-case 目录名不受影响），装载时即拦截
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", dir_):
+            raise SystemExit(
+                f"{path} 条目 #{i} dir 非法"
+                f"（须匹配 ^[A-Za-z0-9][A-Za-z0-9._-]*$，拒绝 ../ 与绝对"
+                f"路径形态，实际为 {dir_!r}），"
                 "重新运行 pin_snapshot.py 可再生"
             )
     return entries
@@ -188,6 +212,59 @@ def copy_four_pieces(archive_dir: Path, changes_dir: Path):
     shutil.copytree(src_dir, dst_dir)
 
 
+_GIT_C_ESCAPES = {
+    "a": 0x07,
+    "b": 0x08,
+    "f": 0x0C,
+    "n": 0x0A,
+    "r": 0x0D,
+    "t": 0x09,
+    "v": 0x0B,
+    '"': 0x22,
+    "\\": 0x5C,
+}
+
+
+def _unquote_git_path(p: str) -> str:
+    """把 git ls-tree 的 C 风格带引号路径解码回原始路径，非引号形态原样返回。
+
+    pin_snapshot.py 生成 knowledge_tree 白名单用不带 -z 的
+    `ls-tree -r --name-only`（受 core.quotePath 影响），文件名含非 ASCII
+    字节时会以 "spec/knowledge/\\346\\226\\207.md" 的八进制转义形态写入
+    manifest；restore_knowledge 取患者树用 -z（原始路径），求交前须把
+    白名单解码到同一口径，否则这些文件会被静默记入 knowledge_missing
+    而不回置（评审 8d713a52b1ed；当前仓库知识页均 ASCII 命名，此解码
+    对既有白名单恒等）。
+    """
+    if len(p) < 2 or p[0] != '"' or p[-1] != '"':
+        return p
+    buf = bytearray()
+    body = p[1:-1]
+    i = 0
+    n = len(body)
+    while i < n:
+        c = body[i]
+        if c != "\\":
+            buf.extend(c.encode("utf-8"))
+            i += 1
+            continue
+        i += 1
+        if i >= n:
+            break
+        e = body[i]
+        if e in _GIT_C_ESCAPES:
+            buf.append(_GIT_C_ESCAPES[e])
+            i += 1
+        elif e in "01234567":
+            digits = body[i : i + 3]
+            buf.append(int(digits, 8))
+            i += len(digits)
+        else:
+            buf.extend(("\\", e).encode("utf-8"))
+            i += 1
+    return buf.decode("utf-8", errors="surrogateescape")
+
+
 def restore_knowledge(entry, sandbox: Path, fenixd_root: Path):
     """按 knowledge_tree 白名单从 patient 提交回置 P 期知识快照。
 
@@ -208,6 +285,9 @@ def restore_knowledge(entry, sandbox: Path, fenixd_root: Path):
     if proc.returncode != 0:
         raise RuntimeError(f"git ls-tree {patient[:10]} 失败: {proc.stderr[:200]}")
     present = {p for p in proc.stdout.split("\0") if p}
+    # 白名单先解码到与 -z 患者树同一口径：pin_snapshot 侧 ls-tree 未加 -z，
+    # 非 ASCII 路径以 C 风格引号转义形态落 manifest，直接求交恒 miss
+    tree = [_unquote_git_path(p) for p in tree]
     existing = [p for p in tree if p in present]
     missing = [p for p in tree if p not in present]
     if existing:
@@ -427,16 +507,19 @@ def main(argv=None) -> int:
     for name, reason in unknown_specs:
         failures.append({"spec": name, "reason": reason})
         failed += 1
-    if not sel and not args.only and not args.validate:
+    if not sel and not args.only:
         # --group 零命中与 --only 未知条目同口径显式失败：select_entries 声明
         # 的「不留名义沙箱」此前只覆盖 --only 分支，纯组过滤零命中会静默
         # built=0 退出 0，按退出码判断的批量编排会误以为该组已覆盖完成
         # （无 --group 时 sel=entries 而 load_manifest 已保证非空，故此处
-        # sel 为空必为 --group 零命中）
+        # sel 为空必为 --group 零命中）。构建与 validate 两模式同守卫：
+        # --validate 零命中若放行会以退出码 0 收场，校验调度器会把「一个
+        # 都没校验」当成「全部校验通过」（评审 f7ed05fc3b53）
+        verb = "校验" if args.validate else "构建"
         failures.append(
             {
                 "spec": f"--group {args.group}",
-                "reason": f"组 {args.group} 在 manifest 中零条目，无可构建目标",
+                "reason": f"组 {args.group} 在 manifest 中零条目，无可{verb}目标",
             }
         )
         failed += 1
