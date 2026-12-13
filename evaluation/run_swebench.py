@@ -72,7 +72,11 @@ def _resolve_proxy() -> str:
         return env
     try:
         cfg = json.loads(_PROXY_CONFIG.read_text(encoding="utf-8"))
-        proxy = (cfg.get("proxy") or "").strip()
+        # 顶层为列表/标量等合法 JSON 非映射形态时 .get 抛 AttributeError，
+        # 不在 (OSError, ValueError) 捕获面内：本函数在模块顶层求值（PROXY），
+        # 异常发生在 argparse 之前，整个执行器以裸 traceback 收场——非映射
+        # 按空配置处理，回落缺省值
+        proxy = (cfg.get("proxy") or "").strip() if isinstance(cfg, dict) else ""
         if proxy:
             return proxy
     except (OSError, ValueError):
@@ -107,8 +111,29 @@ def load_instance(instance_id: str) -> dict:
             f"selected30 不可读或损坏（{SELECTED30}）: {e}；"
             "请先生成 data/path1/selected30.json 再运行"
         )
+    if not isinstance(items, list):
+        # 顶层为 dict（迭代出字符串键）/标量等结构漂移形态时，循环内
+        # it.get 以 AttributeError/TypeError 裸栈——同 build_sandboxes/
+        # run_replay 对上游 JSON 的顶层 isinstance(list) 守卫口径
+        raise SystemExit(
+            f"selected30 顶层不是列表（实际为 {type(items).__name__}，"
+            f"{SELECTED30}）；请先生成 data/path1/selected30.json 再运行"
+        )
     for it in items:
-        if it.get("instance_id") == instance_id:
+        if isinstance(it, dict) and it.get("instance_id") == instance_id:
+            # 必需键装载时统一校验：problem_statement（write_mini_spec 写
+            # proposal）与 test_patch（apply_test_patch/judge 直接取值）均
+            # 无既有守卫，缺失会以裸 KeyError 击穿退出码契约——与 F2P/P2P
+            # 在 write_mini_spec 的字段守卫同口径，一处装载一处校验。非
+            # 字符串同按缺失处置（test_patch 为 None 会让 git apply 等
+            # stdin 挂起而非显式失败）
+            missing = [k for k in ("problem_statement", "test_patch")
+                       if not isinstance(it.get(k), str)]
+            if missing:
+                raise SystemExit(
+                    f"instance {instance_id} 缺少必需键（非字符串同缺失）: "
+                    f"{', '.join(missing)}；请重新生成 data/path1/selected30.json"
+                )
             return it
     raise SystemExit(f"instance 不在 selected30: {instance_id}")
 
@@ -129,9 +154,16 @@ def repo_cache(repo: str) -> Path:
     cache.parent.mkdir(parents=True, exist_ok=True)
     url = f"https://github.com/{repo}.git"
     try:
+        # -c 须置于 clone 之后：clone 形态的 -c 会写入新仓 config（置于 clone
+        # 之前只是本次运行期一次性配置，不落盘）——partial clone 不含任何
+        # blob，checkout_base 检出 base_commit 触发 promisor 远端按需拉 blob
+        # 时才真正触网；代理不落盘则该步直连 GitHub，在本文件声明的仅代理
+        # 环境里克隆成功而每次检出报网络错误按 rc=2 infra 失败，且自愈逻辑
+        # 删缓存重 clone 后同点复发
         run(
-            ["git", "-c", f"http.proxy={PROXY}", "-c", f"https.proxy={PROXY}",
-             "clone", "--filter=blob:none", "--no-checkout", url, str(cache)],
+            ["git", "clone",
+             "-c", f"http.proxy={PROXY}", "-c", f"https.proxy={PROXY}",
+             "--filter=blob:none", "--no-checkout", url, str(cache)],
             timeout=1800,
         )
     except (RuntimeError, subprocess.TimeoutExpired):
@@ -183,7 +215,11 @@ def setup_env(sandbox: Path, instance: dict, python_bin: str, setup_log: Path):
     ]
     venv = sandbox / ".venv-swe"
     try:
-        run([python_bin, "-m", "venv", str(venv)], cwd=sandbox)
+        # 全文件超时纪律的补口（同函数 pip 各步 timeout=1200、clone=1800）：
+        # venv 创建是无 timeout 的唯一子进程调用，磁盘满/NFS 挂起等异常场景
+        # 卡死会无限阻塞执行器，setup 降级路径永远不可达；TimeoutExpired 并
+        # 入下方 venv 失败降级分支（venv=None 走隔离目录路径），退出码语义不变
+        run([python_bin, "-m", "venv", str(venv)], cwd=sandbox, timeout=300)
         lines.append(f"venv ok: {venv}")
     except (RuntimeError, subprocess.TimeoutExpired) as e:
         lines.append(f"venv 失败（降级：依赖装入沙箱隔离目录，不写系统环境）: {e}")
@@ -547,7 +583,8 @@ def judge(py: str, sandbox: Path, instance: dict, timeout: int) -> dict:
 
 
 def _base_record(iid: str, instance: dict, py_note: str, args, *,
-                 setup_ok: bool, verdict: str, wallclock: float, ts: str) -> dict:
+                 setup_ok: bool, verdict: str, wallclock: float, ts: str,
+                 judge_timeout_s: int) -> dict:
     """运行记录公共字段单一来源（schema 核对表）：各路径在其返回值上增量
     补键（infra 标注 / impl 摘要 / 判定实值），增改字段只改此处，避免多份
     dict 字面量人工同步漂移。
@@ -578,13 +615,17 @@ def _base_record(iid: str, instance: dict, py_note: str, args, *,
         "tokens": {"in": None, "out": None},
         "wallclock": wallclock,
         "impl_timeout_s": args.timeout,
-        "judge_timeout_s": max(300, args.timeout // 2),
+        # judge_timeout_s 由调用方显式传入（main 单次求值，与传给 judge 的
+        # 实参同源），本函数不再独立计算——双处求值漂移会使记录字段与实际
+        # 判定超时不一致且无告警
+        "judge_timeout_s": judge_timeout_s,
         "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
 
 
 def _write_infra_record(*, iid: str, instance: dict, py_note: str, args,
                         setup_ok: bool, verdict: str, started: float,
+                        judge_timeout_s: int,
                         extras: dict, stderr_note: str, rc: int,
                         stderr_detail: str = "",
                         keep_impl_log: Path | None = None,
@@ -607,7 +648,8 @@ def _write_infra_record(*, iid: str, instance: dict, py_note: str, args,
     ts = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     RUNS_DIR.mkdir(parents=True, exist_ok=True)
     record = _base_record(iid, instance, py_note, args, setup_ok=setup_ok,
-                          verdict=verdict, wallclock=wallclock, ts=ts)
+                          verdict=verdict, wallclock=wallclock, ts=ts,
+                          judge_timeout_s=judge_timeout_s)
     record.update(extras)
     if keep_impl_log is not None:
         kept_impl_log = RUNS_DIR / f"{iid}.baseline.{ts}.impl.log"
@@ -650,6 +692,9 @@ def main(argv=None) -> int:
     iid = instance["instance_id"]
     sandbox = SANDBOX_BASE / iid
     started = time.monotonic()
+    # judge 超时单一来源：main 只求值一次，同一实参既传 judge 又经
+    # _base_record/_write_infra_record 写入记录的 judge_timeout_s 字段
+    judge_timeout_s = max(300, args.timeout // 2)
 
     # 1. base 检出
     try:
@@ -679,6 +724,7 @@ def main(argv=None) -> int:
         return _write_infra_record(
             iid=iid, instance=instance, py_note=py_note, args=args,
             setup_ok=False, verdict="infra_setup_failed", started=started,
+            judge_timeout_s=judge_timeout_s,
             extras={"infra": True, "setup_log": str(setup_log)},
             stderr_note="infra 失败（环境装配降级", rc=2)
 
@@ -698,6 +744,7 @@ def main(argv=None) -> int:
         return _write_infra_record(
             iid=iid, instance=instance, py_note=py_note, args=args,
             setup_ok=setup_ok, verdict="infra_impl_timeout", started=started,
+            judge_timeout_s=judge_timeout_s,
             extras={"infra": True, "impl_rc": None, "impl_agent": None,
                     "impl_log": str(sandbox / "impl_agent.out")},
             stderr_note="infra 失败（实现超时", rc=2,
@@ -719,13 +766,13 @@ def main(argv=None) -> int:
         return _write_infra_record(
             iid=iid, instance=instance, py_note=py_note, args=args,
             setup_ok=setup_ok, verdict="infra_impl_failed", started=started,
+            judge_timeout_s=judge_timeout_s,
             extras={"infra": True, "impl_rc": impl["rc"], "impl_agent": impl,
                     "impl_log": impl["log"]},
             stderr_note=f"infra 失败（实现 agent 非零退出 rc={impl['rc']}",
             rc=2, keep_impl_log=sandbox / "impl_agent.out")
 
     # 4. 官方测试补丁 + 判定（judge 内部应用 test_patch）
-    judge_timeout_s = max(300, args.timeout // 2)
     try:
         judgment = judge(py, sandbox, instance, timeout=judge_timeout_s)
     except (subprocess.TimeoutExpired, RuntimeError) as e:
@@ -742,6 +789,7 @@ def main(argv=None) -> int:
         return _write_infra_record(
             iid=iid, instance=instance, py_note=py_note, args=args,
             setup_ok=setup_ok, verdict="infra_judge_failed", started=started,
+            judge_timeout_s=judge_timeout_s,
             extras={"infra": True, "impl_rc": impl["rc"], "impl_agent": impl,
                     "impl_log": impl["log"], "judge_error": str(e)},
             stderr_note="判定失败（test_patch/pytest 层",
@@ -765,7 +813,8 @@ def main(argv=None) -> int:
     shutil.copyfile(setup_log, kept_setup_log)
     impl["log"] = str(kept_impl_log)
     record = _base_record(iid, instance, py_note, args, setup_ok=setup_ok,
-                          verdict=judgment["verdict"], wallclock=wallclock, ts=ts)
+                          verdict=judgment["verdict"], wallclock=wallclock, ts=ts,
+                          judge_timeout_s=judge_timeout_s)
     record.update(
         fail_to_pass_result=judgment["fail_to_pass_result"],
         pass_to_pass_result=judgment["pass_to_pass_result"],
