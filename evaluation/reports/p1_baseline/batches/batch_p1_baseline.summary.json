@@ -1,0 +1,13 @@
+{
+  "batch": "p1_baseline",
+  "rows": 42,
+  "rc_counts": {
+    "0": 27,
+    "3": 15
+  },
+  "transient_rebuild_failures": 0,
+  "infra_after_retry": 0,
+  "harness_errors": 0,
+  "finished_at": "2026-12-14T15:00:28Z",
+  "branches_deleted": 99
+}

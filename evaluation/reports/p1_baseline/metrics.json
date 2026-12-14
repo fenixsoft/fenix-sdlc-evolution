@@ -1,0 +1,91 @@
+{
+  "spec_level": {
+    "baseline": {
+      "n_runs": 45,
+      "n_valid": 40,
+      "first_pass_rate": 0.85,
+      "group_breakdown": {
+        "A": {
+          "n": 12,
+          "first_pass_rate": 0.8333
+        },
+        "R": {
+          "n": 14,
+          "first_pass_rate": 0.7143
+        },
+        "S": {
+          "n": 14,
+          "first_pass_rate": 1.0
+        }
+      },
+      "scenario_retention_mean": 0.907,
+      "rounds": {
+        "n": 43,
+        "median": 1,
+        "p90": 2.0,
+        "max": 3
+      },
+      "wallclock": {
+        "n": 43,
+        "median": 1834.0,
+        "p90": 5449.9,
+        "max": 7209.0
+      },
+      "tokens": {
+        "n": 42,
+        "median": 5830257.0,
+        "p90": 28581585.2,
+        "max": 50467589
+      },
+      "blocked_parked_n": 1,
+      "ruler_mismatch_n": 0,
+      "rework_loop_tokens": {
+        "n": 6,
+        "median": 11975939.0,
+        "sum": 97200914
+      },
+      "attribution_dist": {
+        "frozen:pass": 607,
+        "replay:pass": 544,
+        "replay:fail": 16,
+        "frozen:not-required": 12,
+        "replay:warning": 42
+      },
+      "breaker_rate": 0.0465,
+      "budget_aligned": {
+        "token_budget_p50": 5830257.0,
+        "pass_rate_at_arm_p50_budget": 0.95,
+        "cost_per_pass": 12196982.5
+      }
+    }
+  },
+  "period_level": {
+    "total_runs": 45,
+    "infra_failures": 3,
+    "rerun_count": 2,
+    "verdict_pass": 35,
+    "verdict_fail": 10,
+    "frozen_pass_n_zero": 0,
+    "verdict_ruler_mismatch": 0,
+    "verdict_ruler_invalid": 0,
+    "verdict_framework_error": 0,
+    "blocked_parked": 1,
+    "daemon_final_status_dist": {
+      "done": 41,
+      "testing": 2,
+      "implementing": 1,
+      "implemented": 1
+    }
+  },
+  "budget_aligned_comparison": {
+    "token_budget_global_p50": 5830257.0,
+    "target_pass_rate": 0.85,
+    "pass_rate_at_equal_token": {
+      "baseline": 0.95
+    },
+    "cost_per_pass": {
+      "baseline": 12196982.5
+    }
+  },
+  "source_dir": "evaluation/runs"
+}

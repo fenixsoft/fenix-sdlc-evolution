@@ -1,0 +1,100 @@
+{
+  "run_id": "fix-mobile-overview-tiles.baseline.20261214T105546Z",
+  "arm": "baseline",
+  "spec": "fix-mobile-overview-tiles",
+  "group": "R",
+  "patient_commit": "f31300904fde4ccb763a361d6b7f028dca505ac3",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "none",
+  "patch_sha256": null,
+  "config_sha256": "7d13d0061244f0d3ed3d91addb19081bee13e688fbf9dabb2fd577ef46025ea1",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "done",
+  "daemon_rc": null,
+  "blocked_parked": false,
+  "parked_reason": null,
+  "harness_sha": "7230e62",
+  "error": "null",
+  "rounds": 1,
+  "tokens": {
+    "in": 1367290,
+    "out": 11616
+  },
+  "wallclock": 2174.1,
+  "timeout_s": 7200,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "pass",
+  "scenario_results": [
+    {
+      "scenario": "desktop-overview-baseline",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "desktop-overview-searchbox-fixed-width",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "mobile-overview-numrow-wrap",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "mobile-project-searchbox-interaction",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "mobile-overview-padding-tight",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "desktop-overview-card-layout-unchanged",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "mobile-overview-eyebrow-hidden",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "mobile-project-searchbox-fullwidth",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 8,
+  "replay_pass_n": 8,
+  "regressed_scenarios": [],
+  "ruler": {
+    "inferred_all_pass": true,
+    "frozen_set_n": 8,
+    "executed_n": 8,
+    "consumed_n": 8,
+    "status_source": "fast-track impl-result.json (self-reported)"
+  },
+  "reason": "重放未产出验证报告（未达验证段）",
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/fix-mobile-overview-tiles.baseline.20261214T105546Z.daemon.log",
+  "recorded_at": "2026-12-14T11:32:00Z",
+  "rejudged": {
+    "at": "2026-12-14T12:48:17Z",
+    "original_verdict": "fail",
+    "original_reason": "重放未产出验证报告（未达验证段）",
+    "cause": "fast-track 重放无引擎 report.json；judge 增 impl-result.json 状态源后复判"
+  }
+}

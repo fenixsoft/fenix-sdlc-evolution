@@ -1,0 +1,254 @@
+{
+  "arm_filter": null,
+  "min_repeats": 2,
+  "n_cells_repeated": 6,
+  "n_runs_in_repeated_cells": 18,
+  "cell_verdict_agreement": 0.8333,
+  "retention_within_sd": 0.1019,
+  "retention_between_sd": 0.3002,
+  "rounds_within_sd": 0.2629,
+  "wallclock_within_sd": 921.9,
+  "cells": [
+    {
+      "spec": "add-design-md-governance",
+      "arm": "baseline",
+      "group": "S",
+      "n": 3,
+      "verdicts": [
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "verdict_agree": true,
+      "retention": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "retention_sd": 0.0,
+      "rounds": [
+        1,
+        3,
+        2
+      ],
+      "rounds_sd": 1.0,
+      "wallclock": [
+        1493.5,
+        2914.8,
+        1723.9
+      ],
+      "wallclock_sd": 762.826,
+      "final_status": [
+        "done",
+        "done",
+        "done"
+      ],
+      "run_ids": [
+        "add-design-md-governance.baseline.20261214T134653Z",
+        "add-design-md-governance.baseline.20261214T141153Z",
+        "add-design-md-governance.baseline.20261214T150123Z"
+      ]
+    },
+    {
+      "spec": "add-fenix-dsh-bundle",
+      "arm": "baseline",
+      "group": "A",
+      "n": 3,
+      "verdicts": [
+        "fail",
+        "pass",
+        "pass"
+      ],
+      "verdict_agree": false,
+      "retention": [
+        0.0,
+        1.0,
+        1.0
+      ],
+      "retention_sd": 0.5774,
+      "rounds": [
+        0,
+        0,
+        0
+      ],
+      "rounds_sd": 0.0,
+      "wallclock": [
+        1023.2,
+        412.6,
+        472.7
+      ],
+      "wallclock_sd": 336.525,
+      "final_status": [
+        "testing",
+        "done",
+        "done"
+      ],
+      "run_ids": [
+        "add-fenix-dsh-bundle.baseline.20261214T114038Z",
+        "add-fenix-dsh-bundle.baseline.20261214T115742Z",
+        "add-fenix-dsh-bundle.baseline.20261214T120440Z"
+      ]
+    },
+    {
+      "spec": "add-task-artifact-ownership-gate",
+      "arm": "baseline",
+      "group": "S",
+      "n": 3,
+      "verdicts": [
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "verdict_agree": true,
+      "retention": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "retention_sd": 0.0,
+      "rounds": [
+        1,
+        1,
+        1
+      ],
+      "rounds_sd": 0.0,
+      "wallclock": [
+        1513.5,
+        3855.6,
+        3455.2
+      ],
+      "wallclock_sd": 1252.7271,
+      "final_status": [
+        "done",
+        "done",
+        "done"
+      ],
+      "run_ids": [
+        "add-task-artifact-ownership-gate.baseline.20261214T122134Z",
+        "add-task-artifact-ownership-gate.baseline.20261214T124652Z",
+        "add-task-artifact-ownership-gate.baseline.20261214T135113Z"
+      ]
+    },
+    {
+      "spec": "fenix-prototype",
+      "arm": "baseline",
+      "group": "A",
+      "n": 3,
+      "verdicts": [
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "verdict_agree": true,
+      "retention": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "retention_sd": 0.0,
+      "rounds": [
+        1,
+        1,
+        1
+      ],
+      "rounds_sd": 0.0,
+      "wallclock": [
+        442.7,
+        412.7,
+        432.7
+      ],
+      "wallclock_sd": 15.2753,
+      "final_status": [
+        "done",
+        "done",
+        "done"
+      ],
+      "run_ids": [
+        "fenix-prototype.baseline.20261214T115622Z",
+        "fenix-prototype.baseline.20261214T120350Z",
+        "fenix-prototype.baseline.20261214T121049Z"
+      ]
+    },
+    {
+      "spec": "fix-provider-transient-backoff",
+      "arm": "baseline",
+      "group": "R",
+      "n": 3,
+      "verdicts": [
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "verdict_agree": true,
+      "retention": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "retention_sd": 0.0,
+      "rounds": [
+        1,
+        1,
+        2
+      ],
+      "rounds_sd": 0.5774,
+      "wallclock": [
+        2334.4,
+        2794.8,
+        4656.5
+      ],
+      "wallclock_sd": 1229.5015,
+      "final_status": [
+        "done",
+        "done",
+        "done"
+      ],
+      "run_ids": [
+        "fix-provider-transient-backoff.baseline.20261214T094529Z",
+        "fix-provider-transient-backoff.baseline.20261214T105048Z",
+        "fix-provider-transient-backoff.baseline.20261214T160224Z"
+      ]
+    },
+    {
+      "spec": "v2-run-stream-modal",
+      "arm": "baseline",
+      "group": "R",
+      "n": 3,
+      "verdicts": [
+        "fail",
+        "fail",
+        "fail"
+      ],
+      "verdict_agree": true,
+      "retention": [
+        0.2353,
+        0.2941,
+        0.2941
+      ],
+      "retention_sd": 0.0339,
+      "rounds": [
+        2,
+        2,
+        2
+      ],
+      "rounds_sd": 0.0,
+      "wallclock": [
+        5477.8,
+        5928.4,
+        2375.1
+      ],
+      "wallclock_sd": 1934.5856,
+      "final_status": [
+        "done",
+        "done",
+        "done"
+      ],
+      "run_ids": [
+        "v2-run-stream-modal.baseline.20261214T161450Z",
+        "v2-run-stream-modal.baseline.20261214T174608Z",
+        "v2-run-stream-modal.baseline.20261214T192457Z"
+      ]
+    }
+  ],
+  "note": "二元 verdict n=30 配对的 95% CI 半宽约 ±15–20 点（取决于不一致对数）；单次 n=30 无法证明比这更细的无回归——重构类实验以连续辅指标与重复运行为主（协议 §5.2/§5.3）。"
+}

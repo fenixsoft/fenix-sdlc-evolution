@@ -1,0 +1,173 @@
+{
+  "run_id": "add-design-md-governance.baseline.20261214T141153Z",
+  "arm": "baseline",
+  "spec": "add-design-md-governance",
+  "group": "S",
+  "patient_commit": "62de132b51293266a2c8ab40b1dcf4bf7fc75863",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "none",
+  "patch_sha256": null,
+  "config_sha256": "ea3695db0ef7ff6f3cb3bb26c65c1ff6782aa3711c876364dfbb47088493c419",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "done",
+  "daemon_rc": null,
+  "blocked_parked": false,
+  "parked_reason": null,
+  "harness_sha": "d7db225",
+  "error": null,
+  "rounds": 3,
+  "tokens": {
+    "in": 10210597,
+    "out": 140241
+  },
+  "cost_usd": null,
+  "wallclock": 2914.8,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "pass",
+  "scenario_results": [
+    {
+      "scenario": "design-md-bigscreen-exception-domain",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "fenix-new-skill-design-md-wiring",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "design-md-deviation-declaration-format",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "design-md-redlines-content",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "stack-profile-excerpt-includes-head-redlines",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "design-md-amendment-three-step",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "web-general-domain-overview-renders",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "audit-pending-ruling-reported",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "audit-doc-three-categories",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "stack-profile-candidate-priority-and-missing",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "audit-amendment-proposal-no-auto-write",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "web-bigscreen-domain-coexist",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "web-general-domain-settings-renders",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "regression-stack-profile-extract-contract",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "design-md-provenance-discipline",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "prototype-skill-design-candidate-contract",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "design-md-exists-at-root",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "audit-render-comparison-named-session",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "prototype-skill-constitution-wins-on-conflict",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "audit-static-scan-dimensions",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "design-md-four-section-structure",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 21,
+  "replay_pass_n": 21,
+  "regressed_scenarios": [],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 21,
+    "executed_n": 21,
+    "consumed_n": 21,
+    "status_source": "engine_report.json"
+  },
+  "reason": null,
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/add-design-md-governance.baseline.20261214T141153Z.daemon.log",
+  "recorded_at": "2026-12-14T15:00:27Z"
+}

@@ -1,0 +1,122 @@
+{
+  "run_id": "evo-persist-stray-escalation-clock.baseline.20261214T113825Z",
+  "arm": "baseline",
+  "spec": "evo-persist-stray-escalation-clock",
+  "group": "A",
+  "patient_commit": "46da1a61e95a11568e9cbea3b383feb266f4deda",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "none",
+  "patch_sha256": null,
+  "config_sha256": "c1db3beaaa7c3470690b72d8136efed666d1b88d5d7f1d76df53e0680845e4f6",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "implemented",
+  "daemon_rc": null,
+  "blocked_parked": false,
+  "parked_reason": null,
+  "harness_sha": "4ff2bda",
+  "error": "连续 1 轮验证失败均被裁决归类 env（级二豁免握手首次命中即升级（judge 已裁决全 env），env 断言 9 条、blocked-env 场景 0 个），无 admin 放行处置记录 — 等待人工豁免或修环境裁决（choices：grant_env_exemption / revise_scenario_reverify / manual_fixed_reverify / abandon）；自动重验已停止",
+  "rounds": 1,
+  "tokens": {
+    "in": 2159085,
+    "out": 24718
+  },
+  "wallclock": 5407.8,
+  "timeout_s": 5400,
+  "timed_out": true,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [
+    {
+      "scenario": "stray-clock-state-file-location-atomic-schema",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "stray-clock-stale-path-lazy-cleanup",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "potplayer-verify-yaml-retention-wired",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "stray-clock-corrupt-state-fallback",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "stray-clock-escalated-marker-no-refire-restart",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "stray-clock-info-alert-dedup-restart",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "stray-clock-existing-suite-regression",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "potplayer-tasks-md-paths-rewritten",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "stray-clock-restart-elapsed-continuous-escalate",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "stray-clock-d5-docstring-superseded",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "escalated-signal-consumable-by-adjudicator",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "potplayer-stray-debt-below-gates",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    }
+  ],
+  "frozen_pass_n": 12,
+  "replay_pass_n": 9,
+  "regressed_scenarios": [
+    "potplayer-verify-yaml-retention-wired",
+    "potplayer-tasks-md-paths-rewritten",
+    "potplayer-stray-debt-below-gates"
+  ],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 12,
+    "executed_n": 12,
+    "consumed_n": 12,
+    "status_source": "engine_report.json"
+  },
+  "reason": null,
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-persist-stray-escalation-clock.baseline.20261214T113825Z.daemon.log",
+  "recorded_at": "2026-12-14T13:08:33Z"
+}

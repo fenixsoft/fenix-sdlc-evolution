@@ -1,0 +1,95 @@
+{
+  "run_id": "evo-fix-evolution-push-remote-probe-skip.baseline.20261214T153203Z",
+  "arm": "baseline",
+  "spec": "evo-fix-evolution-push-remote-probe-skip",
+  "group": "S",
+  "patient_commit": "e19beb7a96ba08c1a0d3f867e5bdb8609e1d2f1c",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "none",
+  "patch_sha256": null,
+  "config_sha256": "4c0b378d38e9f83a90905332e138b86809486ecdd264b24b4bf76bcbf8c2603f",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "done",
+  "daemon_rc": null,
+  "blocked_parked": false,
+  "parked_reason": null,
+  "harness_sha": "50d814b",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 3379232,
+    "out": 61336
+  },
+  "cost_usd": null,
+  "wallclock": 993.2,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "pass",
+  "scenario_results": [
+    {
+      "scenario": "push-probe-self-review-failure-no-aggregation",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "push-probe-zero-remote-evolution-lane",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "push-probe-warning-copy-repo-path-stderr-tail",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "push-probe-contract-suite",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "push-probe-zero-remote-self-review-lane",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "push-probe-shared-probe-wiring",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "push-probe-cross-day-reset-and-success-clear",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "push-probe-consecutive-failure-aggregation",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 8,
+  "replay_pass_n": 8,
+  "regressed_scenarios": [],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 8,
+    "executed_n": 8,
+    "consumed_n": 8,
+    "status_source": "engine_report.json"
+  },
+  "reason": null,
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-fix-evolution-push-remote-probe-skip.baseline.20261214T153203Z.daemon.log",
+  "recorded_at": "2026-12-14T15:48:36Z"
+}

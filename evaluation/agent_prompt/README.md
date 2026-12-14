@@ -49,7 +49,7 @@
 - 主指标（非劣性）：冻结期望 pass 集保持率，配对差值 95% CI 下界 > −N（初始 N=5，噪声底线后复核）；
 - 辅指标：rounds、输出 tokens、wallclock、场景级保持率、`cost_per_pass`；「改善」= 输出 tokens 或 rounds 显著下降且 CI 排除 0；
 - 绊线：judge 校验驳回/重试次数上升 = 契约区被伤；零新增 blocked/breaker；
-- 重复次数由 `repeatability.py` 的噪声底线决定（预期每格 2 次）。
+- 重复次数由 `repeatability.py` 的噪声底线决定。**P1 实测噪声底线（2026-12-15，6 格 × 3）**：格级 verdict 一致率 5/6（1 格 fail/pass/pass 翻转，源于一次 blocked 停靠），场景保持率组内 SD 0.102（组间 0.300，信噪比 ≈ 3），rounds 组内 SD 0.26，墙钟组内 SD 15 分钟。含义：① 单次 n=30 的二元 verdict 对比连 10 点级差异都不可靠——agents_* 臂每格至少 2 次（配对向量取均值）；② N=5 点与组内 SD 同量级，二元非劣性界建议复核为 8–10 点，或改用场景保持率/rounds/输出 tokens 的连续指标等价界（功效更高）；③ 「缺失=回归」单列（judge 的 remove_reason 移除行为）作为 judge 策略改动的绊线。
 
 ## 6. 防再失控（流程改动，独立 SPEC 候选）
 

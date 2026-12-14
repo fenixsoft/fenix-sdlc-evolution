@@ -1,0 +1,197 @@
+{
+  "run_id": "add-verify-contract-autodraft.baseline.20261214T150122Z",
+  "arm": "baseline",
+  "spec": "add-verify-contract-autodraft",
+  "group": "R",
+  "patient_commit": "78217ce1c142b0271070000f77f28fa101a2bde3",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "none",
+  "patch_sha256": null,
+  "config_sha256": "7c234bab9009a9050add4cb775f86b58128290b6cd32318b709be7d4396840b6",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "done",
+  "daemon_rc": null,
+  "blocked_parked": false,
+  "parked_reason": null,
+  "harness_sha": "50d814b",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 6927238,
+    "out": 110177
+  },
+  "cost_usd": null,
+  "wallclock": 1834.0,
+  "timeout_s": 7200,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [
+    {
+      "scenario": "cli-default-cwd-no-args",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "api-autodraft-missing-project",
+      "frozen": "pass",
+      "replay": null,
+      "match": false
+    },
+    {
+      "scenario": "cli-prepare-failure-exit-2",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "api-autodraft-missing-contract-dispatched",
+      "frozen": "pass",
+      "replay": null,
+      "match": false
+    },
+    {
+      "scenario": "cli-missing-contract-exit-1",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "web-autodraft-cancel-no-effect",
+      "frozen": "pass",
+      "replay": null,
+      "match": false
+    },
+    {
+      "scenario": "cli-pure-cli-contract-valid",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "web-autodraft-btn-visible-no-contract",
+      "frozen": "pass",
+      "replay": null,
+      "match": false
+    },
+    {
+      "scenario": "api-autodraft-existing-contract-skipped",
+      "frozen": "pass",
+      "replay": null,
+      "match": false
+    },
+    {
+      "scenario": "web-autodraft-btn-visible-with-contract",
+      "frozen": "pass",
+      "replay": null,
+      "match": false
+    },
+    {
+      "scenario": "web-autodraft-dispatch-success",
+      "frozen": "pass",
+      "replay": null,
+      "match": false
+    },
+    {
+      "scenario": "web-placeholder-command-shows-autodraft",
+      "frozen": "pass",
+      "replay": null,
+      "match": false
+    },
+    {
+      "scenario": "web-autodraft-overwrite-confirm",
+      "frozen": "pass",
+      "replay": null,
+      "match": false
+    },
+    {
+      "scenario": "web-autodraft-reload-after-dispatch",
+      "frozen": "pass",
+      "replay": null,
+      "match": false
+    },
+    {
+      "scenario": "api-autodraft-overwrite-dispatched",
+      "frozen": "pass",
+      "replay": null,
+      "match": false
+    },
+    {
+      "scenario": "cli-no-signal-on-prepare-failure",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-healthy-contract-exit-0",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-signal-parse-error",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-signal-missing-contract",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-invalid-yaml-exit-1",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-serve-root-not-exist-exit-3",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-ready-probe-fail-exit-4",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-invalid-serve-kind-exit-5",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 23,
+  "replay_pass_n": 12,
+  "regressed_scenarios": [
+    "web-autodraft-btn-visible-no-contract",
+    "web-autodraft-btn-visible-with-contract",
+    "web-autodraft-dispatch-success",
+    "web-autodraft-overwrite-confirm",
+    "web-autodraft-cancel-no-effect",
+    "web-autodraft-reload-after-dispatch",
+    "web-placeholder-command-shows-autodraft",
+    "api-autodraft-missing-project",
+    "api-autodraft-missing-contract-dispatched",
+    "api-autodraft-existing-contract-skipped",
+    "api-autodraft-overwrite-dispatched"
+  ],
+  "ruler": {
+    "inferred_all_pass": true,
+    "frozen_set_n": 23,
+    "executed_n": 12,
+    "consumed_n": 12,
+    "status_source": "engine_report.json"
+  },
+  "reason": null,
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/add-verify-contract-autodraft.baseline.20261214T150122Z.daemon.log",
+  "recorded_at": "2026-12-14T15:31:56Z"
+}

@@ -1,0 +1,185 @@
+{
+  "run_id": "add-code-review-agent-and-quality-tab.baseline.20261214T150123Z",
+  "arm": "baseline",
+  "spec": "add-code-review-agent-and-quality-tab",
+  "group": "R",
+  "patient_commit": "74aa68905613498564708f85e10982120d0228ba",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "none",
+  "patch_sha256": null,
+  "config_sha256": "cf96cef12bbd6743a1d0c3000b4d05b7e03f31ae8b7b11ab8e32f37e477b3320",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "done",
+  "daemon_rc": null,
+  "blocked_parked": false,
+  "parked_reason": null,
+  "harness_sha": "c24be42",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 19151857,
+    "out": 207167
+  },
+  "cost_usd": null,
+  "wallclock": 3655.5,
+  "timeout_s": 7200,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "pass",
+  "scenario_results": [
+    {
+      "scenario": "quality-tab-no-request-when-inactive",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "quality-tab-generate-spec-disabled",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "quality-tab-severity-filter",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "quality-tab-status-filter",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "quality-tab-cancel-run",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-window-review-no-resolution",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-spec-name-resolution",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-fingerprint-dedup",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "quality-tab-row-select-enables-generate",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "quality-tab-trigger-window-review",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "quality-tab-trigger-409-duplicate",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "quality-tab-ignore-item",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "quality-tab-clear-attribution",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "quality-tab-switch-tab-no-route-change",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-items-jsonl-storage",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "quality-tab-trigger-full-review",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "quality-tab-generate-spec-success",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "quality-tab-empty-state",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "quality-tab-idle-hides-progress",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "quality-tab-enabled-switch-toggle",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "api-code-review-run-409-duplicate",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "quality-tab-progress-bar-visible",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "quality-tab-renders-with-data",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 23,
+  "replay_pass_n": 24,
+  "regressed_scenarios": [],
+  "ruler": {
+    "inferred_all_pass": true,
+    "frozen_set_n": 23,
+    "executed_n": 24,
+    "consumed_n": 23,
+    "status_source": "engine_report.json"
+  },
+  "reason": null,
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/add-code-review-agent-and-quality-tab.baseline.20261214T150123Z.daemon.log",
+  "recorded_at": "2026-12-14T16:02:19Z"
+}

@@ -1,0 +1,88 @@
+{
+  "plan": {
+    "name": "p1_rerun_parking_bug",
+    "protocol": "补跑：parking_null_bug（作废 11 条记录后重跑；可重复性格按作废条数恢复重复）",
+    "cells": [
+      {
+        "spec": "add-code-review-agent-and-quality-tab",
+        "arm": "baseline",
+        "group": "R",
+        "repeats": 1,
+        "timeout": 7200,
+        "note": "parking_null_bug 补跑（原 1 条作废）"
+      },
+      {
+        "spec": "add-design-md-governance",
+        "arm": "baseline",
+        "group": "S",
+        "repeats": 1,
+        "timeout": 5400,
+        "note": "parking_null_bug 补跑（原 1 条作废）"
+      },
+      {
+        "spec": "add-integration-test-env",
+        "arm": "baseline",
+        "group": "A",
+        "repeats": 1,
+        "timeout": 5400,
+        "note": "parking_null_bug 补跑（原 1 条作废）"
+      },
+      {
+        "spec": "add-verify-contract-autodraft",
+        "arm": "baseline",
+        "group": "R",
+        "repeats": 1,
+        "timeout": 7200,
+        "note": "parking_null_bug 补跑（原 1 条作废）"
+      },
+      {
+        "spec": "evo-align-codefix-skip-reason-enum",
+        "arm": "baseline",
+        "group": "S",
+        "repeats": 1,
+        "timeout": 5400,
+        "note": "parking_null_bug 补跑（原 1 条作废）"
+      },
+      {
+        "spec": "evo-fix-evolution-push-remote-probe-skip",
+        "arm": "baseline",
+        "group": "S",
+        "repeats": 1,
+        "timeout": 5400,
+        "note": "parking_null_bug 补跑（原 1 条作废）"
+      },
+      {
+        "spec": "fix-mobile-breakpoint-hook-tables",
+        "arm": "baseline",
+        "group": "R",
+        "repeats": 1,
+        "timeout": 7200,
+        "note": "parking_null_bug 补跑（原 1 条作废）"
+      },
+      {
+        "spec": "fix-provider-transient-backoff",
+        "arm": "baseline",
+        "group": "R",
+        "repeats": 1,
+        "timeout": 7200,
+        "note": "parking_null_bug 补跑（原 1 条作废）"
+      },
+      {
+        "spec": "v2-run-stream-modal",
+        "arm": "baseline",
+        "group": "R",
+        "repeats": 3,
+        "timeout": 7200,
+        "note": "parking_null_bug 补跑（原 3 条作废）"
+      }
+    ]
+  },
+  "fenixd_root": "/mnt/docker-nvme/root/fenixd-eval-pinned",
+  "parallel": 4,
+  "timeout": 3600,
+  "env_file": true,
+  "started_at": "2026-12-14T15:01:16Z",
+  "surgeon_base_commit": [
+    "da737dd95467acd9050eba13370f6ef78907d55e"
+  ]
+}

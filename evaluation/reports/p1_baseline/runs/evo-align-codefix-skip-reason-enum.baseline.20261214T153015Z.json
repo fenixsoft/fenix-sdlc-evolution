@@ -1,0 +1,107 @@
+{
+  "run_id": "evo-align-codefix-skip-reason-enum.baseline.20261214T153015Z",
+  "arm": "baseline",
+  "spec": "evo-align-codefix-skip-reason-enum",
+  "group": "S",
+  "patient_commit": "e252e6b09f5dd79f759384ba55656b3ec947dd09",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "none",
+  "patch_sha256": null,
+  "config_sha256": "c34dfacedabd960072d4f14754d517e905690a64c6c3be1fb1c0960ef999bf7e",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "done",
+  "daemon_rc": null,
+  "blocked_parked": false,
+  "parked_reason": null,
+  "harness_sha": "c24be42",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 4803179,
+    "out": 40625
+  },
+  "cost_usd": null,
+  "wallclock": 2674.7,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "pass",
+  "scenario_results": [
+    {
+      "scenario": "skipalign-guard-reset-release",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "skipalign-whitelist-prefix-hit",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "skipalign-split-rows-reason-composition",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "skipalign-unit-tests-whitelist",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "skipalign-ignored-ledger-roundtrip",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "skipalign-unit-tests-split",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "skipalign-unit-tests-zero-guard",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "skipalign-guard-zero-progress-pause",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "skipalign-offtarget-warning-observability",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "skipalign-template-contract-alignment",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 10,
+  "replay_pass_n": 10,
+  "regressed_scenarios": [],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 10,
+    "executed_n": 10,
+    "consumed_n": 10,
+    "status_source": "engine_report.json"
+  },
+  "reason": null,
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-align-codefix-skip-reason-enum.baseline.20261214T153015Z.daemon.log",
+  "recorded_at": "2026-12-14T16:14:49Z"
+}

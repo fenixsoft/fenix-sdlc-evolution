@@ -1,0 +1,57 @@
+{
+  "run_id": "add-integration-test-env.baseline.20261214T150126Z",
+  "arm": "baseline",
+  "spec": "add-integration-test-env",
+  "group": "A",
+  "patient_commit": "7f04567271f772e661de938b4aeabb7b0ad6189b",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "none",
+  "patch_sha256": null,
+  "config_sha256": "70f61f9739ac9e53c48b28e81def4260d739912d48f3395dd96a5383a93e4e2e",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "implementing",
+  "daemon_rc": null,
+  "blocked_parked": false,
+  "parked_reason": null,
+  "harness_sha": "c24be42",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": null,
+    "out": null
+  },
+  "cost_usd": null,
+  "wallclock": 5408.1,
+  "timeout_s": 5400,
+  "timed_out": true,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [],
+  "frozen_pass_n": 10,
+  "replay_pass_n": 0,
+  "regressed_scenarios": [
+    "it-delivery-syntax-gate",
+    "it-cli-arg-help-unknown",
+    "it-real-mode-missing-creds-fail-loud",
+    "it-image-build-dual-harness-cli",
+    "it-image-purity-no-framework-no-llm",
+    "it-env-file-auto-load-cred-gate",
+    "it-smoke-mode-full-green",
+    "it-artifacts-complete-contract",
+    "it-dual-round-independent-summary",
+    "it-plugin-repo-unreachable-fail-loud"
+  ],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 10,
+    "executed_n": 0,
+    "consumed_n": 0,
+    "status_source": null
+  },
+  "reason": "重放未产出验证报告（未达验证段）",
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/add-integration-test-env.baseline.20261214T150126Z.daemon.log",
+  "recorded_at": "2026-12-14T16:31:34Z"
+}

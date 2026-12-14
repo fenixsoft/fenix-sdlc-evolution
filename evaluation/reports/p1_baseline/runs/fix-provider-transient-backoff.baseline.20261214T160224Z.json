@@ -1,0 +1,143 @@
+{
+  "run_id": "fix-provider-transient-backoff.baseline.20261214T160224Z",
+  "arm": "baseline",
+  "spec": "fix-provider-transient-backoff",
+  "group": "R",
+  "patient_commit": "4948285406979c144347525eb2bfd226277423cf",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "none",
+  "patch_sha256": null,
+  "config_sha256": "72a767dbe0f16f4df65042a7673eb2065a85fba97d923f21a3a20f7d02a53667",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "done",
+  "daemon_rc": null,
+  "blocked_parked": false,
+  "parked_reason": null,
+  "harness_sha": "c24be42",
+  "error": null,
+  "rounds": 2,
+  "tokens": {
+    "in": 50244149,
+    "out": 223440
+  },
+  "cost_usd": null,
+  "wallclock": 4656.5,
+  "timeout_s": 7200,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "pass",
+  "scenario_results": [
+    {
+      "scenario": "cli-unit-tests-denoise",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-provider-circuit-global-fuse",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-runner-marker-injection",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-unit-tests-full-suite",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-dispatch-schedule-recovery",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "config-api-invalid-transient",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "config-api-transient-defaults",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "settings-transient-group-visible",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "settings-transient-edit-save",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-unit-tests-backoff-retry",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "docs-transient-config-section",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "settings-transient-validation",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-regression-test-suite",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "settings-transient-defaults",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "config-template-transient-keys",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-worktree-keep-for-reuse",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 16,
+  "replay_pass_n": 17,
+  "regressed_scenarios": [],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 16,
+    "executed_n": 17,
+    "consumed_n": 16,
+    "status_source": "engine_report.json"
+  },
+  "reason": null,
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/fix-provider-transient-backoff.baseline.20261214T160224Z.daemon.log",
+  "recorded_at": "2026-12-14T17:20:01Z"
+}

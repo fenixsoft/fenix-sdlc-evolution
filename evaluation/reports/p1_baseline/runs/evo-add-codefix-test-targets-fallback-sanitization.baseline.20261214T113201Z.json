@@ -1,0 +1,118 @@
+{
+  "run_id": "evo-add-codefix-test-targets-fallback-sanitization.baseline.20261214T113201Z",
+  "arm": "baseline",
+  "spec": "evo-add-codefix-test-targets-fallback-sanitization",
+  "group": "A",
+  "patient_commit": "703e3ffbe8343f14e04b3d21c2f180839aa752f9",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "none",
+  "patch_sha256": null,
+  "config_sha256": "637745ea344301360c57cc8cb26a832a15bd9c1232ea1baf6d975193c0c35b39",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "done",
+  "daemon_rc": null,
+  "blocked_parked": false,
+  "parked_reason": "escalated",
+  "harness_sha": "7230e62",
+  "error": "null",
+  "rounds": 1,
+  "tokens": {
+    "in": 3572314,
+    "out": 36814
+  },
+  "wallclock": 272.4,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "pass",
+  "scenario_results": [
+    {
+      "scenario": "safe-comment-form-noop-shell-exec",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "config-template-safety-guidance",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "regression-facade-end-to-end-sanitized",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "retry-round-sanitize-mapped-subset",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "delivered-new-test-groups-present",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "delivered-test-suite-green",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "targeted-path-behavior-unchanged",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "zero-migration-no-placeholder",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "sanitize-fallback-exits-str",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "sanitize-fallback-exits-list",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "verify-yaml-convention-committed",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "retry-round-sanitize-unmapped-full",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 12,
+  "replay_pass_n": 12,
+  "regressed_scenarios": [],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 12,
+    "executed_n": 12,
+    "consumed_n": 12,
+    "status_source": "engine_report.json"
+  },
+  "reason": null,
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-add-codefix-test-targets-fallback-sanitization.baseline.20261214T113201Z.daemon.log",
+  "recorded_at": "2026-12-14T11:36:33Z"
+}

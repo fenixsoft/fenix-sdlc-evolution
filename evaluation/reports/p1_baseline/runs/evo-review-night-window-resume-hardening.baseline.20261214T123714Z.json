@@ -1,0 +1,94 @@
+{
+  "run_id": "evo-review-night-window-resume-hardening.baseline.20261214T123714Z",
+  "arm": "baseline",
+  "spec": "evo-review-night-window-resume-hardening",
+  "group": "S",
+  "patient_commit": "45a843432d652d74c98a335142d20bc09bcab267",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "none",
+  "patch_sha256": null,
+  "config_sha256": "d9fa7cf44786baf9b9e49111be7e0f853c1ff219b982210f1bf155c5fd206523",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "done",
+  "daemon_rc": null,
+  "blocked_parked": false,
+  "parked_reason": "escalated",
+  "harness_sha": "4ff2bda",
+  "error": "null",
+  "rounds": 1,
+  "tokens": {
+    "in": 5629873,
+    "out": 79916
+  },
+  "wallclock": 1343.5,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "pass",
+  "scenario_results": [
+    {
+      "scenario": "resume-empty-remaining-skip-probe",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "night-defer-suite-max-estimator-green",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "night-quiet-keyword-contract-probe",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "night-window-defer-crossing-probe",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "night-resume-suite-anchor-redispatch-green",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "estimator-takes-max-not-mean-probe",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "scope-config-interface-compat-regression",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "anchor-resume-dispatch-probe",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 8,
+  "replay_pass_n": 8,
+  "regressed_scenarios": [],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 8,
+    "executed_n": 8,
+    "consumed_n": 8,
+    "status_source": "engine_report.json"
+  },
+  "reason": null,
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-review-night-window-resume-hardening.baseline.20261214T123714Z.daemon.log",
+  "recorded_at": "2026-12-14T12:59:37Z"
+}

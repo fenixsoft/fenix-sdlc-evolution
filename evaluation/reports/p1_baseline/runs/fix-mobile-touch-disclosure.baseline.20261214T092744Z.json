@@ -1,0 +1,140 @@
+{
+  "run_id": "fix-mobile-touch-disclosure.baseline.20261214T092744Z",
+  "arm": "baseline",
+  "spec": "fix-mobile-touch-disclosure",
+  "group": "R",
+  "patient_commit": "ceab36d1d4edd63ea34ec478ccdf3a7ed79ef08b",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "none",
+  "patch_sha256": null,
+  "config_sha256": "b5bccf0eb85b55b172e4dd406dd3f65222d6aa125ab00041cd5d27d387117470",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "done",
+  "daemon_rc": null,
+  "blocked_parked": false,
+  "error": "null",
+  "rounds": 1,
+  "tokens": {
+    "in": 18189374,
+    "out": 166900
+  },
+  "wallclock": 4206.2,
+  "timeout_s": 7200,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "pass",
+  "scenario_results": [
+    {
+      "scenario": "mobile-progress-completed",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "mobile-activities-expand-collapse",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "desktop-detail-breadcrumb-visible",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "desktop-progress-unchanged",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "mobile-touch-expand-conflict",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "mobile-activities-sse-refresh",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "mobile-touch-expand-pc",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "mobile-touch-expand-overview",
+      "frozen": "not-required",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "mobile-detail-tag-wrap",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "mobile-activities-long-summary-fold",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "mobile-detail-breadcrumb-hidden",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "mobile-activities-safety-info-visible",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "mobile-touch-expand-basic",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "mobile-touch-expand-detail-doc",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "mobile-activities-short-summary-no-fold",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "mobile-progress-incomplete",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 15,
+  "replay_pass_n": 16,
+  "regressed_scenarios": [],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 16,
+    "executed_n": 16,
+    "consumed_n": 16,
+    "status_source": "engine_report.json"
+  },
+  "reason": null,
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/fix-mobile-touch-disclosure.baseline.20261214T092744Z.daemon.log",
+  "recorded_at": "2026-12-14T10:37:50Z"
+}

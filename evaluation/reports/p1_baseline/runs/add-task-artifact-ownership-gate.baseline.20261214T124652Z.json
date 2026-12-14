@@ -1,0 +1,142 @@
+{
+  "run_id": "add-task-artifact-ownership-gate.baseline.20261214T124652Z",
+  "arm": "baseline",
+  "spec": "add-task-artifact-ownership-gate",
+  "group": "S",
+  "patient_commit": "0a0212504b25041287d2c1845cf3d1004c0640de",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "none",
+  "patch_sha256": null,
+  "config_sha256": "26a05837eccd8d9da26d15a549bba50725a5894104bb4bf98851db11508d9597",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "done",
+  "daemon_rc": null,
+  "blocked_parked": false,
+  "parked_reason": "escalated",
+  "harness_sha": "1d8b20b",
+  "error": "null",
+  "rounds": 1,
+  "tokens": {
+    "in": 6734147,
+    "out": 94829
+  },
+  "wallclock": 3855.6,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "pass",
+  "scenario_results": [
+    {
+      "scenario": "code-file-release",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "ownership-table-implementer-excluded",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "document-deliverables-synced",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "promotion-lint-e2e-correction-loop",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "hooks-same-source-evidence",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "bare-literal-release",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "zero-false-positive-regression",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "violation-message-prescription",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "empty-tasks-parseability",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "lane-comparison-matrix",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "ownership-table-core-artifacts",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "fail-open-safety",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "artifact-violation-matrix",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "lane-cross-comparison-behavior",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "artifact-violation-accident-anchor",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "edge-input-tolerance",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 16,
+  "replay_pass_n": 16,
+  "regressed_scenarios": [],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 16,
+    "executed_n": 16,
+    "consumed_n": 16,
+    "status_source": "engine_report.json"
+  },
+  "reason": null,
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/add-task-artifact-ownership-gate.baseline.20261214T124652Z.daemon.log",
+  "recorded_at": "2026-12-14T13:51:08Z"
+}

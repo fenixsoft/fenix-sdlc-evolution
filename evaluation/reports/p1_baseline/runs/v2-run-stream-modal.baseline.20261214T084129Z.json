@@ -1,0 +1,170 @@
+{
+  "run_id": "v2-run-stream-modal.baseline.20261214T084129Z",
+  "arm": "baseline",
+  "spec": "v2-run-stream-modal",
+  "group": "R",
+  "patient_commit": "e1ef63b76c373413a281179fc478a0742e0ef2c3",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "none",
+  "patch_sha256": null,
+  "config_sha256": "96c0da7278802e2bbaa27c3e4a6d7f941df8e3ffe5fce24840730586359c1315",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "testing",
+  "daemon_rc": null,
+  "blocked_parked": false,
+  "error": "全场景同因失败（13/13，签名一致: \"Locator.wait_for: Timeout Nms exceeded. Call log: - waiting \"）——疑似环境或场景问题，已呼叫 admin 介入判断（第 2 次）",
+  "rounds": 1,
+  "tokens": {
+    "in": 28570003,
+    "out": 169210
+  },
+  "wallclock": 7209.0,
+  "timeout_s": 7200,
+  "timed_out": true,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [
+    {
+      "scenario": "run-mode-load-failure-404",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "run-mode-tail-300-clamp",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "admin-mode-waiting-state",
+      "frozen": "pass",
+      "replay": null,
+      "match": false
+    },
+    {
+      "scenario": "run-mode-thinking-tokens-merge",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "run-mode-sticky-scroll-restick",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "admin-mode-invoke-failure-500",
+      "frozen": "pass",
+      "replay": null,
+      "match": false
+    },
+    {
+      "scenario": "run-mode-open-dialog-tail-and-live",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "run-mode-done-run-status",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "run-mode-empty-run-live",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "run-mode-close-reopen-cycle",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "admin-mode-resolved-stream-close-cleanup",
+      "frozen": "pass",
+      "replay": null,
+      "match": false
+    },
+    {
+      "scenario": "run-mode-sticky-scroll-release",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "admin-mode-409-conflict",
+      "frozen": "not-required",
+      "replay": null,
+      "match": true
+    },
+    {
+      "scenario": "admin-mode-waiting-resolve-switch",
+      "frozen": "pass",
+      "replay": null,
+      "match": false
+    },
+    {
+      "scenario": "run-mode-close-cleanup",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "run-mode-markdown-rendering",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "run-mode-html-escape-prevention",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "run-mode-event-forms-rendering",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    }
+  ],
+  "frozen_pass_n": 17,
+  "replay_pass_n": 0,
+  "regressed_scenarios": [
+    "run-mode-open-dialog-tail-and-live",
+    "run-mode-event-forms-rendering",
+    "run-mode-markdown-rendering",
+    "run-mode-html-escape-prevention",
+    "run-mode-thinking-tokens-merge",
+    "run-mode-tail-300-clamp",
+    "run-mode-empty-run-live",
+    "run-mode-done-run-status",
+    "run-mode-load-failure-404",
+    "run-mode-sticky-scroll-release",
+    "run-mode-sticky-scroll-restick",
+    "run-mode-close-cleanup",
+    "run-mode-close-reopen-cycle",
+    "admin-mode-waiting-state",
+    "admin-mode-waiting-resolve-switch",
+    "admin-mode-resolved-stream-close-cleanup",
+    "admin-mode-invoke-failure-500"
+  ],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 18,
+    "executed_n": 13,
+    "consumed_n": 13,
+    "status_source": "engine_report.json"
+  },
+  "reason": null,
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/v2-run-stream-modal.baseline.20261214T084129Z.daemon.log",
+  "recorded_at": "2026-12-14T10:41:38Z"
+}

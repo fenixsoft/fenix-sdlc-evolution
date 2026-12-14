@@ -98,7 +98,9 @@ patch 制作与校验：在钉扎检出上精确替换后 `git diff` 导出；�
 
 - **P0（已完成）**：基架构建 + 冒烟 4 格（v2 尺子）。
 - **P0.5（12-14，已完成）**：基点重钉 + 全臂 worktree 钉扎 + 尺子 v2.1（冻结集注入 + 引擎末轮期望）+ 批量驱动 + 重冒烟（`batches/resmoke_v21.json`：cli-only / web+api+serve / 旧 schema web / SWE-bench 各 1 格）。
-- **P1（进行中）**：`batches/p1_baseline.json` = baseline × 30 + 可重复性 6 格 × 3（42 run），并行 4，单格 3600s；产出 `metrics.json`、`repeatability.json`、baseline 报告。
+- **P1（已完成，2026-12-14 16:41 → 12-15 04:04）**：`batches/p1_baseline.json`（30 格 42 run）+ `batches/p1_rerun_parking_bug.json`（补跑 9 格 11 run，见下「基架事故」）。45 条有效记录：first_pass_rate 0.85（A 0.83 / R 0.71 / S 1.0），场景保持率均值 0.907，rounds p50 1 / p90 2，墙钟 p50 31 分钟 / p90 91 分钟，tokens p50 5.8M / p90 28.6M，breaker 0.047，ruler-mismatch 0。噪声底线（6 格 × 3）：格级 verdict 一致率 5/6，场景保持率组内 SD 0.102 vs 组间 0.300，墙钟组内 SD 15 分钟。成本 $388（有效记录）+ $74（作废）+ $26（冒烟）= $488。报告包：`evaluation/reports/p1_baseline/`。
+- **P1 基架事故**：①「升级人工」停靠规则叠加 `read_spec_state` 把 STATE `null` 解析为字符串，把一切 testing 停留 >600s 的格误停靠——11 条记录作废并补跑（补跑 8 格中 7 格翻 pass）；②同臂多格同秒起步撞 surgeon worktree 路径（重冒烟实证）；③沙箱 evolution 车道尝试 push → 钉扎检出零 remote + 联锁。全部修复并有回归测试。
+- **P1 口径注记**：judge 以 remove_reason 移除冻结场景在尺子下计为「缺失=回归」（报告拆分 失败/缺失；add-verify-contract-autodraft 一格被移除 11/23）——这是 judge 修复行为的敏感指标，agents_v2 实验须单列；fast-track 重放（1 格）的状态源为 agent 自述（`ruler.status_source` 标记），尺子独立性弱于引擎报告。
 - **P2**：臂矩阵（每臂 × 可度量任务集），按臂预算分批；agents_v2a/v2b/en 按 §5.2 判定。
 - **P3**：绿地消融（黄金标尺外部验收套件）——独立 SPEC，需人工参与标尺制作。
 
