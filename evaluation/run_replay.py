@@ -262,7 +262,10 @@ def prepare_surgeon(arm_name: str, arm: dict, sandbox: Path, fenixd_root: Path,
         # patch 型再叠加 git apply 补丁
         copy_root = SANDBOX_BASE / "_surgeon" / arm_name
         copy_root.mkdir(parents=True, exist_ok=True)
-        surgeon_copy = copy_root / time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+        # 目录名含患者名：全臂 worktree 钉扎后同臂多格并行（run_batch 并行 4），
+        # 秒级时间戳会撞同一路径——后到者 add 失败、其失败清理还会 rmtree 掉先到者
+        # 刚建好的检出（12-14 重冒烟实证：两格同秒起步双双失败）。同格永不并发，名即唯一。
+        surgeon_copy = copy_root / f"{sandbox.name}-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}"
         try:
             run_git(
                 ["worktree", "add", "--detach", str(surgeon_copy.resolve()),

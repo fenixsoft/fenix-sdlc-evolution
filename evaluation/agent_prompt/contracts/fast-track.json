@@ -1,0 +1,210 @@
+{
+  "agent": "fast-track.md",
+  "lines": 112,
+  "chars": 5876,
+  "placeholders": [
+    "{progress_path}",
+    "{scenarios_path}",
+    "{spec_dir}",
+    "{spec_name}"
+  ],
+  "placeholders_orphan": [],
+  "literals": [
+    {
+      "literal": "- [ ]",
+      "code_refs": 36,
+      "test_refs": 304,
+      "load_bearing": true
+    },
+    {
+      "literal": "- [x]",
+      "code_refs": 25,
+      "test_refs": 145,
+      "load_bearing": true
+    },
+    {
+      "literal": ".fenix-run-result.json",
+      "code_refs": 167,
+      "test_refs": 208,
+      "load_bearing": true
+    },
+    {
+      "literal": ".fenix/verify-progress/",
+      "code_refs": 103,
+      "test_refs": 50,
+      "load_bearing": true
+    },
+    {
+      "literal": "/root/fenixd/...",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "agents.impl_run_budget",
+      "code_refs": 38,
+      "test_refs": 6,
+      "load_bearing": true
+    },
+    {
+      "literal": "agents/planner-plan.md",
+      "code_refs": 6,
+      "test_refs": 3,
+      "load_bearing": true
+    },
+    {
+      "literal": "bin/run_full_suite.py --timeout 3600",
+      "code_refs": 1,
+      "test_refs": 0,
+      "load_bearing": true
+    },
+    {
+      "literal": "completed_tasks",
+      "code_refs": 57,
+      "test_refs": 175,
+      "load_bearing": true
+    },
+    {
+      "literal": "core/verify_engine/scenarios.py",
+      "code_refs": 6,
+      "test_refs": 0,
+      "load_bearing": true
+    },
+    {
+      "literal": "output-file",
+      "code_refs": 1,
+      "test_refs": 0,
+      "load_bearing": true
+    }
+  ],
+  "literals_load_bearing_n": 10,
+  "json_keys": [],
+  "test_locked": {
+    "files": [
+      "tests/test_agent_prompt_files.py"
+    ],
+    "assert_in": [
+      "## 项目附加提示词",
+      "**worktree 内**的 `.fenix/verify-progress/`",
+      "**步骤失败型场景必填清单（强制）**",
+      "- spec: stuck-spec",
+      "- 类型: manual-intervention",
+      ".fenix/verify-progress/demo/code-review.json",
+      "/login",
+      "/login 路径",
+      "BLOCKING BUG",
+      "MUST NOT 按字面验收出场景链",
+      "MUST 按下方「原地修复协议」申报",
+      "RESUME CHECKPOINT",
+      "TaskUpdate status=completed",
+      "completed_tasks",
+      "conflict_files",
+      "core/x.py:3",
+      "data-testid",
+      "demo",
+      "done=5（不要重置为 0）",
+      "fenix:sync:persisted-key",
+      "items",
+      "navigate URL 缺少源码出处",
+      "ocr 代码审查 findings 修复义务",
+      "rebuild",
+      "spec-review",
+      "spec/changes/demo",
+      "unfinished",
+      "verifier.md",
+      "一一对应",
+      "上一轮场景验收未通过",
+      "不是主树的同名目录",
+      "不视为冻结违规",
+      "产物硬门判为「报告缺失」",
+      "人工呼叫：检查 SPEC stuck-spec",
+      "从第 6 个场景开始",
+      "以 X {pb.ACCEPTANCE_DEVIATION_ANNOTATION}",
+      "以 X 替代验收",
+      "修复已裁决场景合法",
+      "只能由一个 TaskCreate 对应",
+      "唯一真相",
+      "场景文件缺陷路由",
+      "点击遍历被测应用的每个主要界面",
+      "禁止「先勾后做」",
+      "腾讯云 COS",
+      "自身项目附加生效",
+      "裁量权归你",
+      "误报",
+      "项目附加规则"
+    ],
+    "assert_not_in": [
+      ".fenix/verify-progress/demo/code-review.json",
+      "MUST NOT 尝试创建任务",
+      "RESUME CHECKPOINT",
+      "bin/ocr_review.py",
+      "code-review.json",
+      "ocr 代码审查 findings 修复义务",
+      "project",
+      "self_referencing",
+      "修复已裁决场景合法",
+      "场景文件缺陷路由",
+      "收尾代码质量审查",
+      "项目附加提示词"
+    ],
+    "assert_in_static": [
+      "**worktree 内**的 `.fenix/verify-progress/`",
+      "completed_tasks",
+      "data-testid",
+      "unfinished",
+      "一一对应",
+      "不是主树的同名目录",
+      "产物硬门判为「报告缺失」",
+      "禁止「先勾后做」"
+    ],
+    "assert_in_dynamic_only": [
+      "## 项目附加提示词",
+      "**步骤失败型场景必填清单（强制）**",
+      "- spec: stuck-spec",
+      "- 类型: manual-intervention",
+      ".fenix/verify-progress/demo/code-review.json",
+      "/login",
+      "/login 路径",
+      "BLOCKING BUG",
+      "MUST NOT 按字面验收出场景链",
+      "MUST 按下方「原地修复协议」申报",
+      "RESUME CHECKPOINT",
+      "TaskUpdate status=completed",
+      "conflict_files",
+      "core/x.py:3",
+      "demo",
+      "done=5（不要重置为 0）",
+      "fenix:sync:persisted-key",
+      "items",
+      "navigate URL 缺少源码出处",
+      "ocr 代码审查 findings 修复义务",
+      "rebuild",
+      "spec-review",
+      "spec/changes/demo",
+      "verifier.md",
+      "上一轮场景验收未通过",
+      "不视为冻结违规",
+      "人工呼叫：检查 SPEC stuck-spec",
+      "从第 6 个场景开始",
+      "以 X {pb.ACCEPTANCE_DEVIATION_ANNOTATION}",
+      "以 X 替代验收",
+      "修复已裁决场景合法",
+      "只能由一个 TaskCreate 对应",
+      "唯一真相",
+      "场景文件缺陷路由",
+      "点击遍历被测应用的每个主要界面",
+      "腾讯云 COS",
+      "自身项目附加生效",
+      "裁量权归你",
+      "误报",
+      "项目附加规则"
+    ]
+  },
+  "code_refs": [
+    "core/agent_runner/prompt_builder.py",
+    "core/dashboard/data/artifacts.py",
+    "core/fast_track_result.py"
+  ],
+  "spec_tags": [],
+  "provenance_lines": 0
+}

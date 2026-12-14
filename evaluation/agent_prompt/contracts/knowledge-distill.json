@@ -1,0 +1,204 @@
+{
+  "agent": "knowledge-distill.md",
+  "lines": 202,
+  "chars": 5567,
+  "placeholders": [],
+  "placeholders_orphan": [],
+  "literals": [
+    {
+      "literal": "../_domain.md",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "KNOWLEDGE_DISTILL_DONE",
+      "code_refs": 4,
+      "test_refs": 8,
+      "load_bearing": true
+    },
+    {
+      "literal": "[文本](路径)",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "_domain.md",
+      "code_refs": 31,
+      "test_refs": 38,
+      "load_bearing": true
+    },
+    {
+      "literal": "_inbox/",
+      "code_refs": 14,
+      "test_refs": 17,
+      "load_bearing": true
+    },
+    {
+      "literal": "adr/",
+      "code_refs": 49,
+      "test_refs": 25,
+      "load_bearing": true
+    },
+    {
+      "literal": "adr/index.md",
+      "code_refs": 28,
+      "test_refs": 6,
+      "load_bearing": true
+    },
+    {
+      "literal": "design.md",
+      "code_refs": 68,
+      "test_refs": 39,
+      "load_bearing": true
+    },
+    {
+      "literal": "domains/<域>/_domain.md",
+      "code_refs": 2,
+      "test_refs": 0,
+      "load_bearing": true
+    },
+    {
+      "literal": "domains/foo/_domain.md",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "done/",
+      "code_refs": 114,
+      "test_refs": 43,
+      "load_bearing": true
+    },
+    {
+      "literal": "index.md",
+      "code_refs": 55,
+      "test_refs": 43,
+      "load_bearing": true
+    },
+    {
+      "literal": "part=2",
+      "code_refs": 0,
+      "test_refs": 1,
+      "load_bearing": true
+    },
+    {
+      "literal": "proposal.md",
+      "code_refs": 50,
+      "test_refs": 111,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/archive/",
+      "code_refs": 69,
+      "test_refs": 101,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/archive/<名>",
+      "code_refs": 6,
+      "test_refs": 2,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/archive/<名>/",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "spec/changes/",
+      "code_refs": 250,
+      "test_refs": 211,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/changes/<SPEC名>/",
+      "code_refs": 0,
+      "test_refs": 1,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/changes/<名>",
+      "code_refs": 18,
+      "test_refs": 3,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/changes/<名>/",
+      "code_refs": 4,
+      "test_refs": 1,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/knowledge/",
+      "code_refs": 96,
+      "test_refs": 127,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/knowledge/README.md",
+      "code_refs": 2,
+      "test_refs": 0,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/knowledge/_inbox/",
+      "code_refs": 9,
+      "test_refs": 7,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/knowledge/adr/ADR-NNN-<标题>.md",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "spec/knowledge/domains/<域>/<能力>.md",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "spec/knowledge/index.md",
+      "code_refs": 0,
+      "test_refs": 2,
+      "load_bearing": true
+    },
+    {
+      "literal": "specs/",
+      "code_refs": 102,
+      "test_refs": 99,
+      "load_bearing": true
+    },
+    {
+      "literal": "specs/<capability>/spec.md",
+      "code_refs": 9,
+      "test_refs": 0,
+      "load_bearing": true
+    },
+    {
+      "literal": "validate_knowledge",
+      "code_refs": 43,
+      "test_refs": 104,
+      "load_bearing": true
+    }
+  ],
+  "literals_load_bearing_n": 24,
+  "json_keys": [],
+  "test_locked": {
+    "files": [],
+    "assert_in": [],
+    "assert_not_in": [],
+    "assert_in_static": [],
+    "assert_in_dynamic_only": []
+  },
+  "code_refs": [
+    "core/dashboard/routes/knowledge_routes.py",
+    "core/knowledge.py"
+  ],
+  "spec_tags": [],
+  "provenance_lines": 0
+}

@@ -1,0 +1,41 @@
+{
+  "agent": "knowledge-audit.md",
+  "lines": 32,
+  "chars": 762,
+  "placeholders": [],
+  "placeholders_orphan": [],
+  "literals": [
+    {
+      "literal": "agents/knowledge-distill.md",
+      "code_refs": 3,
+      "test_refs": 0,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/archive/<名>",
+      "code_refs": 6,
+      "test_refs": 2,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/knowledge/",
+      "code_refs": 96,
+      "test_refs": 127,
+      "load_bearing": true
+    }
+  ],
+  "literals_load_bearing_n": 3,
+  "json_keys": [],
+  "test_locked": {
+    "files": [],
+    "assert_in": [],
+    "assert_not_in": [],
+    "assert_in_static": [],
+    "assert_in_dynamic_only": []
+  },
+  "code_refs": [
+    "core/knowledge_audit.py"
+  ],
+  "spec_tags": [],
+  "provenance_lines": 0
+}

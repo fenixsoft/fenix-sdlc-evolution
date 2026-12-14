@@ -1,0 +1,271 @@
+{
+  "agent": "evolution.md",
+  "lines": 236,
+  "chars": 9846,
+  "placeholders": [
+    "{out_path}",
+    "{pending_entries}",
+    "{run_id}",
+    "{todo_sections}"
+  ],
+  "placeholders_orphan": [],
+  "literals": [
+    {
+      "literal": "- [ ] 1.1 ...",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "- [ ] <组号>.<序号> <任务>",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "- 影响：…",
+      "code_refs": 3,
+      "test_refs": 0,
+      "load_bearing": true
+    },
+    {
+      "literal": ".fenix/todo.md",
+      "code_refs": 47,
+      "test_refs": 42,
+      "load_bearing": true
+    },
+    {
+      "literal": ".fenix/verify-progress/<spec>/",
+      "code_refs": 66,
+      "test_refs": 23,
+      "load_bearing": true
+    },
+    {
+      "literal": ".spec.yaml",
+      "code_refs": 86,
+      "test_refs": 109,
+      "load_bearing": true
+    },
+    {
+      "literal": "<...>",
+      "code_refs": 5,
+      "test_refs": 2,
+      "load_bearing": true
+    },
+    {
+      "literal": "<DEGRADED>",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "<RUN_ID>",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "SPEC_OK",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "^[a-z0-9][a-z0-9-]*$",
+      "code_refs": 1,
+      "test_refs": 0,
+      "load_bearing": true
+    },
+    {
+      "literal": "a/b",
+      "code_refs": 19,
+      "test_refs": 43,
+      "load_bearing": true
+    },
+    {
+      "literal": "analysis_md",
+      "code_refs": 14,
+      "test_refs": 24,
+      "load_bearing": true
+    },
+    {
+      "literal": "core/deliverables.py",
+      "code_refs": 3,
+      "test_refs": 4,
+      "load_bearing": true
+    },
+    {
+      "literal": "draft_failed",
+      "code_refs": 78,
+      "test_refs": 39,
+      "load_bearing": true
+    },
+    {
+      "literal": "impacted_docs:",
+      "code_refs": 2,
+      "test_refs": 20,
+      "load_bearing": true
+    },
+    {
+      "literal": "knowledge_pages:",
+      "code_refs": 2,
+      "test_refs": 15,
+      "load_bearing": true
+    },
+    {
+      "literal": "ls spec/archive/ | tail -30",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "ls spec/changes/",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "planner-judge",
+      "code_refs": 103,
+      "test_refs": 246,
+      "load_bearing": true
+    },
+    {
+      "literal": "problem_exists",
+      "code_refs": 9,
+      "test_refs": 16,
+      "load_bearing": true
+    },
+    {
+      "literal": "python3 -m json.tool {out_path} > /dev/null && echo OK",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "report.json",
+      "code_refs": 248,
+      "test_refs": 163,
+      "load_bearing": true
+    },
+    {
+      "literal": "run_id",
+      "code_refs": 3024,
+      "test_refs": 2617,
+      "load_bearing": true
+    },
+    {
+      "literal": "scenarios.json",
+      "code_refs": 204,
+      "test_refs": 251,
+      "load_bearing": true
+    },
+    {
+      "literal": "skills/fenix-new",
+      "code_refs": 2,
+      "test_refs": 2,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/changes/",
+      "code_refs": 250,
+      "test_refs": 211,
+      "load_bearing": true
+    },
+    {
+      "literal": "suggestion_sound",
+      "code_refs": 9,
+      "test_refs": 16,
+      "load_bearing": true
+    },
+    {
+      "literal": "tasks_md",
+      "code_refs": 84,
+      "test_refs": 194,
+      "load_bearing": true
+    },
+    {
+      "literal": "test_scenarios.json",
+      "code_refs": 157,
+      "test_refs": 214,
+      "load_bearing": true
+    },
+    {
+      "literal": "{out_path}",
+      "code_refs": 21,
+      "test_refs": 14,
+      "load_bearing": true
+    },
+    {
+      "literal": "{out_path}.parts/",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "{out_path}.parts/<条目 id>.json",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "{run_id}",
+      "code_refs": 271,
+      "test_refs": 183,
+      "load_bearing": true
+    },
+    {
+      "literal": "{todo_sections}",
+      "code_refs": 2,
+      "test_refs": 0,
+      "load_bearing": true
+    }
+  ],
+  "literals_load_bearing_n": 25,
+  "json_keys": [
+    "analysis",
+    "analysis_md",
+    "capability",
+    "date_section",
+    "degraded",
+    "design_md",
+    "evidence",
+    "id",
+    "impact",
+    "items",
+    "name",
+    "problem_exists",
+    "project",
+    "proposal_md",
+    "rationale",
+    "run_id",
+    "section",
+    "spec",
+    "spec_md",
+    "suggestion",
+    "suggestion_sound",
+    "tasks_md",
+    "title",
+    "title_cn",
+    "verdict",
+    "worth_spec"
+  ],
+  "test_locked": {
+    "files": [
+      "tests/test_prompt_placeholder_scan.py"
+    ],
+    "assert_in": [],
+    "assert_not_in": [],
+    "assert_in_static": [],
+    "assert_in_dynamic_only": []
+  },
+  "code_refs": [
+    "core/agent_runner/maintenance_runs.py",
+    "core/agent_runner/prompt_builder.py",
+    "core/evolution.py",
+    "core/pm_engine/promotion.py",
+    "core/spec_naming.py"
+  ],
+  "spec_tags": [],
+  "provenance_lines": 0
+}

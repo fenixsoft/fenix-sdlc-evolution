@@ -1,0 +1,185 @@
+{
+  "agent": "knowledge-backfill.md",
+  "lines": 118,
+  "chars": 3580,
+  "placeholders": [],
+  "placeholders_orphan": [],
+  "literals": [
+    {
+      "literal": "<!-- knowledge: capability=<能力名> rev=<N> sources=spec/archive/<归档名>,...> -->",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "[<日期> <spec名>](spec/archive/<完整归档目录名>/)",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "_domain.md",
+      "code_refs": 31,
+      "test_refs": 38,
+      "load_bearing": true
+    },
+    {
+      "literal": "adr/",
+      "code_refs": 49,
+      "test_refs": 25,
+      "load_bearing": true
+    },
+    {
+      "literal": "adr/index.md",
+      "code_refs": 28,
+      "test_refs": 6,
+      "load_bearing": true
+    },
+    {
+      "literal": "agents/knowledge-distill.md",
+      "code_refs": 3,
+      "test_refs": 0,
+      "load_bearing": true
+    },
+    {
+      "literal": "dashboard-ux",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "date:",
+      "code_refs": 45,
+      "test_refs": 19,
+      "load_bearing": true
+    },
+    {
+      "literal": "design.md",
+      "code_refs": 68,
+      "test_refs": 39,
+      "load_bearing": true
+    },
+    {
+      "literal": "index.md",
+      "code_refs": 55,
+      "test_refs": 43,
+      "load_bearing": true
+    },
+    {
+      "literal": "proposal.md",
+      "code_refs": 50,
+      "test_refs": 111,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/archive/",
+      "code_refs": 69,
+      "test_refs": 101,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/archive/<名>",
+      "code_refs": 6,
+      "test_refs": 2,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/archive/<归档名>",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "spec/knowledge/",
+      "code_refs": 96,
+      "test_refs": 127,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/knowledge/adr/",
+      "code_refs": 2,
+      "test_refs": 10,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/knowledge/adr/ADR-NNN-<标题>.md",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "spec/knowledge/adr/index.md",
+      "code_refs": 0,
+      "test_refs": 4,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/knowledge/domains/<域>/<能力>.md",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "spec/knowledge/domains/<域>/_domain.md",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "spec/knowledge/index.md",
+      "code_refs": 0,
+      "test_refs": 2,
+      "load_bearing": true
+    },
+    {
+      "literal": "specs/<能力>/",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "specs/<能力>/spec.md",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "verify-pipeline",
+      "code_refs": 3,
+      "test_refs": 1,
+      "load_bearing": true
+    },
+    {
+      "literal": "{{DOMAIN_MAP_PATH}}",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "{{NOW_LOCAL}}",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "{{NOW_TZ}}",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    }
+  ],
+  "literals_load_bearing_n": 15,
+  "json_keys": [],
+  "test_locked": {
+    "files": [],
+    "assert_in": [],
+    "assert_not_in": [],
+    "assert_in_static": [],
+    "assert_in_dynamic_only": []
+  },
+  "code_refs": [
+    "core/knowledge_backfill.py"
+  ],
+  "spec_tags": [],
+  "provenance_lines": 0
+}

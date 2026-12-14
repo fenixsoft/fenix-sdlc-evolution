@@ -1,0 +1,505 @@
+{
+  "agent": "administrator.md",
+  "lines": 187,
+  "chars": 12437,
+  "placeholders": [
+    "{dash_script}",
+    "{description}",
+    "{disp_path}",
+    "{evidence}",
+    "{recommendation}",
+    "{severity}",
+    "{sig_spec}",
+    "{sig_type}"
+  ],
+  "placeholders_orphan": [],
+  "literals": [
+    {
+      "literal": "\"choice_payload\"",
+      "code_refs": 9,
+      "test_refs": 15,
+      "load_bearing": true
+    },
+    {
+      "literal": "\"suggested_choice\"",
+      "code_refs": 4,
+      "test_refs": 2,
+      "load_bearing": true
+    },
+    {
+      "literal": "..",
+      "code_refs": 1586,
+      "test_refs": 325,
+      "load_bearing": true
+    },
+    {
+      "literal": ".fenix/admin_alerts.json",
+      "code_refs": 11,
+      "test_refs": 3,
+      "load_bearing": true
+    },
+    {
+      "literal": ".fenix/config.yaml",
+      "code_refs": 43,
+      "test_refs": 62,
+      "load_bearing": true
+    },
+    {
+      "literal": ".fenix/verify.yaml",
+      "code_refs": 83,
+      "test_refs": 110,
+      "load_bearing": true
+    },
+    {
+      "literal": "/",
+      "code_refs": 54759,
+      "test_refs": 22394,
+      "load_bearing": true
+    },
+    {
+      "literal": "/tmp/fenix-verify-draft-<spec>.yaml",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "ADJUDICATION_CHOICES",
+      "code_refs": 10,
+      "test_refs": 16,
+      "load_bearing": true
+    },
+    {
+      "literal": "[build-system]",
+      "code_refs": 2,
+      "test_refs": 1,
+      "load_bearing": true
+    },
+    {
+      "literal": "[tool.poetry.scripts]",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "__tests__/",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "_scenarios_full.json",
+      "code_refs": 27,
+      "test_refs": 41,
+      "load_bearing": true
+    },
+    {
+      "literal": "actions_taken",
+      "code_refs": 58,
+      "test_refs": 136,
+      "load_bearing": true
+    },
+    {
+      "literal": "bin/fenix_verify_contract.py <项目根>",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "build/",
+      "code_refs": 230,
+      "test_refs": 10,
+      "load_bearing": true
+    },
+    {
+      "literal": "build_artifact_paths",
+      "code_refs": 105,
+      "test_refs": 73,
+      "load_bearing": true
+    },
+    {
+      "literal": "build_artifact_paths_missing",
+      "code_refs": 22,
+      "test_refs": 29,
+      "load_bearing": true
+    },
+    {
+      "literal": "chain_choices",
+      "code_refs": 11,
+      "test_refs": 4,
+      "load_bearing": true
+    },
+    {
+      "literal": "choice_payload",
+      "code_refs": 26,
+      "test_refs": 46,
+      "load_bearing": true
+    },
+    {
+      "literal": "core/dashboard/data/adjudication_choices.py",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "core/dashboard/static/",
+      "code_refs": 16,
+      "test_refs": 142,
+      "load_bearing": true
+    },
+    {
+      "literal": "core/dashboard/static/dist/",
+      "code_refs": 9,
+      "test_refs": 48,
+      "load_bearing": true
+    },
+    {
+      "literal": "core/verify_contract.py",
+      "code_refs": 10,
+      "test_refs": 1,
+      "load_bearing": true
+    },
+    {
+      "literal": "dist/",
+      "code_refs": 151,
+      "test_refs": 235,
+      "load_bearing": true
+    },
+    {
+      "literal": "escalate=true",
+      "code_refs": 9,
+      "test_refs": 11,
+      "load_bearing": true
+    },
+    {
+      "literal": "force_advance",
+      "code_refs": 28,
+      "test_refs": 52,
+      "load_bearing": true
+    },
+    {
+      "literal": "freeze_stop_loss",
+      "code_refs": 8,
+      "test_refs": 5,
+      "load_bearing": true
+    },
+    {
+      "literal": "git add .fenix/config.yaml && git commit -m \"[fenix] admin: 起草构建产物路径配置 <spec>\"",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "git add .fenix/verify.yaml && git commit -m \"[fenix] admin: 起草验证契约 <spec>\"",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "go.mod",
+      "code_refs": 8,
+      "test_refs": 2,
+      "load_bearing": true
+    },
+    {
+      "literal": "grant_env_exemption",
+      "code_refs": 25,
+      "test_refs": 29,
+      "load_bearing": true
+    },
+    {
+      "literal": "has_build_artifacts",
+      "code_refs": 108,
+      "test_refs": 65,
+      "load_bearing": true
+    },
+    {
+      "literal": "has_build_artifacts=false",
+      "code_refs": 9,
+      "test_refs": 5,
+      "load_bearing": true
+    },
+    {
+      "literal": "index.html",
+      "code_refs": 57,
+      "test_refs": 236,
+      "load_bearing": true
+    },
+    {
+      "literal": "jest-junit",
+      "code_refs": 9,
+      "test_refs": 0,
+      "load_bearing": true
+    },
+    {
+      "literal": "load_verify_contract",
+      "code_refs": 75,
+      "test_refs": 47,
+      "load_bearing": true
+    },
+    {
+      "literal": "out/",
+      "code_refs": 125,
+      "test_refs": 14,
+      "load_bearing": true
+    },
+    {
+      "literal": "output: .fenix/regression/junit.xml",
+      "code_refs": 2,
+      "test_refs": 2,
+      "load_bearing": true
+    },
+    {
+      "literal": "package.json",
+      "code_refs": 71,
+      "test_refs": 78,
+      "load_bearing": true
+    },
+    {
+      "literal": "pom.xml",
+      "code_refs": 7,
+      "test_refs": 2,
+      "load_bearing": true
+    },
+    {
+      "literal": "project.type",
+      "code_refs": 6,
+      "test_refs": 4,
+      "load_bearing": true
+    },
+    {
+      "literal": "public/",
+      "code_refs": 3,
+      "test_refs": 0,
+      "load_bearing": true
+    },
+    {
+      "literal": "pyproject.toml",
+      "code_refs": 22,
+      "test_refs": 6,
+      "load_bearing": true
+    },
+    {
+      "literal": "python3 -m pytest tests/ -q --junit-xml=.fenix/regression/junit.xml",
+      "code_refs": 2,
+      "test_refs": 12,
+      "load_bearing": true
+    },
+    {
+      "literal": "python3 bin/fenix_detect_artifacts.py <项目根>",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "python3 bin/fenix_verify_contract.py <项目根>",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "raise_budget",
+      "code_refs": 25,
+      "test_refs": 14,
+      "load_bearing": true
+    },
+    {
+      "literal": "release-*.zip",
+      "code_refs": 12,
+      "test_refs": 0,
+      "load_bearing": true
+    },
+    {
+      "literal": "requirements*.txt",
+      "code_refs": 6,
+      "test_refs": 4,
+      "load_bearing": true
+    },
+    {
+      "literal": "revise_reproposal",
+      "code_refs": 6,
+      "test_refs": 2,
+      "load_bearing": true
+    },
+    {
+      "literal": "scripts.dev",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "scripts.start",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "scripts.test",
+      "code_refs": 6,
+      "test_refs": 2,
+      "load_bearing": true
+    },
+    {
+      "literal": "skip_review_gate",
+      "code_refs": 20,
+      "test_refs": 14,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/knowledge/",
+      "code_refs": 96,
+      "test_refs": 127,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/knowledge/domains/<域>/_domain.md",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "spec/knowledge/index.md",
+      "code_refs": 0,
+      "test_refs": 2,
+      "load_bearing": true
+    },
+    {
+      "literal": "src/**/*.test.*",
+      "code_refs": 1,
+      "test_refs": 0,
+      "load_bearing": true
+    },
+    {
+      "literal": "static/",
+      "code_refs": 34,
+      "test_refs": 148,
+      "load_bearing": true
+    },
+    {
+      "literal": "target/",
+      "code_refs": 15,
+      "test_refs": 5,
+      "load_bearing": true
+    },
+    {
+      "literal": "test_scenarios.json",
+      "code_refs": 157,
+      "test_refs": 214,
+      "load_bearing": true
+    },
+    {
+      "literal": "tests/",
+      "code_refs": 283,
+      "test_refs": 678,
+      "load_bearing": true
+    },
+    {
+      "literal": "timeout_seconds",
+      "code_refs": 130,
+      "test_refs": 144,
+      "load_bearing": true
+    },
+    {
+      "literal": "untrack_stray_wip",
+      "code_refs": 35,
+      "test_refs": 30,
+      "load_bearing": true
+    },
+    {
+      "literal": "validate_build_artifact_paths",
+      "code_refs": 21,
+      "test_refs": 0,
+      "load_bearing": true
+    },
+    {
+      "literal": "verify_contract_missing",
+      "code_refs": 55,
+      "test_refs": 87,
+      "load_bearing": true
+    },
+    {
+      "literal": "verify_regression_missing",
+      "code_refs": 26,
+      "test_refs": 61,
+      "load_bearing": true
+    },
+    {
+      "literal": "worktree.build_artifact_paths",
+      "code_refs": 13,
+      "test_refs": 2,
+      "load_bearing": true
+    },
+    {
+      "literal": "worktree.has_build_artifacts",
+      "code_refs": 21,
+      "test_refs": 9,
+      "load_bearing": true
+    },
+    {
+      "literal": "worktree:",
+      "code_refs": 42,
+      "test_refs": 9,
+      "load_bearing": true
+    }
+  ],
+  "literals_load_bearing_n": 59,
+  "json_keys": [],
+  "test_locked": {
+    "files": [
+      "tests/test_admin_prompt_choice_payload_contract.py"
+    ],
+    "assert_in": [
+      "\"choice_id\": \"revise_scenario_reverify\"",
+      "\"choice_payload\"",
+      "\"choice_payload\":",
+      "\"fixture_files\"",
+      "\"reason\"",
+      "\"scenarios\"",
+      "MUST NOT",
+      "_scenarios_full.json",
+      "choice_payload",
+      "fail-closed",
+      "revise_scenario_reverify",
+      "test_scenarios.json",
+      "回填复辟",
+      "夹具",
+      "成对",
+      "直接编辑"
+    ],
+    "assert_not_in": [],
+    "assert_in_static": [
+      "\"choice_id\": \"revise_scenario_reverify\"",
+      "\"choice_payload\"",
+      "\"choice_payload\":",
+      "\"fixture_files\"",
+      "\"reason\"",
+      "\"scenarios\"",
+      "MUST NOT",
+      "_scenarios_full.json",
+      "choice_payload",
+      "fail-closed",
+      "revise_scenario_reverify",
+      "test_scenarios.json",
+      "回填复辟",
+      "夹具",
+      "成对",
+      "直接编辑"
+    ],
+    "assert_in_dynamic_only": []
+  },
+  "code_refs": [
+    "core/admin_monitor.py",
+    "core/agent_runner/maintenance_runs.py",
+    "core/agent_runner/prompt_builder.py",
+    "core/code_fix.py",
+    "core/dashboard/routes/regression_routes.py",
+    "core/worktree_manager/stray_wip.py"
+  ],
+  "spec_tags": [
+    "add-escalation-chain-admin-arbiter",
+    "add-human-adjudication-choices",
+    "add-test-regression-tab",
+    "evo-recurring-stray-remediation",
+    "fix-admin-choice-payload-and-scenario-pairing"
+  ],
+  "provenance_lines": 5
+}

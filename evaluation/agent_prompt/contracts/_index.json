@@ -1,0 +1,422 @@
+{
+  "generated_at": "2026-12-14T07:14:41Z",
+  "fenixd_root": "/mnt/docker-nvme/root/fenixd-eval-pinned",
+  "agents_dir": "/mnt/docker-nvme/root/fenixd-eval-pinned/agents",
+  "placeholder_whitelist": [
+    "{chain_choices}",
+    "{chain_trail}",
+    "{daily_summary}",
+    "{dash_script}",
+    "{description}",
+    "{disp_path}",
+    "{disposition_mode_section}",
+    "{dispute_input_path}",
+    "{dispute_result_path}",
+    "{evidence}",
+    "{handoff_reason}",
+    "{harness_notes}",
+    "{items}",
+    "{judge_attribution_path}",
+    "{key}",
+    "{manifest}",
+    "{out_path}",
+    "{pending_entries}",
+    "{prev_review_rejection}",
+    "{progress_path}",
+    "{project_root}",
+    "{recommendation}",
+    "{repo_concurrency}",
+    "{report_path}",
+    "{result_path}",
+    "{review_date}",
+    "{review_window}",
+    "{run_id}",
+    "{scenarios_path}",
+    "{severity}",
+    "{sig_spec}",
+    "{sig_type}",
+    "{spec_dir}",
+    "{spec_name}",
+    "{todo_entries}",
+    "{todo_md_content}",
+    "{todo_sections}",
+    "{total_files}",
+    "{type_key}",
+    "{wave_cap}",
+    "{worktree}",
+    "{writable_surface_note}"
+  ],
+  "agents": [
+    {
+      "agent": "administrator.md",
+      "lines": 187,
+      "chars": 12437,
+      "literals_load_bearing_n": 59,
+      "placeholders_orphan": [],
+      "code_refs": [
+        "core/admin_monitor.py",
+        "core/agent_runner/maintenance_runs.py",
+        "core/agent_runner/prompt_builder.py",
+        "core/code_fix.py",
+        "core/dashboard/routes/regression_routes.py",
+        "core/worktree_manager/stray_wip.py"
+      ],
+      "spec_tags": [
+        "add-escalation-chain-admin-arbiter",
+        "add-human-adjudication-choices",
+        "add-test-regression-tab",
+        "evo-recurring-stray-remediation",
+        "fix-admin-choice-payload-and-scenario-pairing"
+      ],
+      "placeholders_n": 8,
+      "literals_n": 71,
+      "json_keys_n": 0,
+      "test_locked_in_n": 16,
+      "test_locked_static_n": 16,
+      "test_locked_files_n": 1,
+      "provenance_lines": 5
+    },
+    {
+      "agent": "arbiter.md",
+      "lines": 118,
+      "chars": 7204,
+      "literals_load_bearing_n": 22,
+      "placeholders_orphan": [],
+      "code_refs": [
+        "core/agent_runner/maintenance_runs.py",
+        "core/agent_runner/prompt_builder.py",
+        "core/pm_engine/arbiter.py",
+        "core/pm_engine/arbiter_blacklist.py"
+      ],
+      "spec_tags": [
+        "add-escalation-chain-admin-arbiter"
+      ],
+      "placeholders_n": 13,
+      "literals_n": 24,
+      "json_keys_n": 33,
+      "test_locked_in_n": 44,
+      "test_locked_static_n": 20,
+      "test_locked_files_n": 2,
+      "provenance_lines": 2
+    },
+    {
+      "agent": "code-fix.md",
+      "lines": 144,
+      "chars": 9269,
+      "literals_load_bearing_n": 25,
+      "placeholders_orphan": [],
+      "code_refs": [
+        "core/agent_runner/maintenance_runs.py",
+        "core/agent_runner/prompt_builder.py",
+        "core/code_fix.py",
+        "core/dashboard/static/tests/ivModalScenarioList.test.mjs",
+        "core/pm_engine/verification/fastlane.py"
+      ],
+      "spec_tags": [
+        "evo-add-code-review-429-fanout-throttle"
+      ],
+      "placeholders_n": 4,
+      "literals_n": 27,
+      "json_keys_n": 5,
+      "test_locked_in_n": 196,
+      "test_locked_static_n": 80,
+      "test_locked_files_n": 7,
+      "provenance_lines": 1
+    },
+    {
+      "agent": "code-review.md",
+      "lines": 160,
+      "chars": 9917,
+      "literals_load_bearing_n": 15,
+      "placeholders_orphan": [],
+      "code_refs": [
+        "core/admin_monitor.py",
+        "core/agent_runner/maintenance_runs.py",
+        "core/agent_runner/prompt_builder.py",
+        "core/code_review.py",
+        "core/dashboard/static/src/pages/projects/components/QualityTab.tsx"
+      ],
+      "spec_tags": [
+        "add-code-review-agent-and-quality-tab",
+        "add-code-review-concurrency-and-429-resilience",
+        "evo-add-code-review-429-fanout-throttle",
+        "evo-code-review-subagent-429-throttle",
+        "evo-code-review-writeoff-coverage-enforcement"
+      ],
+      "placeholders_n": 6,
+      "literals_n": 19,
+      "json_keys_n": 9,
+      "test_locked_in_n": 85,
+      "test_locked_static_n": 29,
+      "test_locked_files_n": 2,
+      "provenance_lines": 5
+    },
+    {
+      "agent": "dispute-judge.md",
+      "lines": 59,
+      "chars": 2138,
+      "literals_load_bearing_n": 8,
+      "placeholders_orphan": [],
+      "code_refs": [
+        "core/agent_runner/prompt_builder.py"
+      ],
+      "spec_tags": [],
+      "placeholders_n": 4,
+      "literals_n": 8,
+      "json_keys_n": 7,
+      "test_locked_in_n": 28,
+      "test_locked_static_n": 6,
+      "test_locked_files_n": 1,
+      "provenance_lines": 0
+    },
+    {
+      "agent": "evolution.md",
+      "lines": 236,
+      "chars": 9846,
+      "literals_load_bearing_n": 25,
+      "placeholders_orphan": [],
+      "code_refs": [
+        "core/agent_runner/maintenance_runs.py",
+        "core/agent_runner/prompt_builder.py",
+        "core/evolution.py",
+        "core/pm_engine/promotion.py",
+        "core/spec_naming.py"
+      ],
+      "spec_tags": [],
+      "placeholders_n": 4,
+      "literals_n": 35,
+      "json_keys_n": 26,
+      "test_locked_in_n": 0,
+      "test_locked_static_n": 0,
+      "test_locked_files_n": 1,
+      "provenance_lines": 0
+    },
+    {
+      "agent": "fast-track.md",
+      "lines": 112,
+      "chars": 5876,
+      "literals_load_bearing_n": 10,
+      "placeholders_orphan": [],
+      "code_refs": [
+        "core/agent_runner/prompt_builder.py",
+        "core/dashboard/data/artifacts.py",
+        "core/fast_track_result.py"
+      ],
+      "spec_tags": [],
+      "placeholders_n": 4,
+      "literals_n": 11,
+      "json_keys_n": 0,
+      "test_locked_in_n": 48,
+      "test_locked_static_n": 8,
+      "test_locked_files_n": 1,
+      "provenance_lines": 0
+    },
+    {
+      "agent": "implementer.md",
+      "lines": 119,
+      "chars": 7263,
+      "literals_load_bearing_n": 18,
+      "placeholders_orphan": [],
+      "code_refs": [
+        "core/agent_runner/prompt_builder.py",
+        "core/pm_engine/family.py",
+        "core/self_update_apply.py"
+      ],
+      "spec_tags": [
+        "fix-run-hang-amplification"
+      ],
+      "placeholders_n": 3,
+      "literals_n": 21,
+      "json_keys_n": 0,
+      "test_locked_in_n": 127,
+      "test_locked_static_n": 46,
+      "test_locked_files_n": 6,
+      "provenance_lines": 1
+    },
+    {
+      "agent": "knowledge-audit.md",
+      "lines": 32,
+      "chars": 762,
+      "literals_load_bearing_n": 3,
+      "placeholders_orphan": [],
+      "code_refs": [
+        "core/knowledge_audit.py"
+      ],
+      "spec_tags": [],
+      "placeholders_n": 0,
+      "literals_n": 3,
+      "json_keys_n": 0,
+      "test_locked_in_n": 0,
+      "test_locked_static_n": 0,
+      "test_locked_files_n": 0,
+      "provenance_lines": 0
+    },
+    {
+      "agent": "knowledge-backfill.md",
+      "lines": 118,
+      "chars": 3580,
+      "literals_load_bearing_n": 15,
+      "placeholders_orphan": [],
+      "code_refs": [
+        "core/knowledge_backfill.py"
+      ],
+      "spec_tags": [],
+      "placeholders_n": 0,
+      "literals_n": 27,
+      "json_keys_n": 0,
+      "test_locked_in_n": 0,
+      "test_locked_static_n": 0,
+      "test_locked_files_n": 0,
+      "provenance_lines": 0
+    },
+    {
+      "agent": "knowledge-distill.md",
+      "lines": 202,
+      "chars": 5567,
+      "literals_load_bearing_n": 24,
+      "placeholders_orphan": [],
+      "code_refs": [
+        "core/dashboard/routes/knowledge_routes.py",
+        "core/knowledge.py"
+      ],
+      "spec_tags": [],
+      "placeholders_n": 0,
+      "literals_n": 30,
+      "json_keys_n": 0,
+      "test_locked_in_n": 0,
+      "test_locked_static_n": 0,
+      "test_locked_files_n": 0,
+      "provenance_lines": 0
+    },
+    {
+      "agent": "knowledge-prehistoric.md",
+      "lines": 73,
+      "chars": 2224,
+      "literals_load_bearing_n": 5,
+      "placeholders_orphan": [],
+      "code_refs": [
+        "core/knowledge_backfill.py"
+      ],
+      "spec_tags": [],
+      "placeholders_n": 0,
+      "literals_n": 11,
+      "json_keys_n": 3,
+      "test_locked_in_n": 0,
+      "test_locked_static_n": 0,
+      "test_locked_files_n": 0,
+      "provenance_lines": 0
+    },
+    {
+      "agent": "planner-judge.md",
+      "lines": 165,
+      "chars": 10268,
+      "literals_load_bearing_n": 27,
+      "placeholders_orphan": [],
+      "code_refs": [
+        "core/agent_runner/prompt_builder.py",
+        "core/pm_engine/verification/pipeline.py",
+        "core/verdict_check.py"
+      ],
+      "spec_tags": [
+        "add-interaction-contract-and-per-assert-triage",
+        "add-judge-incremental-attribution",
+        "evo-env-attribution-evidence-gate",
+        "fix-verdict-dedup-resynthesis"
+      ],
+      "placeholders_n": 4,
+      "literals_n": 28,
+      "json_keys_n": 19,
+      "test_locked_in_n": 94,
+      "test_locked_static_n": 31,
+      "test_locked_files_n": 7,
+      "provenance_lines": 5
+    },
+    {
+      "agent": "planner-plan.md",
+      "lines": 155,
+      "chars": 10057,
+      "literals_load_bearing_n": 26,
+      "placeholders_orphan": [],
+      "code_refs": [
+        "core/agent_runner/prompt_builder.py",
+        "core/dashboard/data/spec_docs.py",
+        "core/verdict_check.py",
+        "core/verify_engine/scenarios.py"
+      ],
+      "spec_tags": [
+        "add-alert-self-heal-marking",
+        "add-verify-multi-kind-runner",
+        "fix-mobile-touch-disclosure"
+      ],
+      "placeholders_n": 4,
+      "literals_n": 32,
+      "json_keys_n": 0,
+      "test_locked_in_n": 103,
+      "test_locked_static_n": 28,
+      "test_locked_files_n": 6,
+      "provenance_lines": 3
+    },
+    {
+      "agent": "self-review.md",
+      "lines": 76,
+      "chars": 4639,
+      "literals_load_bearing_n": 7,
+      "placeholders_orphan": [],
+      "code_refs": [
+        "core/agent_runner/maintenance_runs.py",
+        "core/agent_runner/prompt_builder.py"
+      ],
+      "spec_tags": [
+        "add-daily-self-review"
+      ],
+      "placeholders_n": 5,
+      "literals_n": 8,
+      "json_keys_n": 0,
+      "test_locked_in_n": 7,
+      "test_locked_static_n": 5,
+      "test_locked_files_n": 1,
+      "provenance_lines": 1
+    },
+    {
+      "agent": "spec-review.md",
+      "lines": 163,
+      "chars": 7447,
+      "literals_load_bearing_n": 12,
+      "placeholders_orphan": [],
+      "code_refs": [
+        "core/agent_runner/prompt_builder.py"
+      ],
+      "spec_tags": [
+        "fix-agent-lane-efficiency"
+      ],
+      "placeholders_n": 4,
+      "literals_n": 16,
+      "json_keys_n": 0,
+      "test_locked_in_n": 74,
+      "test_locked_static_n": 8,
+      "test_locked_files_n": 4,
+      "provenance_lines": 2
+    },
+    {
+      "agent": "verifier.md",
+      "lines": 71,
+      "chars": 3252,
+      "literals_load_bearing_n": 0,
+      "placeholders_orphan": [],
+      "code_refs": [
+        "core/agent_runner/prompt_builder.py",
+        "core/dashboard/data/artifacts.py",
+        "core/dashboard/static/src/pages/settings/components/PromptsPanel.tsx",
+        "core/self_update_apply.py"
+      ],
+      "spec_tags": [],
+      "placeholders_n": 6,
+      "literals_n": 2,
+      "json_keys_n": 0,
+      "test_locked_in_n": 103,
+      "test_locked_static_n": 16,
+      "test_locked_files_n": 5,
+      "provenance_lines": 0
+    }
+  ]
+}

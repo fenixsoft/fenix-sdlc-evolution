@@ -1,0 +1,93 @@
+{
+  "agent": "knowledge-prehistoric.md",
+  "lines": 73,
+  "chars": 2224,
+  "placeholders": [],
+  "placeholders_orphan": [],
+  "literals": [
+    {
+      "literal": "- {{UNTIL_DATE}} 史前复原（git:{{FIRST_REF}}-..{{UNTIL_DATE}}） — 迁移期已存在的基础规则",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "_domain.md",
+      "code_refs": 31,
+      "test_refs": 38,
+      "load_bearing": true
+    },
+    {
+      "literal": "core/",
+      "code_refs": 690,
+      "test_refs": 1391,
+      "load_bearing": true
+    },
+    {
+      "literal": "git:{{FIRST_REF}}-..{{UNTIL_DATE}}",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "spec/knowledge/",
+      "code_refs": 96,
+      "test_refs": 127,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/knowledge/domains/",
+      "code_refs": 8,
+      "test_refs": 92,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/knowledge/domains/<域>/<能力>.md",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "spec/knowledge/index.md",
+      "code_refs": 0,
+      "test_refs": 2,
+      "load_bearing": true
+    },
+    {
+      "literal": "{{NOW_LOCAL}}",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "{{NOW_TZ}}",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "{{PREHISTORIC_JSON_PATH}}",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    }
+  ],
+  "literals_load_bearing_n": 5,
+  "json_keys": [
+    "baseline",
+    "capability",
+    "domain"
+  ],
+  "test_locked": {
+    "files": [],
+    "assert_in": [],
+    "assert_not_in": [],
+    "assert_in_static": [],
+    "assert_in_dynamic_only": []
+  },
+  "code_refs": [
+    "core/knowledge_backfill.py"
+  ],
+  "spec_tags": [],
+  "provenance_lines": 0
+}

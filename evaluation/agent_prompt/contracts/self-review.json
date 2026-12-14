@@ -1,0 +1,99 @@
+{
+  "agent": "self-review.md",
+  "lines": 76,
+  "chars": 4639,
+  "placeholders": [
+    "{daily_summary}",
+    "{out_path}",
+    "{review_date}",
+    "{todo_entries}",
+    "{todo_md_content}"
+  ],
+  "placeholders_orphan": [],
+  "literals": [
+    {
+      "literal": "5/7",
+      "code_refs": 3,
+      "test_refs": 2,
+      "load_bearing": true
+    },
+    {
+      "literal": "Exit 143/-9",
+      "code_refs": 2,
+      "test_refs": 0,
+      "load_bearing": true
+    },
+    {
+      "literal": "a/b",
+      "code_refs": 19,
+      "test_refs": 43,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/archive/",
+      "code_refs": 69,
+      "test_refs": 101,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/changes/",
+      "code_refs": 250,
+      "test_refs": 211,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/knowledge/",
+      "code_refs": 96,
+      "test_refs": 127,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/knowledge/domains/<域>/_domain.md",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "spec/knowledge/index.md",
+      "code_refs": 0,
+      "test_refs": 2,
+      "load_bearing": true
+    }
+  ],
+  "literals_load_bearing_n": 7,
+  "json_keys": [],
+  "test_locked": {
+    "files": [
+      "tests/test_self_review_timeseries_discipline.py"
+    ],
+    "assert_in": [
+      "**{TITLE_ATTRIBUTION}**",
+      "**{TITLE_TIMESERIES}**",
+      "原始汇总行",
+      "未核实",
+      "档案重算",
+      "每晚原始数字与口径",
+      "转引"
+    ],
+    "assert_not_in": [],
+    "assert_in_static": [
+      "原始汇总行",
+      "未核实",
+      "档案重算",
+      "每晚原始数字与口径",
+      "转引"
+    ],
+    "assert_in_dynamic_only": [
+      "**{TITLE_ATTRIBUTION}**",
+      "**{TITLE_TIMESERIES}**"
+    ]
+  },
+  "code_refs": [
+    "core/agent_runner/maintenance_runs.py",
+    "core/agent_runner/prompt_builder.py"
+  ],
+  "spec_tags": [
+    "add-daily-self-review"
+  ],
+  "provenance_lines": 1
+}

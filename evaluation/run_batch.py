@@ -204,6 +204,7 @@ def run_cell(cell: dict, repeat: int, args, env: dict, ledger: Ledger, log_dir: 
             proc = subprocess.run(cmd, cwd=str(EVAL_ROOT.parent), stdout=lf, stderr=subprocess.STDOUT,
                                   env=env)
         run_record, verdict, final_status, timed_out = None, None, None, None
+        text = ""
         try:
             text = step_log.read_text(encoding="utf-8")
             # 工具最后一行 stdout 为 JSON 摘要（run_replay/run_swebench 契约）
@@ -221,7 +222,12 @@ def run_cell(cell: dict, repeat: int, args, env: dict, ledger: Ledger, log_dir: 
             sandbox = EVAL_ROOT / "sandboxes" / cell["spec"]
             artifacts = _archive_artifacts(sandbox, cell["spec"],
                                            Path(run_record).with_suffix(".artifacts"))
+        # rc=1 中「外科医生准备失败 / SPEC 注册失败 / 沙箱不完整」属基架瞬时错误
+        # （并行 worktree 锁竞争等），标 transient：账本留痕但续跑时重试该格
+        transient = proc.returncode == 1 and any(
+            k in text for k in ("外科医生准备失败", "SPEC 注册失败", "沙箱不完整"))
         row = {"cell_id": cid, "repeat": repeat, "attempt": attempt, "rerun": rerun,
+               "transient": transient,
                "rc": proc.returncode, "stage": "run", "run_record": run_record, "verdict": verdict,
                "daemon_final_status": final_status, "timed_out": timed_out,
                "load1_start": load1, "wallclock": round(time.monotonic() - started, 1),

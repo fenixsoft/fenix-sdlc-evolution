@@ -155,6 +155,25 @@ class TestSurgeonPinning:
         finally:
             rr.remove_surgeon_worktree(info.get("surgeon_checkout"), repo)
 
+    def test_parallel_same_arm_cells_get_distinct_worktrees(self, rr, tmp_path):
+        """同臂两格同秒起步（run_batch 并行）：worktree 路径须含患者名而互不相同。
+
+        回归 12-14 重冒烟：秒级时间戳目录撞名 → 后到者 add 失败，其失败清理 rmtree
+        掉先到者的检出 → 两格双双「No module named 'core'」。
+        """
+        repo, base = _make_fenixd(tmp_path)
+        sb1, sb2 = _make_sandbox(tmp_path, "spec-a"), _make_sandbox(tmp_path, "spec-b")
+        i1 = rr.prepare_surgeon("baseline", {}, sb1, repo, base)
+        i2 = rr.prepare_surgeon("baseline", {}, sb2, repo, base)
+        try:
+            assert i1["surgeon_checkout"] != i2["surgeon_checkout"]
+            assert Path(i1["surgeon_checkout"]).exists() and Path(i2["surgeon_checkout"]).exists()
+            assert "v1" in _surgeon_marker(sb1) and "v1" in _surgeon_marker(sb2)
+        finally:
+            rr.remove_surgeon_worktree(i1.get("surgeon_checkout"), repo)
+            rr.remove_surgeon_worktree(i2.get("surgeon_checkout"), repo)
+        assert _registered_worktrees(repo) == [str(repo)]
+
     def test_legacy_without_base_commit_uses_main_tree(self, rr, tmp_path):
         """旧调用方（base_commit=None）：baseline 臂沿用主树检出，不建 worktree。"""
         repo, _base = _make_fenixd(tmp_path)

@@ -1,0 +1,156 @@
+{
+  "agent": "dispute-judge.md",
+  "lines": 59,
+  "chars": 2138,
+  "placeholders": [
+    "{dispute_input_path}",
+    "{dispute_result_path}",
+    "{spec_dir}",
+    "{spec_name}"
+  ],
+  "placeholders_orphan": [],
+  "literals": [
+    {
+      "literal": ".fenix-run-result.json",
+      "code_refs": 167,
+      "test_refs": 208,
+      "load_bearing": true
+    },
+    {
+      "literal": ".fenix/config.yaml",
+      "code_refs": 43,
+      "test_refs": 62,
+      "load_bearing": true
+    },
+    {
+      "literal": "actual_path",
+      "code_refs": 57,
+      "test_refs": 27,
+      "load_bearing": true
+    },
+    {
+      "literal": "core/pm_engine/verification.py",
+      "code_refs": 0,
+      "test_refs": 35,
+      "load_bearing": true
+    },
+    {
+      "literal": "core/verification.py",
+      "code_refs": 0,
+      "test_refs": 48,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec_context",
+      "code_refs": 4,
+      "test_refs": 1,
+      "load_bearing": true
+    },
+    {
+      "literal": "verifcation.py",
+      "code_refs": 1,
+      "test_refs": 3,
+      "load_bearing": true
+    },
+    {
+      "literal": "{spec_name}",
+      "code_refs": 1947,
+      "test_refs": 31,
+      "load_bearing": true
+    }
+  ],
+  "literals_load_bearing_n": 8,
+  "json_keys": [
+    "actual_path",
+    "confidence",
+    "element",
+    "reasoning",
+    "status",
+    "verdict",
+    "verdicts"
+  ],
+  "test_locked": {
+    "files": [
+      "tests/test_deliverable_declaration_triage.py"
+    ],
+    "assert_in": [
+      "## 1. 分组",
+      "- path: \".fenix/config.yaml\"",
+      "- path: \"core/pm_engine/verification.py\"",
+      "- path: core/pm_engine/verification.py",
+      "- {path: .fenix/config.yaml, kind: reference}",
+      "- {path: core/pm_engine/verification.py, kind: new}",
+      "LLM 终审进行中",
+      "core/data.py",
+      "core/ghost.py",
+      "core/pm_engine/verification.py",
+      "core/verification.py",
+      "created",
+      "deliverable-dispute",
+      "dispute-judge-",
+      "dispute-judge-s1-",
+      "kind: new",
+      "kind: reference",
+      "s1",
+      "spec_context",
+      "third-party/manifest.json",
+      "unclear",
+      "不得静默改变交付落点",
+      "主树存在",
+      "交付物守卫",
+      "声明清单 × 仓库现实",
+      "待人工裁决",
+      "必须存在",
+      "疑似笔误"
+    ],
+    "assert_not_in": [
+      "- path: core/verification.py",
+      "core/ghost.py",
+      "core/true.py",
+      "core/verification.py",
+      "kind: new",
+      "{dispute_input_path}",
+      "{dispute_result_path}",
+      "不得静默改变交付落点",
+      "声明清单 × 仓库现实",
+      "疑似声明笔误"
+    ],
+    "assert_in_static": [
+      "core/pm_engine/verification.py",
+      "core/verification.py",
+      "deliverable-dispute",
+      "spec_context",
+      "unclear",
+      "交付物守卫"
+    ],
+    "assert_in_dynamic_only": [
+      "## 1. 分组",
+      "- path: \".fenix/config.yaml\"",
+      "- path: \"core/pm_engine/verification.py\"",
+      "- path: core/pm_engine/verification.py",
+      "- {path: .fenix/config.yaml, kind: reference}",
+      "- {path: core/pm_engine/verification.py, kind: new}",
+      "LLM 终审进行中",
+      "core/data.py",
+      "core/ghost.py",
+      "created",
+      "dispute-judge-",
+      "dispute-judge-s1-",
+      "kind: new",
+      "kind: reference",
+      "s1",
+      "third-party/manifest.json",
+      "不得静默改变交付落点",
+      "主树存在",
+      "声明清单 × 仓库现实",
+      "待人工裁决",
+      "必须存在",
+      "疑似笔误"
+    ]
+  },
+  "code_refs": [
+    "core/agent_runner/prompt_builder.py"
+  ],
+  "spec_tags": [],
+  "provenance_lines": 0
+}

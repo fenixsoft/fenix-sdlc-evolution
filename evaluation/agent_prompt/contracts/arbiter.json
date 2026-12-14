@@ -1,0 +1,322 @@
+{
+  "agent": "arbiter.md",
+  "lines": 118,
+  "chars": 7204,
+  "placeholders": [
+    "{chain_trail}",
+    "{dash_script}",
+    "{description}",
+    "{disposition_mode_section}",
+    "{evidence}",
+    "{handoff_reason}",
+    "{recommendation}",
+    "{report_path}",
+    "{run_id}",
+    "{severity}",
+    "{sig_spec}",
+    "{sig_type}",
+    "{writable_surface_note}"
+  ],
+  "placeholders_orphan": [],
+  "literals": [
+    {
+      "literal": ".fenix/STATE.md",
+      "code_refs": 18,
+      "test_refs": 38,
+      "load_bearing": true
+    },
+    {
+      "literal": ".fenix/admin_alerts.json",
+      "code_refs": 11,
+      "test_refs": 3,
+      "load_bearing": true
+    },
+    {
+      "literal": ".fenix/logs/",
+      "code_refs": 19,
+      "test_refs": 3,
+      "load_bearing": true
+    },
+    {
+      "literal": ".fenix/runs/",
+      "code_refs": 56,
+      "test_refs": 19,
+      "load_bearing": true
+    },
+    {
+      "literal": ".fenix/runs/<run_id>.jsonl",
+      "code_refs": 6,
+      "test_refs": 3,
+      "load_bearing": true
+    },
+    {
+      "literal": ".fenix/tmp/",
+      "code_refs": 3,
+      "test_refs": 1,
+      "load_bearing": true
+    },
+    {
+      "literal": "_run_harness",
+      "code_refs": 37,
+      "test_refs": 21,
+      "load_bearing": true
+    },
+    {
+      "literal": "actions_taken",
+      "code_refs": 58,
+      "test_refs": 136,
+      "load_bearing": true
+    },
+    {
+      "literal": "budget_override",
+      "code_refs": 45,
+      "test_refs": 19,
+      "load_bearing": true
+    },
+    {
+      "literal": "cleanup_paths",
+      "code_refs": 26,
+      "test_refs": 10,
+      "load_bearing": true
+    },
+    {
+      "literal": "evidence_refs",
+      "code_refs": 22,
+      "test_refs": 16,
+      "load_bearing": true
+    },
+    {
+      "literal": "git add spec/<spec路径> && git commit",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "outcome=escalate",
+      "code_refs": 1,
+      "test_refs": 1,
+      "load_bearing": true
+    },
+    {
+      "literal": "outcome=resolved",
+      "code_refs": 3,
+      "test_refs": 1,
+      "load_bearing": true
+    },
+    {
+      "literal": "recommended_action",
+      "code_refs": 294,
+      "test_refs": 221,
+      "load_bearing": true
+    },
+    {
+      "literal": "rescue_evidence",
+      "code_refs": 2,
+      "test_refs": 4,
+      "load_bearing": true
+    },
+    {
+      "literal": "scenario_fixes",
+      "code_refs": 30,
+      "test_refs": 14,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/",
+      "code_refs": 666,
+      "test_refs": 547,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/knowledge/",
+      "code_refs": 96,
+      "test_refs": 127,
+      "load_bearing": true
+    },
+    {
+      "literal": "spec/knowledge/domains/<域>/_domain.md",
+      "code_refs": 0,
+      "test_refs": 0,
+      "load_bearing": false
+    },
+    {
+      "literal": "spec/knowledge/index.md",
+      "code_refs": 0,
+      "test_refs": 2,
+      "load_bearing": true
+    },
+    {
+      "literal": "status_after",
+      "code_refs": 40,
+      "test_refs": 50,
+      "load_bearing": true
+    },
+    {
+      "literal": "{chain_trail}",
+      "code_refs": 2,
+      "test_refs": 0,
+      "load_bearing": true
+    },
+    {
+      "literal": "{handoff_reason}",
+      "code_refs": 2,
+      "test_refs": 0,
+      "load_bearing": true
+    }
+  ],
+  "literals_load_bearing_n": 22,
+  "json_keys": [
+    "actions_taken",
+    "artifact_rescue",
+    "at",
+    "budget_override",
+    "candidates",
+    "cleanup",
+    "cleanup_paths",
+    "counter_reset",
+    "escalation_reason",
+    "event",
+    "evidence",
+    "evidence_refs",
+    "file",
+    "fix_class",
+    "forensic_timeline",
+    "gaps",
+    "impact",
+    "justification",
+    "outcome",
+    "probe_transient",
+    "prover_verdict",
+    "recommended_action",
+    "rescue_evidence",
+    "root_cause",
+    "scenario_fixes",
+    "scene_snapshot",
+    "signal_type",
+    "spec",
+    "status_after",
+    "status_before",
+    "summary",
+    "topic",
+    "类型化救回证据对象（可选键；resolved 时禁项域外救回动作 MUST 对应落证据）："
+  ],
+  "test_locked": {
+    "files": [
+      "tests/test_arbiter_guardrails.py",
+      "tests/test_arbiter_lane.py"
+    ],
+    "assert_in": [
+      "\"gaps\"",
+      "\"{key}\"",
+      "## {section}",
+      "### 可改进",
+      "- **[arbiter:sig-a] adjudication-registry-gap**",
+      "- **[arbiter:sig-abc1] prompt-schema-roundtrip**",
+      "/api/arbiter/status",
+      "MUST NOT 立项",
+      "REHEARSAL-OK",
+      "[arbiter:sig-a] {t}",
+      "adjudication-registry-gap",
+      "arbiter",
+      "arbiter.md 报告契约段",
+      "coexists-with-unfreeze",
+      "config",
+      "dead-man",
+      "disposition",
+      "escalation",
+      "failed",
+      "gap-noted",
+      "outcome 非法",
+      "proposals",
+      "recurrence-escalation",
+      "run_id=r1",
+      "verify_env_blocked",
+      "verify_repeat_failure",
+      "{disposition_mode_section}",
+      "{writable_surface_note}",
+      "一律只产裁决包",
+      "已存在",
+      "成熟救回路径手册",
+      "未写调查报告",
+      "框架缺口上报纪律",
+      "永不可碰 5 类",
+      "禁 push",
+      "禁伪造 run 产出形态文件",
+      "禁动进程管理面",
+      "禁绕过 flock 直写 STATE",
+      "禁项判定段",
+      "补注册表单源",
+      "许可清单",
+      "证据源只读",
+      "调查报告契约",
+      "默认可救+枚举禁项"
+    ],
+    "assert_not_in": [
+      "\"proposals\"",
+      "dead-man",
+      "disposition",
+      "gap-noted",
+      "周配额",
+      "或立项",
+      "立项节流三限"
+    ],
+    "assert_in_static": [
+      "\"gaps\"",
+      "MUST NOT 立项",
+      "arbiter",
+      "disposition",
+      "escalation",
+      "{disposition_mode_section}",
+      "{writable_surface_note}",
+      "一律只产裁决包",
+      "成熟救回路径手册",
+      "框架缺口上报纪律",
+      "永不可碰 5 类",
+      "禁 push",
+      "禁伪造 run 产出形态文件",
+      "禁动进程管理面",
+      "禁绕过 flock 直写 STATE",
+      "禁项判定段",
+      "许可清单",
+      "证据源只读",
+      "调查报告契约",
+      "默认可救+枚举禁项"
+    ],
+    "assert_in_dynamic_only": [
+      "\"{key}\"",
+      "## {section}",
+      "### 可改进",
+      "- **[arbiter:sig-a] adjudication-registry-gap**",
+      "- **[arbiter:sig-abc1] prompt-schema-roundtrip**",
+      "/api/arbiter/status",
+      "REHEARSAL-OK",
+      "[arbiter:sig-a] {t}",
+      "adjudication-registry-gap",
+      "arbiter.md 报告契约段",
+      "coexists-with-unfreeze",
+      "config",
+      "dead-man",
+      "failed",
+      "gap-noted",
+      "outcome 非法",
+      "proposals",
+      "recurrence-escalation",
+      "run_id=r1",
+      "verify_env_blocked",
+      "verify_repeat_failure",
+      "已存在",
+      "未写调查报告",
+      "补注册表单源"
+    ]
+  },
+  "code_refs": [
+    "core/agent_runner/maintenance_runs.py",
+    "core/agent_runner/prompt_builder.py",
+    "core/pm_engine/arbiter.py",
+    "core/pm_engine/arbiter_blacklist.py"
+  ],
+  "spec_tags": [
+    "add-escalation-chain-admin-arbiter"
+  ],
+  "provenance_lines": 2
+}

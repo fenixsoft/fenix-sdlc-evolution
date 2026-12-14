@@ -140,3 +140,33 @@ def test_normal_runs_produce_p0_metrics(run_cli, iso_dir):
     bac = metrics["budget_aligned_comparison"]
     assert "pass_rate_at_equal_token" in bac
     assert "cost_per_pass" in bac
+
+
+def test_repeatability_noise_floor_from_synthetic_repeats(run_cli, iso_dir):
+    """repeatability.py：同格 3 次重复 → verdict 一致率 / 保持率组内 SD 的口径锁定。
+
+    合成：格 A 三次 pass/pass/fail（保持率 1/1/0.5，期望 2 场景）；格 B 两次全 pass。
+    期望：重复格 2、verdict 一致格 1（一致率 0.5）、保持率组内 SD 均值 = (A 的 0.2887 + B 的 0)/2 ≈ 0.1443。
+    rerun 记录与 ruler-mismatch 记录不进统计。
+    """
+    runs = iso_dir / "runs"
+    runs.mkdir()
+    def rec(i, spec, verdict, regressed, rerun=False):
+        return {"run_id": f"{spec}.baseline.{i}", "spec": spec, "arm": "baseline", "group": "S",
+                "verdict": verdict, "frozen_pass_n": 2, "regressed_scenarios": regressed,
+                "rounds": 1, "wallclock": 100.0 * i, "tokens": None, "rerun": rerun,
+                "daemon_final_status": "done", "timed_out": False}
+    rows = [rec(1, "a", "pass", []), rec(2, "a", "pass", []), rec(3, "a", "fail", ["s1"]),
+            rec(1, "b", "pass", []), rec(2, "b", "pass", []),
+            rec(4, "a", "pass", [], rerun=True), rec(5, "a", "ruler-mismatch", [])]
+    for i, r in enumerate(rows):
+        (runs / f"{r['run_id']}.{i}.json").write_text(json.dumps(r), encoding="utf-8")
+    out = iso_dir / "rep.json"
+    p = run_cli("repeatability.py", "--runs", str(runs), "--out", str(out))
+    assert p.returncode == 0, p.stderr
+    rep = json.loads(out.read_text(encoding="utf-8"))
+    assert rep["n_cells_repeated"] == 2 and rep["n_runs_in_repeated_cells"] == 5
+    assert rep["cell_verdict_agreement"] == 0.5
+    assert abs(rep["retention_within_sd"] - 0.1443) < 1e-3
+    a = next(c for c in rep["cells"] if c["spec"] == "a")
+    assert a["n"] == 3 and a["verdicts"] == ["pass", "pass", "fail"] and a["retention"] == [1.0, 1.0, 0.5]
