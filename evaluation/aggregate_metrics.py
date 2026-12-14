@@ -116,6 +116,16 @@ def is_infra(rec) -> bool:
     return str(rec.get("verdict", "")).startswith("infra") or bool(rec.get("timed_out"))
 
 
+def _error_text(rec) -> str | None:
+    """error 字段的空值归一：基架早期版本把 STATE 的 ``null`` 字面量原样记成字符串 "null"
+    （read_spec_state 已修），历史记录仍可能带该形态——按空处理，否则 breaker_rate 把
+    每格都计为熔断（P1 实证恒 1）。"""
+    v = rec.get("error")
+    if v is None or (isinstance(v, str) and v.strip().lower() in ("", "null", "none")):
+        return None
+    return str(v)
+
+
 def token_total(rec) -> int | None:
     t = rec.get("tokens") or {}
     i, o = t.get("in"), t.get("out")
@@ -189,7 +199,7 @@ def spec_level(records) -> tuple[dict, dict]:
         breaker_n = sum(
             1 for r in first
             if r.get("daemon_final_status") in ("blocked",)
-            or (r.get("error"))
+            or _error_text(r)
         )
         breaker_rate = round(breaker_n / len(first), 4) if first else None
 

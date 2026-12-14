@@ -35,9 +35,10 @@ def _cost_from_artifacts(rec) -> float | None:
     if rec.get("cost_usd") is not None:
         return rec.get("cost_usd")
     log = rec.get("daemon_log")
-    if not log:
+    if not log or not rec.get("run_id"):
         return None
-    st = Path(log).with_suffix(".artifacts") / "STATE.md"
+    # artifacts 目录 = runs/<run_id>.artifacts（run_batch 归档），与 daemon.log 同目录
+    st = Path(log).parent / f"{rec['run_id']}.artifacts" / "STATE.md"
     if not st.is_file():
         return None
     m = re.search(r"^- _cost_usd:\s*([0-9.]+)", st.read_text(encoding="utf-8", errors="ignore"), re.M)
@@ -58,7 +59,7 @@ def _cell_rows(records, ledger_rows) -> list:
         rows.append({
             "cost": _cost_from_artifacts(r),
             "regressed_missing": len(missing),
-            "parked": r.get("parked_reason"),
+            "parked": r.get("parked_reason") if r.get("blocked_parked") else None,
             "spec": r.get("spec") or r.get("instance_id"), "arm": r.get("arm"), "group": r.get("group"),
             "verdict": r.get("verdict"), "status": r.get("daemon_final_status"), "rounds": r.get("rounds"),
             "tok_in": (r.get("tokens") or {}).get("in"), "tok_out": (r.get("tokens") or {}).get("out"),
