@@ -109,6 +109,9 @@ class Ledger:
                     r = json.loads(line)
                 except json.JSONDecodeError:
                     continue
+                # 瞬态失败行（沙箱重建失败等基架瞬时错误）不计「已完成」，续跑时重试
+                if r.get("transient"):
+                    continue
                 self.done.add((r["cell_id"], int(r["repeat"])))
 
     def has(self, cell_id: str, repeat: int) -> bool:
@@ -116,7 +119,8 @@ class Ledger:
 
     def append(self, row: dict) -> None:
         with self._lock:
-            self.done.add((row["cell_id"], int(row["repeat"])))
+            if not row.get("transient"):
+                self.done.add((row["cell_id"], int(row["repeat"])))
             with self.path.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
@@ -179,7 +183,7 @@ def run_cell(cell: dict, repeat: int, args, env: dict, ledger: Ledger, log_dir: 
                 capture_output=True, text=True, env=env)
             if rebuild.returncode != 0:
                 row = {"cell_id": cid, "repeat": repeat, "attempt": attempt, "rerun": rerun,
-                       "rc": 1, "stage": "rebuild", "run_record": None, "verdict": None,
+                       "rc": 1, "stage": "rebuild", "transient": True, "run_record": None, "verdict": None,
                        "load1_start": load1, "wallclock": round(time.monotonic() - started, 1),
                        "stderr_tail": _tail(step_log) or rebuild.stderr[-800:],
                        "finished_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -327,12 +331,15 @@ def main(argv=None) -> int:
             f.result()
 
     rows = [json.loads(l) for l in (batch_dir / "progress.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+    transient = [r for r in rows if r.get("transient")]
+    rows = [r for r in rows if not r.get("transient")]
     rc_count = {}
     for r in rows:
         rc_count[r.get("rc")] = rc_count.get(r.get("rc"), 0) + 1
     infra = [r for r in rows if r.get("rc") == 2]
     base_err = [r for r in rows if r.get("rc") == 1]
     summary = {"batch": plan.get("name"), "rows": len(rows), "rc_counts": rc_count,
+               "transient_rebuild_failures": len(transient),
                "infra_after_retry": len(infra), "harness_errors": len(base_err),
                "finished_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     if args.cleanup_branches:

@@ -1,0 +1,36 @@
+{
+  "name": "resmoke_v21",
+  "protocol": "v2.1 基架重冒烟（尺子 v2.1 后首跑）",
+  "cells": [
+    {
+      "spec": "evo-align-codefix-skip-reason-enum",
+      "arm": "baseline",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "cli-only + 跟踪契约：验证冻结集注入/冻结复用/judge 路径"
+    },
+    {
+      "spec": "fix-provider-transient-backoff",
+      "arm": "baseline",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "web4/api2/cli10 + 跟踪契约（v3 构建 serve）：验证 serving 路径"
+    },
+    {
+      "spec": "add-cost-observability",
+      "arm": "baseline",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "11 条旧 schema web 场景 + serve-only 契约：验证旧集归一/迁移路径（推断全 pass）"
+    },
+    {
+      "tool": "swebench",
+      "instance": "sympy__sympy-23950",
+      "timeout": 1800,
+      "note": "Path 1 工具漂移后的基架检查"
+    }
+  ]
+}

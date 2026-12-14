@@ -1,0 +1,256 @@
+{
+  "name": "p1_baseline",
+  "surgeon_base_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "protocol": "docs/help/guides/ablation-protocol.md v2.1",
+  "repeatability_rule": "每组（R/A/S）取冻结期望场景数最多的 2 条非推断（终局报告全 pass）任务，baseline × 3；其余 × 1。共 30 格 42 run。",
+  "repeatability_specs": [
+    "v2-run-stream-modal",
+    "fix-provider-transient-backoff",
+    "add-fenix-dsh-bundle",
+    "fenix-prototype",
+    "add-design-md-governance",
+    "add-task-artifact-ownership-gate"
+  ],
+  "cells": [
+    {
+      "spec": "v2-run-stream-modal",
+      "arm": "baseline",
+      "group": "R",
+      "repeats": 3,
+      "timeout": 3600,
+      "note": "expected_pass=17 kinds={'web': 18} | 可重复性子研究 ×3"
+    },
+    {
+      "spec": "add-cost-observability",
+      "arm": "baseline",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=11 kinds={'web': 11}"
+    },
+    {
+      "spec": "add-v3-spec-detail-page",
+      "arm": "baseline",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=24 kinds={'web': 24} inferred_all_pass"
+    },
+    {
+      "spec": "add-spec-archive",
+      "arm": "baseline",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=15 kinds={'web': 15} inferred_all_pass"
+    },
+    {
+      "spec": "fix-mobile-touch-disclosure",
+      "arm": "baseline",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=15 kinds={'web': 16}"
+    },
+    {
+      "spec": "fix-provider-transient-backoff",
+      "arm": "baseline",
+      "group": "R",
+      "repeats": 3,
+      "timeout": 3600,
+      "note": "expected_pass=16 kinds={'web': 4, 'api': 2, 'cli': 10} | 可重复性子研究 ×3"
+    },
+    {
+      "spec": "add-verify-contract-autodraft",
+      "arm": "baseline",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=23 kinds={'cli': 12, 'web': 7, 'api': 4} inferred_all_pass"
+    },
+    {
+      "spec": "fix-mobile-breakpoint-hook-tables",
+      "arm": "baseline",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=7 kinds={'api': 1, 'web': 13} inferred_all_pass"
+    },
+    {
+      "spec": "fix-mobile-overview-tiles",
+      "arm": "baseline",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=8 kinds={'web': 8} inferred_all_pass"
+    },
+    {
+      "spec": "add-code-review-agent-and-quality-tab",
+      "arm": "baseline",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=23 kinds={'web': 18, 'api': 8, 'cli': 4} inferred_all_pass"
+    },
+    {
+      "spec": "evo-add-codefix-test-targets-fallback-sanitization",
+      "arm": "baseline",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=12 kinds={'cli': 12}"
+    },
+    {
+      "spec": "evo-code-review-vendored-scope",
+      "arm": "baseline",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=8 kinds={'cli': 8}"
+    },
+    {
+      "spec": "dsh-primary-acceptance-switch",
+      "arm": "baseline",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=12 kinds={'cli': 9, 'api': 2, 'web': 1}"
+    },
+    {
+      "spec": "evo-persist-stray-escalation-clock",
+      "arm": "baseline",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=12 kinds={'cli': 12}"
+    },
+    {
+      "spec": "add-fenix-dsh-bundle",
+      "arm": "baseline",
+      "group": "A",
+      "repeats": 3,
+      "timeout": 3600,
+      "note": "expected_pass=20 kinds={'cli': 20} | 可重复性子研究 ×3"
+    },
+    {
+      "spec": "evo-visual-low-contrast-gate",
+      "arm": "baseline",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=15 kinds={'cli': 15}"
+    },
+    {
+      "spec": "fenix-prototype",
+      "arm": "baseline",
+      "group": "A",
+      "repeats": 3,
+      "timeout": 3600,
+      "note": "expected_pass=18 kinds={'cli': 18} | 可重复性子研究 ×3"
+    },
+    {
+      "spec": "evo-refine-midflight-outlier-dims",
+      "arm": "baseline",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=17 kinds={'cli': 17}"
+    },
+    {
+      "spec": "add-integration-test-env",
+      "arm": "baseline",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=10 kinds={'cli': 10}"
+    },
+    {
+      "spec": "fix-fasttrack-freeze-branch-preservation",
+      "arm": "baseline",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=6 kinds={'cli': 6}"
+    },
+    {
+      "spec": "add-task-artifact-ownership-gate",
+      "arm": "baseline",
+      "group": "S",
+      "repeats": 3,
+      "timeout": 3600,
+      "note": "expected_pass=16 kinds={'cli': 16} | 可重复性子研究 ×3"
+    },
+    {
+      "spec": "evo-add-verification-report-commit-on-write",
+      "arm": "baseline",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=10 kinds={'cli': 10}"
+    },
+    {
+      "spec": "evo-fix-crossday-recurrence-fingerprint-normalization",
+      "arm": "baseline",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=9 kinds={'cli': 9}"
+    },
+    {
+      "spec": "evo-review-night-window-resume-hardening",
+      "arm": "baseline",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=8 kinds={'cli': 8}"
+    },
+    {
+      "spec": "evo-fix-evolution-push-remote-probe-skip",
+      "arm": "baseline",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=8 kinds={'cli': 8}"
+    },
+    {
+      "spec": "evo-add-self-review-dsh-events-dedup",
+      "arm": "baseline",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=6 kinds={'cli': 6}"
+    },
+    {
+      "spec": "evo-align-codefix-skip-reason-enum",
+      "arm": "baseline",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=10 kinds={'cli': 10}"
+    },
+    {
+      "spec": "evo-add-regression-empty-result-failclosed",
+      "arm": "baseline",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=13 kinds={'cli': 13}"
+    },
+    {
+      "spec": "add-design-md-governance",
+      "arm": "baseline",
+      "group": "S",
+      "repeats": 3,
+      "timeout": 3600,
+      "note": "expected_pass=21 kinds={'cli': 18, 'web': 3} | 可重复性子研究 ×3"
+    },
+    {
+      "spec": "add-knowledge-anchor-lint-and-prune",
+      "arm": "baseline",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "expected_pass=14 kinds={'cli': 12, 'api': 2}"
+    }
+  ]
+}
