@@ -30,6 +30,7 @@
 ### 1.1 v2.1 修订：全臂 worktree 钉扎 + 独立检出
 
 - v2：baseline/cfg 臂直接用 fenixd 主树检出，HEAD ≠ 冻结基点即拒跑；而主树是带 daemon 的生产树（12-04 基点 `c7bb477b`，12-14 已漂移到 `da737dd95`）。v2.1：`prepare_surgeon` 对**全部臂**在 `--fenixd-root` 上建 detach worktree 钉扎到 `surgeon_base_commit`（patch 臂再叠加 `git apply`），基点漂移只告警。
+- 钉扎检出**零 remote**（`git remote remove origin`）：沙箱 daemon 的 evolution 车道会尝试 `git push`（重冒烟实证），clone 自带 origin 会把 push 写进生产仓 refs；`run_batch.py` 对带 remote 的 `--fenixd-root` 拒跑（`--allow-remote` 放行），`run_replay.py` 告警。
 - 所有 git 操作（患者 worktree、外科医生 worktree、沙箱 daemon 创建的 `fenix/*` 分支）都落在钉扎检出 `/mnt/docker-nvme/root/fenixd-eval-pinned` 的 refs 上，**生产树 /root/fenixd 的 .git 零接触**（12-04 版在主树留下了 24 条重放分支与 20 个 verify-snapshot worktree 注册，12-14 已清理分支；snapshot 目录 3.6G 为 daemon 验证证据，保留待人工处置）。
 - 基点：`surgeon_base_commit = da737dd95467acd9050eba13370f6ef78907d55e`（用户批准；v1 agent prompt = 当前 prompt，作 agents_v2 实验对照）。三个 patch 在新基点重做双向幂等校验全 PASS；patch 语义是否仍完整关闭目标机制属 P2 臂生效性核查项。
 - 患者只读纪律：患者树不得手改，一切改动经外科医生车道。

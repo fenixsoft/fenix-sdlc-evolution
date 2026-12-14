@@ -269,6 +269,7 @@ def main(argv=None) -> int:
     ap.add_argument("--parallel", type=int, default=4)
     ap.add_argument("--timeout", type=int, default=3600, help="单格超时秒（cells 可逐格覆盖）")
     ap.add_argument("--dry-run", action="store_true", help="只打印调度表，不执行")
+    ap.add_argument("--allow-remote", action="store_true", help="放行带 remote 的 --fenixd-root（默认拒绝，见隔离联锁）")
     ap.add_argument("--cleanup-branches", action="store_true",
                     help="收口时删除本次批次运行期间新增的 fenix/* 分支（钉扎检出 refs）")
     args = ap.parse_args(argv)
@@ -281,6 +282,15 @@ def main(argv=None) -> int:
         return 1
     if not fenixd_root.is_dir():
         print(f"--fenixd-root 不存在: {fenixd_root}", file=sys.stderr)
+        return 1
+    # 隔离联锁：沙箱 daemon 的 evolution 车道会尝试 git push（重冒烟实证「todo.md git push
+    # 失败」），--fenixd-root 若配了 remote（如 clone 自生产树的 origin），push 会写进
+    # 生产仓 refs。要求零 remote（钉扎检出已 `git remote remove origin`）。
+    remotes = subprocess.run(["git", "remote"], cwd=str(fenixd_root), capture_output=True, text=True).stdout.split()
+    if remotes and not args.allow_remote:
+        print(f"--fenixd-root 配置了 remote {remotes}：沙箱内 push 可能写进外部仓 refs。"
+              f"请 `git -C {fenixd_root} remote remove <name>`（钉扎检出应零 remote），或显式 --allow-remote。",
+              file=sys.stderr)
         return 1
     env = dict(os.environ)
     if args.env_file:

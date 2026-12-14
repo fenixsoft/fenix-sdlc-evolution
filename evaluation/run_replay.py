@@ -847,6 +847,10 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
     if not ok:
         print(f"沙箱不完整: {reason}", file=sys.stderr)
         return 1
+    remotes = subprocess.run(["git", "remote"], cwd=str(fenixd_root), capture_output=True, text=True).stdout.split()
+    if remotes:
+        print(f"警告: --fenixd-root 配置了 remote {remotes}：沙箱 daemon 的 evolution 车道会尝试 push，"
+              f"可能写进外部仓 refs（钉扎检出应零 remote）", file=sys.stderr)
     # 沙箱新鲜性校验必须先于 prepare_surgeon（后者会改写沙箱 config.yaml）：
     # 否则换臂重放时注册失败、用户清理 STATE.md 重试，上一 cfg 臂的
     # config_overrides 会残留在 config.yaml，污染 baseline 对照臂的基线读数。
