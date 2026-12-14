@@ -22,6 +22,14 @@ SPEC: build-ablation-eval-harness（T4.2）。
   - 预算对齐比较见 aggregate_metrics.py（budget_aligned_comparison 字段，
     双口径并陈），本模块承担统计推断端。
 
+  非劣性判定（协议 v2.1 §5.2，重构类改动 / agent prompt 实验）：
+      配对差值（候选 − baseline）95% CI 下界 > −N 个点（初始 N=5）→ 非劣；
+      与消融的「差 ≥2 且 CI 不跨零」并陈，不互相替代。
+      python3 evaluation/bootstrap_ci.py --runs evaluation/runs --arm-a agents_v2a --arm-b baseline \
+          --metric retention --non-inferiority 5
+      （--metric：verdict 二值 0/1 · retention 场景级保持率 · rounds · tokens_out；
+       同格多次有效运行取均值；只在两臂都有可判定值的格上配对）
+
 用法:
   python3 evaluation/bootstrap_ci.py --demo          # 内置自校验数据
   python3 evaluation/bootstrap_ci.py --a 3,4,5 --b 1,2,3
@@ -84,6 +92,69 @@ def paired_bootstrap_ci(a: list, b: list, b_iters: int = B, seed: int = SEED) ->
     }
 
 
+def non_inferiority(a: list, b: list, margin_points: float, b_iters: int = B, seed: int = SEED) -> dict:
+    """非劣性判定：候选臂 a − baseline 臂 b 的配对均值差，95% CI 下界 > −margin 即非劣。
+
+    margin 按输入量纲折算（[0,1] 量纲取 margin_points/100，与消融阈值折算同口径）。
+    """
+    res = paired_bootstrap_ci(a, b, b_iters=b_iters, seed=seed)
+    margin = margin_points / 100 if _threshold_for(a, b) == RATIO_SCALE_THRESHOLD else margin_points
+    lo, hi = res["ci95"]
+    res.update({
+        "ni_margin_points": margin_points, "ni_margin": margin,
+        "ni_lower_bound_ok": lo > -margin,
+        "ni_verdict": "非劣（CI 下界 > −N）" if lo > -margin else "不能判定非劣（CI 下界 ≤ −N）",
+    })
+    return res
+
+
+def paired_vectors(runs_dir, arm_a: str, arm_b: str, metric: str = "verdict") -> dict:
+    """从 runs 目录构造两臂按任务格配对的向量（非 rerun、非 infra、verdict 可判定）。
+
+    metric: verdict（pass=1/fail=0）· retention（场景级保持率）· rounds · tokens_out · tokens_in · wallclock。
+    同格多次有效运行取均值；只在两臂都有可判定值的格上配对（返回 specs 对齐清单）。
+    """
+    try:
+        from aggregate_metrics import is_infra, load_runs, retention_fraction, token_total
+    except ImportError:
+        from evaluation.aggregate_metrics import is_infra, load_runs, retention_fraction, token_total
+    records = load_runs(Path(runs_dir))
+    def value(r):
+        if r.get("rerun") or is_infra(r) or r.get("verdict") not in ("pass", "fail"):
+            return None
+        if metric == "verdict":
+            return 1.0 if r["verdict"] == "pass" else 0.0
+        if metric == "retention":
+            return retention_fraction(r)
+        if metric == "rounds":
+            return r.get("rounds")
+        if metric == "wallclock":
+            return r.get("wallclock")
+        if metric == "tokens_out":
+            return (r.get("tokens") or {}).get("out")
+        if metric == "tokens_in":
+            return (r.get("tokens") or {}).get("in")
+        if metric == "tokens":
+            return token_total(r)
+        raise ValueError(f"未知 metric: {metric}")
+    per: dict = {}
+    for r in records:
+        arm = r.get("arm") or "swe-baseline"
+        if arm not in (arm_a, arm_b):
+            continue
+        v = value(r)
+        if v is None:
+            continue
+        per.setdefault((r.get("spec") or r.get("instance_id"), arm), []).append(float(v))
+    specs = sorted({sp for (sp, arm) in per if arm == arm_a} & {sp for (sp, arm) in per if arm == arm_b})
+    a = [statistics.mean(per[(sp, arm_a)]) for sp in specs]
+    b = [statistics.mean(per[(sp, arm_b)]) for sp in specs]
+    return {"arm_a": arm_a, "arm_b": arm_b, "metric": metric, "specs": specs, "a": a, "b": b,
+            "n_pairs": len(specs),
+            "repeats_a": {sp: len(per[(sp, arm_a)]) for sp in specs},
+            "repeats_b": {sp: len(per[(sp, arm_b)]) for sp in specs}}
+
+
 def _parse_input(spec: str) -> list:
     p = spec.strip()
     if p.startswith("[") or p.endswith(".json"):
@@ -100,6 +171,12 @@ def main(argv=None) -> int:
     ap.add_argument("--a", help="臂 A 分数（逗号分隔或 JSON 文件）")
     ap.add_argument("--b", help="臂 B 分数（配对对齐）")
     ap.add_argument("--demo", action="store_true", help="内置自校验数据")
+    ap.add_argument("--runs", help="runs 目录：按 --arm-a/--arm-b 构造配对向量（替代 --a/--b）")
+    ap.add_argument("--arm-a", help="候选臂（非劣性：a − b）")
+    ap.add_argument("--arm-b", help="baseline 臂")
+    ap.add_argument("--metric", default="verdict", choices=["verdict", "retention", "rounds", "tokens_out", "tokens_in", "tokens", "wallclock"])
+    ap.add_argument("--non-inferiority", type=float, metavar="N", help="非劣性界 N 个点：CI 下界 > −N 判非劣")
+    ap.add_argument("--out", help="结果 JSON 落盘路径")
     args = ap.parse_args(argv)
 
     if args.demo:
@@ -125,16 +202,41 @@ def main(argv=None) -> int:
         )
         return 0
 
-    if not (args.a and args.b):
-        ap.print_help()
-        return 1
     try:
-        result = paired_bootstrap_ci(_parse_input(args.a), _parse_input(args.b))
+        if args.runs:
+            pv = paired_vectors(args.runs, args.arm_a, args.arm_b, args.metric)
+            if pv["n_pairs"] < 2:
+                print(f"配对格数不足（{pv['n_pairs']}）：两臂须在 ≥2 个相同任务格上都有可判定值", file=sys.stderr)
+                return 1
+            a, b = pv["a"], pv["b"]
+            result = paired_vectors_report(pv, args.non_inferiority)
+        elif args.a and args.b:
+            result = paired_bootstrap_ci(_parse_input(args.a), _parse_input(args.b))
+            if args.non_inferiority is not None:
+                result = non_inferiority(_parse_input(args.a), _parse_input(args.b), args.non_inferiority)
+        else:
+            ap.print_help()
+            return 1
     except (json.JSONDecodeError, OSError, ValueError) as exc:
         print(f"错误：输入解析或校验失败 —— {exc}", file=sys.stderr)
         return 1
     print(json.dumps(result, ensure_ascii=False, indent=2))
+    if args.out:
+        Path(args.out).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     return 0
+
+
+def paired_vectors_report(pv: dict, margin_points) -> dict:
+    res = paired_bootstrap_ci(pv["a"], pv["b"])
+    res.update({"arm_a": pv["arm_a"], "arm_b": pv["arm_b"], "metric": pv["metric"],
+                "mean_a": round(statistics.mean(pv["a"]), 4), "mean_b": round(statistics.mean(pv["b"]), 4),
+                "repeats_a": pv["repeats_a"], "repeats_b": pv["repeats_b"]})
+    if margin_points is not None:
+        lo = res["ci95"][0]
+        margin = margin_points / 100 if _threshold_for(pv["a"], pv["b"]) == RATIO_SCALE_THRESHOLD else margin_points
+        res.update({"ni_margin_points": margin_points, "ni_margin": margin, "ni_lower_bound_ok": lo > -margin,
+                    "ni_verdict": "非劣（CI 下界 > −N）" if lo > -margin else "不能判定非劣（CI 下界 ≤ −N）"})
+    return res
 
 
 if __name__ == "__main__":
