@@ -63,6 +63,13 @@ DEFAULT_FENIXD_ROOT = Path("/root/fenixd")
 
 # fenixd 终态（判定可做的状态）
 TERMINAL_STATUSES = {"done", "pushed"}
+# blocked 停靠宽限（秒）：SPEC 停在 blocked 连续达到此时长视为重放终态。
+# blocked = 框架放弃并等待管理员握手，人工处置不在重放范围；不设宽限则每
+# 个 blocked 格都空烧到整格超时且被判 infra（timed_out）——而 blocked 是
+# 被测 harness 的合法结局（度量字典 breaker_rate 的分子），不是基架故障。
+# 宽限覆盖 daemon 两个常规轮询周期，留出自愈恢复（锁冲突/短暂 env 抖动）
+# 的窗口；≤0 表示关闭（blocked 永不视为终态，沿用旧语义）。
+BLOCKED_PARK_GRACE_S = 600
 # 判定尺渲染文件的场景表标题（归档与重放同渲染器 core/verify_report.py 同构；
 # 渲染器表头跨代不同——5 列「场景|描述|状态|失败断言|分类」、3 列
 # 「场景|状态|失败断言」，更早归档还有无「状态」列的 4 列
@@ -178,32 +185,69 @@ def _settle_config_backup(surgeon: dict, restore: bool) -> None:
             print(f"警告: 沙箱 config.yaml 备份清理失败: {e}", file=sys.stderr)
 
 
+def _apply_cfg_overrides(arm_name: str, arm: dict, fenix_dir: Path, info: dict) -> None:
+    """cfg 型臂：把 arms/<config_overrides> 深合并进沙箱 .fenix/config.yaml。
+
+    与 surgeon 代码来源（主树 / 钉扎 worktree）无关，故自 prepare_surgeon 的
+    臂分支抽出独立成函数（全臂 worktree 钉扎后 cfg 臂与 baseline 共用同一
+    surgeon 装配路径，仅此处在沙箱 config 上叠加覆盖）。
+    """
+    cfg_path = EVAL_ROOT / "arms" / arm["config_overrides"]
+    override = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+    cfg_file = fenix_dir / "config.yaml"
+    base_cfg = yaml.safe_load(cfg_file.read_text(encoding="utf-8"))
+    # deep_merge 前先做映射校验：覆盖文件为空时 safe_load → None，deep_merge
+    # 遍历 .items() 抛 AttributeError、YAML 语法错抛 YAMLError（本函数不设防，
+    # 须在此抛 RuntimeError 落回调用方受控捕获面；判据对齐 cmd_check_arm
+    # 的 cfg 校验）
+    if not isinstance(override, dict):
+        raise RuntimeError(f"cfg 覆盖为空或非映射: {cfg_path}")
+    if not isinstance(base_cfg, dict):
+        raise RuntimeError(f"沙箱 baseline config 非映射: {cfg_file}")
+    merged = deep_merge(base_cfg, override)
+    # apply 后把覆盖相对 baseline 的差异路径打到 stderr：嵌套键拼写
+    # 错误（错键被 deep_merge 当新增子键合入、fenixd 侧静默忽略）不再
+    # 无痕——无人值守重放的日志里也留有「新增键」提示，供人工对照
+    # cfg_semantics 确认臂机制真实生效。
+    changed_paths, added_paths = _override_diff_paths(override, base_cfg)
+    print(f"{arm_name}: cfg 覆盖生效路径: 改既有键 {changed_paths}; "
+          f"新增键 {added_paths}（baseline config 无此键，若为拼写错误"
+          f"该臂将静默 no-op）", file=sys.stderr)
+    # 覆盖写盘前先备份沙箱 config.yaml（此刻沙箱刚过新鲜性校验，备份
+    # 即新鲜基线）：SPEC 注册失败路径由 cmd_replay → _settle_config_backup
+    # 回写还原，防上一 cfg 臂的 config_overrides 残留污染后续 baseline 臂。
+    backup = cfg_file.with_name("config.yaml.bak")
+    shutil.copy2(cfg_file, backup)
+    info["config_backup"] = str(backup)
+    cfg_file.write_text(
+        yaml.safe_dump(merged, allow_unicode=True, sort_keys=False),
+        encoding="utf-8",
+    )
+    info["mechanism"] = "cfg"
+    info["config_overrides"] = arm["config_overrides"]
+
+
 def prepare_surgeon(arm_name: str, arm: dict, sandbox: Path, fenixd_root: Path,
                     base_commit: str | None = None):
     """装配沙箱 .fenix 软链与臂机制。返回 surgeon 信息 dict。
 
     base_commit：arms.yaml 冻结基点（surgeon_base_commit，patch 制作与双向
-    幂等校验所在提交）。传入时冻结契约生效：
-      - patch 臂 worktree 钉扎到该提交（与 patch 制作/校验基点一致，
-        fenixd 主树 HEAD 漂移不影响本臂）；
-      - baseline/cfg 臂使用 fenixd 主树检出，无法钉扎，要求当前 HEAD 与
-        冻结基点一致，漂移即 RuntimeError（基架错误拒跑）——否则记录的
-        「冻结」基点是谎报，patch 幂等校验记录与跨臂可比性失效。
-    None（旧调用方默认）保持原行为：以 fenixd 当前 HEAD 为基点。
+    幂等校验所在提交）。传入时冻结契约对**全部臂**生效：
+      - 任何臂（baseline / cfg / patch）的 surgeon 代码都来自钉扎到该提交的
+        detach worktree，fenixd 主树 HEAD 漂移不影响任何臂——此前 baseline/cfg
+        臂直接用主树检出且「HEAD ≠ 冻结基点即拒跑」，而 fenixd 主树是带
+        daemon 的生产树，无法复位；更本质的是「baseline 随主树漂移、patch 臂
+        冻结」让跨臂比较失效（P1 协议 v2.1 §1）；
+      - patch 臂在该 worktree 上 git apply（与 patch 制作/校验基点一致）。
+    None（旧调用方默认）保持原行为：patch 臂以 fenixd 当前 HEAD 为基点建
+    worktree，baseline/cfg 臂用主树检出。
     """
     fenix_dir = sandbox / ".fenix"
     fenix_dir.mkdir(parents=True, exist_ok=True)
     head = run_git(["rev-parse", "HEAD"], fenixd_root).strip()
     if base_commit and head != base_commit:
-        if not arm.get("patch"):
-            raise RuntimeError(
-                f"fenixd HEAD ({head[:10]}) 与 arms.yaml 冻结基点 "
-                f"({base_commit[:10]}) 不一致，{arm_name} 为非 patch 臂"
-                f"（surgeon 用主树检出，无法钉扎冻结基点）→ 把 fenixd 检出"
-                f"复位到冻结基点后重跑"
-            )
         print(f"警告: fenixd HEAD ({head[:10]}) 与冻结基点 "
-              f"({base_commit[:10]}) 不一致；patch 臂 worktree 钉扎冻结基点，"
+              f"({base_commit[:10]}) 不一致；全臂 surgeon worktree 钉扎冻结基点，"
               f"不受漂移影响", file=sys.stderr)
     info = {
         "surgeon_base_commit": base_commit or head,
@@ -211,8 +255,9 @@ def prepare_surgeon(arm_name: str, arm: dict, sandbox: Path, fenixd_root: Path,
         "mechanism": "none",
     }
 
-    if arm.get("patch"):
-        # patch 型：外科医生检出副本（worktree @冻结基点）+ git apply 补丁
+    if base_commit or arm.get("patch"):
+        # 全臂（冻结契约生效时）：外科医生检出副本（worktree @冻结基点），
+        # patch 型再叠加 git apply 补丁
         copy_root = SANDBOX_BASE / "_surgeon" / arm_name
         copy_root.mkdir(parents=True, exist_ok=True)
         surgeon_copy = copy_root / time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
@@ -239,60 +284,30 @@ def prepare_surgeon(arm_name: str, arm: dict, sandbox: Path, fenixd_root: Path,
             except RuntimeError:
                 remove_surgeon_worktree(surgeon_copy, fenixd_root)
                 raise
-        patch_path = EVAL_ROOT / "arms" / arm["patch"]
-        proc = subprocess.run(
-            ["git", "apply", str(patch_path.resolve())],
-            cwd=str(surgeon_copy), capture_output=True, text=True,
-        )
-        if proc.returncode != 0:
-            # 补丁应用失败：本次 worktree 已在主仓注册，先回收再报错（防泄漏）
-            remove_surgeon_worktree(surgeon_copy, fenixd_root)
-            raise RuntimeError(
-                f"臂补丁应用失败（{arm['patch']} @ {info['surgeon_base_commit'][:10]}）: "
-                f"{proc.stderr.strip()[:300]}"
-            )
         surgeon_code_root = surgeon_copy
-        info["mechanism"] = "patch"
-        info["patch"] = arm["patch"]
-        info["patch_sha256"] = hashlib.sha256(patch_path.read_bytes()).hexdigest()
         info["surgeon_checkout"] = str(surgeon_copy.resolve())
-    else:
-        # baseline / cfg 型：外科医生主检出（只读），无补丁
-        surgeon_code_root = fenixd_root
-        if arm.get("config_overrides"):
-            cfg_path = EVAL_ROOT / "arms" / arm["config_overrides"]
-            override = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
-            cfg_file = fenix_dir / "config.yaml"
-            base_cfg = yaml.safe_load(cfg_file.read_text(encoding="utf-8"))
-            # deep_merge 前先做映射校验：覆盖文件为空时 safe_load → None，deep_merge
-            # 遍历 .items() 抛 AttributeError、YAML 语法错抛 YAMLError（本函数不设防，
-            # 须在此抛 RuntimeError 落回调用方受控捕获面；判据对齐 cmd_check_arm
-            # 的 cfg 校验）
-            if not isinstance(override, dict):
-                raise RuntimeError(f"cfg 覆盖为空或非映射: {cfg_path}")
-            if not isinstance(base_cfg, dict):
-                raise RuntimeError(f"沙箱 baseline config 非映射: {cfg_file}")
-            merged = deep_merge(base_cfg, override)
-            # apply 后把覆盖相对 baseline 的差异路径打到 stderr：嵌套键拼写
-            # 错误（错键被 deep_merge 当新增子键合入、fenixd 侧静默忽略）不再
-            # 无痕——无人值守重放的日志里也留有「新增键」提示，供人工对照
-            # cfg_semantics 确认臂机制真实生效。
-            changed_paths, added_paths = _override_diff_paths(override, base_cfg)
-            print(f"{arm_name}: cfg 覆盖生效路径: 改既有键 {changed_paths}; "
-                  f"新增键 {added_paths}（baseline config 无此键，若为拼写错误"
-                  f"该臂将静默 no-op）", file=sys.stderr)
-            # 覆盖写盘前先备份沙箱 config.yaml（此刻沙箱刚过新鲜性校验，备份
-            # 即新鲜基线）：SPEC 注册失败路径由 cmd_replay → _settle_config_backup
-            # 回写还原，防上一 cfg 臂的 config_overrides 残留污染后续 baseline 臂。
-            backup = cfg_file.with_name("config.yaml.bak")
-            shutil.copy2(cfg_file, backup)
-            info["config_backup"] = str(backup)
-            cfg_file.write_text(
-                yaml.safe_dump(merged, allow_unicode=True, sort_keys=False),
-                encoding="utf-8",
+        if arm.get("patch"):
+            patch_path = EVAL_ROOT / "arms" / arm["patch"]
+            proc = subprocess.run(
+                ["git", "apply", str(patch_path.resolve())],
+                cwd=str(surgeon_copy), capture_output=True, text=True,
             )
-            info["mechanism"] = "cfg"
-            info["config_overrides"] = arm["config_overrides"]
+            if proc.returncode != 0:
+                # 补丁应用失败：本次 worktree 已在主仓注册，先回收再报错（防泄漏）
+                remove_surgeon_worktree(surgeon_copy, fenixd_root)
+                raise RuntimeError(
+                    f"臂补丁应用失败（{arm['patch']} @ {info['surgeon_base_commit'][:10]}）: "
+                    f"{proc.stderr.strip()[:300]}"
+                )
+            info["mechanism"] = "patch"
+            info["patch"] = arm["patch"]
+            info["patch_sha256"] = hashlib.sha256(patch_path.read_bytes()).hexdigest()
+    else:
+        # 冻结契约未生效（base_commit=None）的 baseline / cfg 型：外科医生
+        # 主检出（只读），无补丁——旧调用方默认行为
+        surgeon_code_root = fenixd_root
+    if arm.get("config_overrides"):
+        _apply_cfg_overrides(arm_name, arm, fenix_dir, info)
 
     # fenixd 原生软链安装模型（.fenix/ 内框架文件软链 → 外科医生代码）
     for link_name in ("fenixd.py", "core", "bin", "__init__.py"):
@@ -393,8 +408,13 @@ def read_spec_state(sandbox: Path, spec: str) -> dict:
     return entry
 
 
-def drive_daemon(sandbox: Path, spec: str, timeout_s: int, log_path: Path):
-    """启动沙箱 daemon 并轮询至终态/超时。返回 (stats, timed_out)，终态见 stats["final_status"]。"""
+def drive_daemon(sandbox: Path, spec: str, timeout_s: int, log_path: Path,
+                 blocked_grace_s: int = BLOCKED_PARK_GRACE_S):
+    """启动沙箱 daemon 并轮询至终态/超时。返回 (stats, timed_out)，终态见 stats["final_status"]。
+
+    blocked_grace_s>0 时 SPEC 连续停在 blocked 达该时长即收口（stats["blocked_parked"]=True，
+    timed_out=False，属有效结局非 infra）；状态离开 blocked 即重新计时。
+    """
     log_f = open(log_path, "wb")
     try:
         proc = subprocess.Popen(
@@ -410,6 +430,8 @@ def drive_daemon(sandbox: Path, spec: str, timeout_s: int, log_path: Path):
         raise
     deadline = time.monotonic() + timeout_s
     timed_out = False
+    blocked_since = None
+    blocked_parked = False
     try:
         while True:
             time.sleep(10)
@@ -418,6 +440,15 @@ def drive_daemon(sandbox: Path, spec: str, timeout_s: int, log_path: Path):
             status = entry.get("status", "")
             if status in TERMINAL_STATUSES:
                 break
+            if status == "blocked" and blocked_grace_s and blocked_grace_s > 0:
+                now = time.monotonic()
+                if blocked_since is None:
+                    blocked_since = now
+                elif now - blocked_since >= blocked_grace_s:
+                    blocked_parked = True
+                    break
+            else:
+                blocked_since = None
             if rc is not None:
                 # daemon 进程退出但 SPEC 未达终态 → 记录 rc 以当前状态收口
                 #（rc≠0 时由调用方按 infra 收口，不计入有效失败信号）
@@ -433,6 +464,7 @@ def drive_daemon(sandbox: Path, spec: str, timeout_s: int, log_path: Path):
     stats = {
         "final_status": entry.get("status", "(daemon 退出，无状态)"),
         "daemon_rc": rc,
+        "blocked_parked": blocked_parked,
         "rounds": _to_int_or_none(entry.get("_impl_run_budget_used")),
         "tokens_in": _to_int_or_none(entry.get("_tokens_in")),
         "tokens_out": _to_int_or_none(entry.get("_tokens_out")),
@@ -699,6 +731,8 @@ def _build_record(*, run_id, arm_name, spec, entry, surgeon, daemon_log,
         "replay_start_status": "ready",
         "daemon_final_status": stats.get("final_status"),
         "daemon_rc": stats.get("daemon_rc"),
+        # blocked 连续停靠达宽限即收口（有效结局，非 infra；见 BLOCKED_PARK_GRACE_S）
+        "blocked_parked": stats.get("blocked_parked"),
         "error": stats.get("error"),
         "rounds": stats.get("rounds"),
         "tokens": {

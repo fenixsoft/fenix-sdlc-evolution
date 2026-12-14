@@ -13,9 +13,19 @@
 #   wo_attribution.patch   sha256=e063b3af4330df6b437204373a9fab84ef7c1a3c7dae326d8aefa2cb32ec2a67  forward=PASS reverse=PASS forward_again=PASS
 #   wo_verify_engine.patch sha256=4820437f1bfb147b6e6a487b6a838d2597c82d606662401da265912c3c9425a4  forward=PASS reverse=PASS forward_again=PASS
 #   wo_distill.patch       sha256=9dbe8e602694f2951ddbf677103213fe99a437e0d0519842dcc9f88a710bb1e3  forward=PASS reverse=PASS forward_again=PASS
+#
+# 重钉基点（2026-12-14，P1 baseline 前置，协议 v2.1 §1）：
+#   surgeon_base_commit c7bb477b → da737dd95（用户批准）。动机：P1 需在
+#   「v1 agent prompt = 当前 prompt」的提交上建 baseline（agents_v2 实验的对照）；
+#   原 baseline/cfg 臂用 fenixd 主树检出且 HEAD≠基点即拒跑，而主树是带 daemon 的
+#   生产树无法复位——run_replay 已改为全臂 detached worktree 钉扎，基点漂移只告警。
+#   三个 patch 在新基点 da737dd95 上重做双向幂等校验（独立检出 fenixd-eval-pinned
+#   的临时 worktree）：sha256 不变，forward/reverse/forward_again 全 PASS。
+#   注意：patch 语义是否仍完整关闭目标机制（10 天内 core/ 有变更）属 P2 臂生效性
+#   核查项，不影响 baseline。
 
 version: 1
-surgeon_base_commit: c7bb477bf1792e3a2c24776471714a084bce8e86
+surgeon_base_commit: da737dd95467acd9050eba13370f6ef78907d55e
 
 arms:
   baseline:
