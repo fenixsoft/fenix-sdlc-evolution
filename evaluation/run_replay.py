@@ -541,15 +541,24 @@ def load_ruler(spec: str) -> dict | None:
 
 
 def parse_engine_report(report_path: Path) -> dict:
-    """沙箱引擎 report.json → {scenario_id: status}（stage2 末由引擎落盘，机器可读）。"""
+    """引擎 report.json 形态的场景状态 → {scenario_id: status}（stage2 末由引擎落盘，机器可读）。
+
+    同一解析也服务于 fast-track 的 ``impl-result.json``（其 ``verification.scenarios`` 对齐
+    report.json 场景 schema，见 core/fast_track_result.py）。
+    """
     if not report_path.is_file():
         return {}
     try:
         rep = json.loads(report_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {}
+    scenarios = rep.get("scenarios", []) if isinstance(rep, dict) else []
+    if isinstance(rep, dict) and not scenarios and isinstance(rep.get("verification"), dict):
+        scenarios = rep["verification"].get("scenarios") or []
     out = {}
-    for s in rep.get("scenarios", []) if isinstance(rep, dict) else []:
+    for s in scenarios:
+        if not isinstance(s, dict):
+            continue
         sid = s.get("scenario_id") or s.get("id")
         if sid and s.get("status"):
             out[sid] = str(s["status"]).lower()
@@ -576,8 +585,15 @@ def judge(sandbox: Path, spec: str, archive_dir: Path) -> dict:
                 "reason": "冻结尺无效（期望 pass 集为空），verdict 不计算"}
     expected_pass = list(ruler["expected_pass"])
     frozen_ids = set(ruler.get("valid_ids") or expected_pass)
-    replay = parse_engine_report(sandbox / ".fenix" / "verify-progress" / spec / "report.json")
+    vp = sandbox / ".fenix" / "verify-progress" / spec
+    replay = parse_engine_report(vp / "report.json")
     status_source = "engine_report.json"
+    if not replay and (vp / "impl-result.json").is_file():
+        # fast-track 模式（归档 .spec.yaml mode=fast-track 的 SPEC 按原模式重放）：无引擎
+        # report.json，逐场景状态在 fast-track 结果文件 verification.scenarios（agent 自述，
+        # 非确定性引擎——尺子独立性弱于引擎报告，记录来源供分析分层）
+        replay = parse_engine_report(vp / "impl-result.json")
+        status_source = "fast-track impl-result.json (self-reported)"
     if not replay:
         replay = parse_scenario_table(
             sandbox / "spec" / "changes" / spec / "verification-report.md"

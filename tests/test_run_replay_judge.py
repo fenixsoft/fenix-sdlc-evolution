@@ -149,3 +149,19 @@ class TestFreezeRulersNormalization:
         (d / "verification-report.md").write_text("## 结论：✅ 全部通过\n", encoding="utf-8")
         assert fr.archived_conclusion(tmp_path / "archive", "2026-09-09-x") == "pass"
         assert fr.archived_conclusion(tmp_path / "archive", "nope") == "missing"
+
+
+class TestFastTrackSource:
+    def test_fast_track_impl_result_used_when_no_engine_report(self, rr, tmp_path):
+        """fast-track 重放无引擎 report.json：状态取 impl-result.json 的 verification.scenarios。"""
+        _ruler(tmp_path, "ft1", ["a", "b"])
+        sb = tmp_path / "sandboxes" / "ft1"
+        vp = sb / ".fenix" / "verify-progress" / "ft1"
+        vp.mkdir(parents=True)
+        (vp / "impl-result.json").write_text(json.dumps({"status": "success", "verification": {
+            "scenarios": [{"scenario_id": "a", "status": "pass"}, {"scenario_id": "b", "status": "fail"}],
+            "verdict": "bug-found"}}), encoding="utf-8")
+        j = rr.judge(sb, "ft1", tmp_path)
+        assert j["verdict"] == "fail" and j["regressed_scenarios"] == ["b"]
+        assert j["ruler"]["status_source"] == "fast-track impl-result.json (self-reported)"
+        assert j["ruler"]["consumed_n"] == 2
