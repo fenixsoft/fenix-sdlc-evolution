@@ -239,6 +239,25 @@ class TestBlockedParking:
         stats, timed_out = rr.drive_daemon(sb, "spec-b", 600, tmp_path / "d.log", 0)
         assert timed_out is True and stats["blocked_parked"] is False
 
+    def test_escalated_testing_with_error_parks(self, rr, tmp_path, monkeypatch):
+        """testing 态带 error（框架已呼叫 admin，沙箱无人介入）持续达宽限 → 停靠收口。
+
+        P1 实证：v2-run-stream-modal 停在「全场景同因失败…已呼叫 admin」直至格超时被记
+        infra 并触发整格重跑。同形态但 error 为 null（judge 循环中）不得停靠。
+        """
+        sb = self._sandbox_with_fake_daemon(tmp_path, "testing", error="全场景同因失败，已呼叫 admin")
+        fake = _FakeTime()
+        monkeypatch.setattr(rr, "time", fake)
+        stats, timed_out = rr.drive_daemon(sb, "spec-b", 7200, tmp_path / "d.log", 600)
+        assert timed_out is False and stats["blocked_parked"] is True
+        assert stats["parked_reason"] == "escalated" and stats["final_status"] == "testing"
+        # error 为 null 的 testing：不停靠，直到超时
+        _write_state(sb, "spec-b", "testing", "null")
+        fake = _FakeTime()
+        monkeypatch.setattr(rr, "time", fake)
+        stats, timed_out = rr.drive_daemon(sb, "spec-b", 600, tmp_path / "d2.log", 600)
+        assert timed_out is True and stats["blocked_parked"] is False
+
     def test_done_status_wins_immediately(self, rr, tmp_path, monkeypatch):
         sb = self._sandbox_with_fake_daemon(tmp_path, "done")
         fake = _FakeTime()

@@ -437,6 +437,7 @@ def drive_daemon(sandbox: Path, spec: str, timeout_s: int, log_path: Path,
     timed_out = False
     blocked_since = None
     blocked_parked = False
+    parked_reason = None
     try:
         while True:
             time.sleep(10)
@@ -445,15 +446,22 @@ def drive_daemon(sandbox: Path, spec: str, timeout_s: int, log_path: Path,
             status = entry.get("status", "")
             if status in TERMINAL_STATUSES:
                 break
-            if status == "blocked" and blocked_grace_s and blocked_grace_s > 0:
+            # 停靠形态二：testing 态带 error 文本 = 框架已升级人工（如「全场景同因失败…
+            # 已呼叫 admin 介入」），沙箱 admin 已关闭、无人会来——与 blocked 同为
+            # 「框架放弃、等待握手」的重放终态（P1 实证：v2-run-stream-modal 停此形态
+            # 直至格超时被记 infra 并触发整格重跑，纯浪费）。宽限同样覆盖瞬时 error。
+            escalated = status == "testing" and bool(entry.get("error"))
+            if (status == "blocked" or escalated) and blocked_grace_s and blocked_grace_s > 0:
                 now = time.monotonic()
                 if blocked_since is None:
                     blocked_since = now
+                    parked_reason = "blocked" if status == "blocked" else "escalated"
                 elif now - blocked_since >= blocked_grace_s:
                     blocked_parked = True
                     break
             else:
                 blocked_since = None
+                parked_reason = None
             if rc is not None:
                 # daemon 进程退出但 SPEC 未达终态 → 记录 rc 以当前状态收口
                 #（rc≠0 时由调用方按 infra 收口，不计入有效失败信号）
@@ -470,6 +478,7 @@ def drive_daemon(sandbox: Path, spec: str, timeout_s: int, log_path: Path,
         "final_status": entry.get("status", "(daemon 退出，无状态)"),
         "daemon_rc": rc,
         "blocked_parked": blocked_parked,
+        "parked_reason": parked_reason,
         "rounds": _to_int_or_none(entry.get("_impl_run_budget_used")),
         "tokens_in": _to_int_or_none(entry.get("_tokens_in")),
         "tokens_out": _to_int_or_none(entry.get("_tokens_out")),
@@ -758,6 +767,16 @@ def _interrupt_to_exception(signum, _frame) -> None:
     raise ReplayInterrupted(f"收到信号 {signal.Signals(signum).name}，重放受控中断")
 
 
+def _harness_sha() -> str | None:
+    """evaluation 仓 HEAD 短哈希（运行记录溯源；非 git 仓/异常返回 None）。"""
+    try:
+        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(REPO_ROOT),
+                             capture_output=True, text=True, timeout=10)
+        return out.stdout.strip() or None if out.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
 def _build_record(*, run_id, arm_name, spec, entry, surgeon, daemon_log,
                   timeout_s, rerun, started, judgment, stats, timed_out) -> dict:
     """运行记录统一构造：正常收口与异常/中断收口共用同一 schema（防漂移）。
@@ -790,8 +809,11 @@ def _build_record(*, run_id, arm_name, spec, entry, surgeon, daemon_log,
         "replay_start_status": "ready",
         "daemon_final_status": stats.get("final_status"),
         "daemon_rc": stats.get("daemon_rc"),
-        # blocked 连续停靠达宽限即收口（有效结局，非 infra；见 BLOCKED_PARK_GRACE_S）
+        # blocked/升级人工 连续停靠达宽限即收口（有效结局，非 infra；见 BLOCKED_PARK_GRACE_S）
         "blocked_parked": stats.get("blocked_parked"),
+        "parked_reason": stats.get("parked_reason"),
+        # 基架版本：运行记录产生时的 evaluation 仓 HEAD（短哈希），批次内基架修订可追溯
+        "harness_sha": _harness_sha(),
         "error": stats.get("error"),
         "rounds": stats.get("rounds"),
         "tokens": {
