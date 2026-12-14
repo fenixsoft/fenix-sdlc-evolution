@@ -1,6 +1,6 @@
 {
   "name": "p1_rerun_parking_bug",
-  "protocol": "补跑：parking_null_bug（作废 11 条记录后重跑，repeats=1）",
+  "protocol": "补跑：parking_null_bug（作废 11 条记录后重跑；可重复性格按作废条数恢复重复）",
   "cells": [
     {
       "spec": "add-code-review-agent-and-quality-tab",
@@ -70,7 +70,7 @@
       "spec": "v2-run-stream-modal",
       "arm": "baseline",
       "group": "R",
-      "repeats": 1,
+      "repeats": 3,
       "timeout": 7200,
       "note": "parking_null_bug 补跑（原 3 条作废）"
     }
