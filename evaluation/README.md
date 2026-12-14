@@ -110,3 +110,25 @@ python3 -m pytest tests/ -q --junit-xml=.fenix/regression/junit.xml
   视为改善不惩罚）。判定器只读产物与运行记录，不读外科医生内部状态。
 - Path 1：SWE-bench 官方判定语义——F2P 全过且 P2P 零回归才 verdict=pass；
   P2P 中官方数据杂项（如 `#15789`）标 `unmatched` 剔除不参与判定。
+
+## v2.1（2026-12-14，P1 前置修订）
+
+| 变更 | 落点 |
+|---|---|
+| 尺子 v2.1：冻结场景集注入沙箱（引擎冻结复用）+ 引擎末轮期望状态；旧 schema 归一；消费检查（ruler-mismatch） | `data/path2/freeze_rulers.py` → `data/path2/rulers/`；`build_sandboxes.seed_frozen_ruler`；`run_replay.judge` |
+| 全臂 surgeon worktree 钉扎（baseline/cfg 不再因主树漂移拒跑）；独立钉扎检出 `/mnt/docker-nvme/root/fenixd-eval-pinned` | `run_replay.prepare_surgeon`；`arms/arms.yaml surgeon_base_commit=da737dd95` |
+| blocked 连续 600s 视为终态（有效结局非 infra） | `run_replay.BLOCKED_PARK_GRACE_S` |
+| 批量驱动：并发 / 断点续跑 / infra 重跑一次 / env 注入 / 产物归档 / 分支卫生 | `run_batch.py --plan evaluation/batches/<plan>.json --fenixd-root <钉扎检出> --env-file <生产 systemd.env> --parallel 4 --cleanup-branches` |
+| 可重复性（噪声底线） | `repeatability.py --runs evaluation/runs --out <json>` |
+| agent 提示词契约清单 + linter（重构实验前置） | `agent_prompt/contract_inventory.py` / `lint_agent_contracts.py`（见 `agent_prompt/README.md`） |
+
+典型 P1 命令：
+
+```bash
+python3 evaluation/build_sandboxes.py --force --fenixd-root /mnt/docker-nvme/root/fenixd-eval-pinned
+python3 evaluation/run_batch.py --plan evaluation/batches/p1_baseline.json \
+    --fenixd-root /mnt/docker-nvme/root/fenixd-eval-pinned \
+    --env-file /root/fenixd/.fenix/systemd.env --parallel 4 --cleanup-branches
+python3 evaluation/aggregate_metrics.py --runs evaluation/runs --out evaluation/metrics.json
+python3 evaluation/repeatability.py --runs evaluation/runs --out evaluation/runs/repeatability.json
+```
