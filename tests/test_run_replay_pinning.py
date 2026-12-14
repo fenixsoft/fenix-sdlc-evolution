@@ -184,6 +184,20 @@ class TestSurgeonPinning:
         assert _registered_worktrees(repo) == [str(repo)]
 
 
+def test_read_spec_state_parses_null_literal_as_none(rr, tmp_path):
+    """STATE.md 的 ``- error: null`` 须解析为 None（回归：字符串 "null" 为真值 → 误停靠/误熔断）。"""
+    sb = tmp_path / "sb"
+    (sb / ".fenix").mkdir(parents=True)
+    (sb / ".fenix" / "STATE.md").write_text(
+        "### s
+- status: testing
+- error: null
+- rounds: 2
+", encoding="utf-8")
+    e = rr.read_spec_state(sb, "s")
+    assert e["error"] is None and e["status"] == "testing" and e["rounds"] == "2"
+
+
 class _FakeTime:
     """monotonic 每次 +10s（对齐轮询间隔）、sleep 空转——drive_daemon 秒级跑完。"""
 
