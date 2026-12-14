@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import statistics
 import sys
 import time
@@ -29,6 +30,20 @@ def _n(v, dash="—"):
     return dash if v is None else v
 
 
+def _cost_from_artifacts(rec) -> float | None:
+    """运行记录无 cost_usd 字段（基架早期版本）时，从归档的沙箱 STATE.md 回填 _cost_usd。"""
+    if rec.get("cost_usd") is not None:
+        return rec.get("cost_usd")
+    log = rec.get("daemon_log")
+    if not log:
+        return None
+    st = Path(log).with_suffix(".artifacts") / "STATE.md"
+    if not st.is_file():
+        return None
+    m = re.search(r"^- _cost_usd:\s*([0-9.]+)", st.read_text(encoding="utf-8", errors="ignore"), re.M)
+    return float(m.group(1)) if m else None
+
+
 def _cell_rows(records, ledger_rows) -> list:
     led = {}
     for r in ledger_rows:
@@ -38,7 +53,12 @@ def _cell_rows(records, ledger_rows) -> list:
     for r in sorted(records, key=lambda x: (str(x.get("group")), str(x.get("spec")))):
         name = f"{r.get('run_id')}.json"
         L = led.get(name, {})
+        missing = [sc["scenario"] for sc in (r.get("scenario_results") or [])
+                   if isinstance(sc, dict) and sc.get("frozen") == "pass" and sc.get("replay") is None]
         rows.append({
+            "cost": _cost_from_artifacts(r),
+            "regressed_missing": len(missing),
+            "parked": r.get("parked_reason"),
             "spec": r.get("spec") or r.get("instance_id"), "arm": r.get("arm"), "group": r.get("group"),
             "verdict": r.get("verdict"), "status": r.get("daemon_final_status"), "rounds": r.get("rounds"),
             "tok_in": (r.get("tokens") or {}).get("in"), "tok_out": (r.get("tokens") or {}).get("out"),
@@ -62,13 +82,14 @@ def render(records, ledger_rows, title: str, meta: dict) -> str:
            f"> 生成 {time.strftime('%Y-%m-%d %H:%M:%S')} · 运行记录 {len(records)} 条 · " + " · ".join(f"{k}={v}" for k, v in meta.items()), ""]
     # 每格明细
     out += ["## 每格明细", "",
-            "| 组 | spec | arm | verdict | daemon 终态 | rounds | tok in | tok out | 墙钟 s | 期望 pass | 回归 | 保持率 | 消费/执行/冻结 | 推断 | rerun | load1 | 备注 |",
-            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+            "| 组 | spec | arm | verdict | daemon 终态 | rounds | tok in | tok out | $ | 墙钟 s | 期望 pass | 回归(失败/缺失) | 保持率 | 消费/执行/冻结 | 停靠 | 推断 | rerun | load1 | 备注 |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
+        cost = r.get("cost")
         out.append(f"| {r['group'] or '?'} | `{r['spec']}` | {r['arm']} | **{r['verdict']}** | {r['status']} | "
-                   f"{_n(r['rounds'])} | {_n(r['tok_in'])} | {_n(r['tok_out'])} | {_n(r['wall'])} | {_n(r['frozen'])} | "
-                   f"{r['regressed']} | {_n(r['retention'])} | {_n(r['consumed'])}/{_n(r['executed'])}/{_n(r['frozen_set'])} | "
-                   f"{'是' if r['inferred'] else ''} | {'✓' if r['rerun'] else ''} | {_n(r['load1'], '')} | {r['reason']} |")
+                   f"{_n(r['rounds'])} | {_n(r['tok_in'])} | {_n(r['tok_out'])} | {('%.2f' % cost) if isinstance(cost, (int, float)) else '—'} | {_n(r['wall'])} | {_n(r['frozen'])} | "
+                   f"{r['regressed']}({r['regressed'] - r['regressed_missing']}/{r['regressed_missing']}) | {_n(r['retention'])} | {_n(r['consumed'])}/{_n(r['executed'])}/{_n(r['frozen_set'])} | "
+                   f"{r.get('parked') or ''} | {'是' if r['inferred'] else ''} | {'✓' if r['rerun'] else ''} | {_n(r['load1'], '')} | {r['reason']} |")
     # 按臂
     out += ["", "## 按臂汇总（首轮口径：非 rerun、非 infra、verdict∈{pass,fail}）", "",
             "| arm | runs | 有效格 | first_pass_rate | 场景保持率均值 | rounds p50/p90 | 墙钟 p50 s | tokens p50 | breaker | blocked 停靠 | ruler-mismatch |",
@@ -81,6 +102,9 @@ def render(records, ledger_rows, title: str, meta: dict) -> str:
         for g, gb in (s.get("group_breakdown") or {}).items():
             out.append(f"| ↳ {g} 组 | | {gb['n']} | {gb['first_pass_rate']} | | | | | | | |")
     # 周期级
+    costs = [r["cost"] for r in rows if isinstance(r.get("cost"), (int, float))]
+    out += ["", f"成本（沙箱 STATE `_cost_usd` 合计，{len(costs)}/{len(rows)} 格有读数）：**${sum(costs):.2f}**，"
+                f"中位 ${statistics.median(costs):.2f}/格" if costs else "", ""] if costs else []
     out += ["", "## 结局分布", ""]
     out.append("| 指标 | 值 |")
     out.append("|---|---|")
