@@ -1,0 +1,1088 @@
+[
+  {
+    "id": "v3-detail-navigate-from-list",
+    "description": "从列表页点击 spec 名称进入详情页，验证页面加载成功（routes.ts:27-29, list.tsx:138-139）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-table-row >> nth=0",
+        "description": "等待列表加载"
+      },
+      {
+        "action": "click",
+        "target": "span:has-text('add-v3-spec-detail-page')",
+        "description": "点击 spec 名称进入详情"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-page-header-heading-title",
+        "label": "详情页标题可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": "text=验证结论",
+        "label": "验证结论卡片可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": "span:has-text('add-v3-spec-detail-page')"
+      }
+    ],
+    "covers": [
+      "SpecNameCell"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-back-to-list",
+    "description": "详情页返回列表，验证回到列表页且数据正常（detail.tsx:476）",
+    "depends_on": [
+      "v3-detail-navigate-from-list"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-page-header-heading-title",
+        "description": "等待详情页加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-page-header-back",
+        "description": "点击返回按钮"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-table",
+        "label": "列表表格可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-page-header-back"
+      }
+    ],
+    "covers": [
+      "PageContainer.onBack"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-persistent-info-zone",
+    "description": "详情页常驻信息区展示：验证结论、验证进度、Token用量、任务清单（detail.tsx:508-630）",
+    "depends_on": [
+      "v3-detail-navigate-from-list"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('验证结论')",
+        "description": "等待验证结论卡片加载"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-card:has-text('验证结论')",
+        "label": "验证结论卡片可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-card:has-text('验证进度')",
+        "label": "验证进度卡片可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-card:has-text('Token 消耗')",
+        "label": "Token用量卡片可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-card:has-text('任务清单')",
+        "label": "任务清单卡片可见"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "covers": [
+      "Card-verify-verdict",
+      "Card-verify-progress",
+      "Card-token-usage",
+      "Card-task-list"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-error-banner",
+    "description": "error 横幅展示：spec.error 非空时显示错误横幅（detail.tsx:479-488）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/specs/add-v3-spec-detail-page*",
+        "value": "{\"name\":\"add-v3-spec-detail-page\",\"status\":\"implementing\",\"error\":\"测试错误信息：加载失败\",\"tasks\":[],\"timeline\":[],\"scenarios\":null,\"bugs\":null,\"screenshots\":null}"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-alert-error",
+        "description": "等待错误横幅显示"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-alert-error",
+        "label": "错误横幅可见"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-alert-error .ant-alert-description",
+        "expected": "测试错误信息：加载失败"
+      }
+    ],
+    "covers": [
+      "Alert-error-banner"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-error-banner-empty",
+    "description": "error 横幅空态：spec.error 为空时不渲染错误横幅（detail.tsx:479-488）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/specs/add-v3-spec-detail-page*",
+        "value": "{\"name\":\"add-v3-spec-detail-page\",\"status\":\"implementing\",\"error\":null,\"tasks\":[],\"timeline\":[],\"scenarios\":null,\"bugs\":null,\"screenshots\":null}"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('验证结论')",
+        "description": "等待页面加载"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_not_exist",
+        "selector": ".ant-alert-error",
+        "label": "错误横幅不显示"
+      },
+      {
+        "type": "no_console_error"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-card:has-text(验证结论)",
+        "label": "验证结论卡片可见"
+      }
+    ],
+    "covers": [
+      "Alert-error-banner-empty"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-token-usage-available",
+    "description": "Token 用量展示：成本可用时显示成本数值（detail.tsx:582-585）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/specs/add-v3-spec-detail-page*",
+        "value": "{\"name\":\"add-v3-spec-detail-page\",\"status\":\"implementing\",\"token_usage\":{\"tokens_in\":1000000,\"tokens_out\":500000,\"cost\":12.5,\"cost_available\":true},\"tasks\":[],\"timeline\":[],\"scenarios\":null,\"bugs\":null,\"screenshots\":null}"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('Token 消耗')",
+        "description": "等待 Token 用量卡片加载"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-statistic:has-text('输入')",
+        "label": "输入 Token 可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-statistic:has-text('输出')",
+        "label": "输出 Token 可见"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-card:has-text('Token 消耗')",
+        "expected": "成本 $12.50"
+      }
+    ],
+    "covers": [
+      "Card-token-usage"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-token-usage-unavailable",
+    "description": "Token 用量降级：成本不可用时显示降级文案（detail.tsx:583-585）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/specs/add-v3-spec-detail-page*",
+        "value": "{\"name\":\"add-v3-spec-detail-page\",\"status\":\"implementing\",\"token_usage\":{\"tokens_in\":1000000,\"tokens_out\":500000,\"cost\":null,\"cost_available\":false},\"tasks\":[],\"timeline\":[],\"scenarios\":null,\"bugs\":null,\"screenshots\":null}"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('Token 消耗')",
+        "description": "等待 Token 用量卡片加载"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "text_contains",
+        "selector": ".ant-card:has-text('Token 消耗')",
+        "expected": "成本不可用（网关未回传）"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-card:has-text('Token 消耗')",
+        "label": "Token 用量卡片可见"
+      }
+    ],
+    "covers": [
+      "Card-token-usage"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-task-list",
+    "description": "任务清单展示：显示分组任务与勾选状态（detail.tsx:596-628）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/specs/add-v3-spec-detail-page*",
+        "value": "{\"name\":\"add-v3-spec-detail-page\",\"status\":\"implementing\",\"tasks\":{\"groups\":[{\"name\":\"实现任务\",\"tasks\":[{\"description\":\"实现路由\",\"done\":true},{\"description\":\"实现组件\",\"done\":false}]}]},\"timeline\":[],\"scenarios\":null,\"bugs\":null,\"screenshots\":null}"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('任务清单')",
+        "description": "等待任务清单卡片加载"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-card:has-text('任务清单')",
+        "label": "任务清单卡片可见"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-card:has-text('任务清单')",
+        "expected": "实现路由"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-checkbox-checked",
+        "label": "已勾选任务可见"
+      }
+    ],
+    "covers": [
+      "Card-task-list"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-timeline-view",
+    "description": "运行时间轴展示：按时间序展示状态迁移与运行节点（detail.tsx:193-200, 96-189）",
+    "depends_on": [
+      "v3-detail-navigate-from-list"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('运行时间轴')",
+        "description": "等待页签区加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('运行时间轴')",
+        "description": "切换到运行时间轴页签"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-timeline",
+        "description": "等待时间轴渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-timeline",
+        "label": "时间轴可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-timeline-item",
+        "label": "时间轴节点可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('运行时间轴')"
+      }
+    ],
+    "covers": [
+      "Tabs-timeline",
+      "Timeline"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-timeline-rollback-reason",
+    "description": "时间轴回退节点：回退节点可见原因（detail.tsx:100-120）",
+    "depends_on": [
+      "v3-detail-timeline-view"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('运行时间轴')",
+        "description": "等待页签区加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('运行时间轴')",
+        "description": "切换到运行时间轴页签"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-timeline-item:has-text('↩')",
+        "description": "等待回退节点显示"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-timeline-item:has-text('↩')",
+        "label": "回退节点可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-timeline-item:has-text('状态回退')",
+        "label": "回退原因可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('运行时间轴')"
+      }
+    ],
+    "covers": [
+      "Timeline-rollback"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-run-stream-expand",
+    "description": "运行对话流展开：运行节点可展开查看 LLM 事件对话流（detail.tsx:169-180）",
+    "depends_on": [
+      "v3-detail-timeline-view"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('运行时间轴')",
+        "description": "等待页签区加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('运行时间轴')",
+        "description": "切换到运行时间轴页签"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-collapse-item:has-text('查看运行记录')",
+        "description": "等待运行节点可展开"
+      },
+      {
+        "action": "click",
+        "target": ".ant-collapse-item:has-text('查看运行记录')",
+        "description": "展开运行记录"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-collapse-content-active",
+        "label": "运行记录展开区域可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-collapse-item:has-text('查看运行记录')"
+      }
+    ],
+    "covers": [
+      "RunStream"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-scenarios-summary",
+    "description": "场景结果汇总：展示通过/警告/失败/错误计数（detail.tsx:213-222）",
+    "depends_on": [
+      "v3-detail-navigate-from-list"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('场景结果')",
+        "description": "等待页签区加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('场景结果')",
+        "description": "切换到场景结果页签"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-tag:has-text('通过')",
+        "description": "等待汇总计数显示"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-tag:has-text('通过')",
+        "label": "通过计数可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-tag:has-text('警告')",
+        "label": "警告计数可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-tag:has-text('失败')",
+        "label": "失败计数可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-tag:has-text('错误')",
+        "label": "错误计数可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('场景结果')"
+      }
+    ],
+    "covers": [
+      "Tabs-scenarios",
+      "Tag-summary"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-scenario-card",
+    "description": "场景卡片：展示场景 ID、状态、描述（detail.tsx:224-308）",
+    "depends_on": [
+      "v3-detail-scenarios-summary"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('场景结果')",
+        "description": "等待页签区加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('场景结果')",
+        "description": "切换到场景结果页签"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('scenario_id')",
+        "description": "等待场景卡片加载"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-card:has-text('scenario_id')",
+        "label": "场景卡片可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-tag:has-text('✅ 通过')",
+        "label": "通过状态标签可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('场景结果')"
+      }
+    ],
+    "covers": [
+      "Card-scenario"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-scenario-failed-assertions",
+    "description": "失败断言明细：失败场景可展开断言明细（detail.tsx:257-278）",
+    "depends_on": [
+      "v3-detail-scenario-card"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('场景结果')",
+        "description": "等待页签区加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('场景结果')",
+        "description": "切换到场景结果页签"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('✗ 失败')",
+        "description": "等待失败场景卡片"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('失败断言')",
+        "description": "等待断言明细区域"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-card:has-text('失败断言')",
+        "label": "失败断言区域可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-card:has-text('✗')",
+        "label": "断言失败标记可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('场景结果')"
+      }
+    ],
+    "covers": [
+      "Card-scenario-failed-assertions"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-scenarios-empty-corrupted",
+    "description": "场景结果空态 - report 损坏：展示 report.json 损坏错误（detail.tsx:209）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/specs/add-v3-spec-detail-page*",
+        "value": "{\"name\":\"add-v3-spec-detail-page\",\"status\":\"implementing\",\"scenarios\":{\"report_status\":\"corrupted\"},\"tasks\":[],\"timeline\":[],\"bugs\":null,\"screenshots\":null}"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('场景结果')",
+        "description": "等待页签区加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('场景结果')",
+        "description": "切换到场景结果页签"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-empty",
+        "description": "等待空态显示"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-empty:has-text('report.json 损坏或不可读')",
+        "label": "report 损坏错误显示"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('场景结果')"
+      }
+    ],
+    "covers": [
+      "Empty-scenarios-corrupted"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-scenarios-empty-no-data",
+    "description": "场景结果空态 - 无数据：展示暂无场景结果（detail.tsx:311）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('场景结果')",
+        "description": "等待页签区加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('场景结果')",
+        "description": "切换到场景结果页签"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-empty",
+        "description": "等待空态显示"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-empty:has-text('暂无场景结果')",
+        "label": "暂无场景结果显示"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('场景结果')"
+      }
+    ],
+    "covers": [
+      "Empty-scenarios-no-data"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-bugs-card",
+    "description": "Bug 卡片：展示 severity/描述/截图缩略图（detail.tsx:321-411）",
+    "depends_on": [
+      "v3-detail-navigate-from-list"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('Bug 列表')",
+        "description": "等待页签区加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('Bug 列表')",
+        "description": "切换到 Bug 列表页签"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-tag:has-text('critical')",
+        "description": "等待 Bug 卡片加载"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-tag:has-text('critical')",
+        "label": "severity 标签可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-card:has-text('Bug')",
+        "label": "Bug 卡片可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('Bug 列表')"
+      }
+    ],
+    "covers": [
+      "Tabs-bugs",
+      "Card-bug"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-bugs-screenshot-thumbnail",
+    "description": "Bug 截图缩略图：关联截图以缩略图呈现（detail.tsx:384-405）",
+    "depends_on": [
+      "v3-detail-bugs-card"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('Bug 列表')",
+        "description": "等待页签区加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('Bug 列表')",
+        "description": "切换到 Bug 列表页签"
+      },
+      {
+        "action": "wait",
+        "target": "img[alt*='Bug']",
+        "description": "等待截图缩略图"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "img[alt*='Bug']",
+        "label": "Bug 截图缩略图可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('Bug 列表')"
+      }
+    ],
+    "covers": [
+      "Image-bug-screenshot"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-bugs-empty",
+    "description": "Bug 列表空态：展示暂无 Bug（detail.tsx:412）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('Bug 列表')",
+        "description": "等待页签区加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('Bug 列表')",
+        "description": "切换到 Bug 列表页签"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-empty",
+        "description": "等待空态显示"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-empty:has-text('暂无 Bug')",
+        "label": "暂无 Bug 显示"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('Bug 列表')"
+      }
+    ],
+    "covers": [
+      "Empty-bugs"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-screenshots-preview",
+    "description": "失败截图预览：点击缩略图打开 lightbox（detail.tsx:427-460）",
+    "depends_on": [
+      "v3-detail-navigate-from-list"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('失败截图')",
+        "description": "等待页签区加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('失败截图')",
+        "description": "切换到失败截图页签"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-image",
+        "description": "等待截图加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-image",
+        "description": "点击截图打开预览"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-image-preview",
+        "label": "截图预览 lightbox 可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-image"
+      }
+    ],
+    "covers": [
+      "Image.PreviewGroup",
+      "Image-preview"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-screenshots-empty",
+    "description": "失败截图空态：展示暂无失败截图（detail.tsx:458）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('失败截图')",
+        "description": "等待页签区加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('失败截图')",
+        "description": "切换到失败截图页签"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-empty",
+        "description": "等待空态显示"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-empty:has-text('暂无失败截图')",
+        "label": "暂无失败截图显示"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('失败截图')"
+      }
+    ],
+    "covers": [
+      "Empty-screenshots"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-tabs-visible-when-empty",
+    "description": "空页签保持可见：无 bug 与截图数据时，页签仍可见可点（detail.tsx:316-461）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-tabs",
+        "description": "等待页签区加载"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-tabs-tab:has-text('运行时间轴')",
+        "label": "运行时间轴页签可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-tabs-tab:has-text('场景结果')",
+        "label": "场景结果页签可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-tabs-tab:has-text('Bug 列表')",
+        "label": "Bug 列表页签可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-tabs-tab:has-text('失败截图')",
+        "label": "失败截图页签可见"
+      }
+    ],
+    "covers": [
+      "Tabs-all"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-persistent-info-across-tabs",
+    "description": "常驻信息区在页签切换后仍可见（detail.tsx:508-630）",
+    "depends_on": [
+      "v3-detail-persistent-info-zone"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('验证结论')",
+        "description": "等待验证结论卡片加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('场景结果')",
+        "description": "切换到场景结果页签"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-card:has-text('场景结果')",
+        "description": "等待场景结果页签内容加载"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-card:has-text('验证结论')",
+        "label": "验证结论卡片仍可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-card:has-text('验证进度')",
+        "label": "验证进度卡片仍可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-card:has-text('Token 消耗')",
+        "label": "Token用量卡片仍可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-card:has-text('任务清单')",
+        "label": "任务清单卡片仍可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('场景结果')"
+      }
+    ],
+    "covers": [
+      "Card-persistent-info"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "v3-detail-meta-info-zone",
+    "description": "元信息区展示：优先级、创建时间、更新时间、依赖（detail.tsx:490-506）",
+    "depends_on": [
+      "v3-detail-navigate-from-list"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/fenixd/add-v3-spec-detail-page"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-descriptions",
+        "description": "等待元信息区加载"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-descriptions-item:has-text('优先级')",
+        "label": "优先级可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-descriptions-item:has-text('创建时间')",
+        "label": "创建时间可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-descriptions-item:has-text('更新时间')",
+        "label": "更新时间可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-descriptions-item:has-text('依赖')",
+        "label": "依赖可见"
+      }
+    ],
+    "covers": [
+      "Descriptions-meta-info"
+    ],
+    "kind": "web"
+  }
+]

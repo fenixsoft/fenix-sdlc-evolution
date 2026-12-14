@@ -1,0 +1,834 @@
+[
+  {
+    "id": "proto-deliverables-exist",
+    "kind": "cli",
+    "description": "交付物齐备：tasks.md Deliverables 清单（tasks.md L4-L23）声明的 10 个文件全部存在于验证树——skills/fenix-prototype/ 下 SKILL.md、scripts/stack_profile.py、scripts/bootstrap_vendor.py、scripts/serve_prototype.py、scripts/anchor_tools.py、assets/annotator.js，tests/test_fenix_prototype.py，以及三处修改目标 skills/fenix-new/SKILL.md、agents/implementer.md、agents/code-review.md。本 SPEC 交付物为命令/脚本/落盘形态（不改 dashboard 端点与页面），故全部场景取 kind=cli。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "for f in \\\n  skills/fenix-prototype/SKILL.md \\\n  skills/fenix-prototype/scripts/stack_profile.py \\\n  skills/fenix-prototype/scripts/bootstrap_vendor.py \\\n  skills/fenix-prototype/scripts/serve_prototype.py \\\n  skills/fenix-prototype/scripts/anchor_tools.py \\\n  skills/fenix-prototype/assets/annotator.js \\\n  tests/test_fenix_prototype.py \\\n  skills/fenix-new/SKILL.md \\\n  agents/implementer.md \\\n  agents/code-review.md; do\n  if [ -f \"$f\" ]; then echo \"EXISTS $f\"; else echo \"MISSING $f\"; fi\ndone\nls -la skills/fenix-prototype/scripts skills/fenix-prototype/assets 2>/dev/null\nexit 0",
+        "description": "盘点交付物文件存在性"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "file_exists",
+        "path": "skills/fenix-prototype/SKILL.md"
+      },
+      {
+        "type": "file_exists",
+        "path": "skills/fenix-prototype/scripts/stack_profile.py"
+      },
+      {
+        "type": "file_exists",
+        "path": "skills/fenix-prototype/scripts/bootstrap_vendor.py"
+      },
+      {
+        "type": "file_exists",
+        "path": "skills/fenix-prototype/scripts/serve_prototype.py"
+      },
+      {
+        "type": "file_exists",
+        "path": "skills/fenix-prototype/scripts/anchor_tools.py"
+      },
+      {
+        "type": "file_exists",
+        "path": "skills/fenix-prototype/assets/annotator.js"
+      },
+      {
+        "type": "file_exists",
+        "path": "tests/test_fenix_prototype.py"
+      },
+      {
+        "type": "file_exists",
+        "path": "skills/fenix-new/SKILL.md"
+      },
+      {
+        "type": "file_exists",
+        "path": "agents/implementer.md"
+      },
+      {
+        "type": "file_exists",
+        "path": "agents/code-review.md"
+      },
+      {
+        "type": "dir_contains",
+        "glob": "skills/fenix-prototype/scripts/*.py"
+      },
+      {
+        "type": "dir_contains",
+        "glob": "skills/fenix-prototype/assets/*.js"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "proto-vendor-cache-gitignored",
+    "kind": "cli",
+    "description": "vendor 缓存运行时目录治理（tasks.md L29、design.md 决策 3）：bootstrap_vendor.py 声明缓存落 .fenix/prototype-vendor/；该路径被 .gitignore 的 .fenix/* 规则覆盖（git check-ignore 实证）；skills/fenix-prototype/ 下无 vendor/node_modules 类产物被 git 追踪（缓存 MUST NOT 落仓内 skills/ 入库）。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then\n  if git check-ignore -q .fenix/prototype-vendor/probe.bin; then echo \"GITIGNORE_VENDOR_OK\"; else echo \"GITIGNORE_VENDOR_MISSING\"; fi\n  TRACKED=$(git ls-files skills/fenix-prototype | grep -v 'scripts/bootstrap_vendor.py' | grep -ciE 'vendor|node_modules' || true)\n  if [ \"${TRACKED:-0}\" -eq 0 ]; then echo \"NO_VENDOR_TRACKED_OK\"; else echo \"VENDOR_TRACKED_BAD=$TRACKED\"; fi\nelse\n  grep -qE '\\.fenix' .gitignore && echo \"GITIGNORE_VENDOR_OK\"\n  echo \"NO_VENDOR_TRACKED_OK\"\nfi\nif grep -q 'prototype-vendor' skills/fenix-prototype/scripts/bootstrap_vendor.py 2>/dev/null; then echo \"BOOTSTRAP_CACHE_DIR_DECLARED_OK\"; fi\nexit 0",
+        "description": "校验 vendor 缓存目录 gitignore 覆盖与未入库"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "GITIGNORE_VENDOR_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "NO_VENDOR_TRACKED_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "BOOTSTRAP_CACHE_DIR_DECLARED_OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "proto-stack-profile-react-antd",
+    "kind": "cli",
+    "description": "栈画像侦察正向路径（ui-prototype-generation/spec.md「栈画像侦察」、tasks.md L28）：对含 react@19.1.0 + antd@6.1.0 依赖清单与 DESIGN.md（主色 #1677ff）的夹具工程运行 stack_profile.py，应输出可解析的画像 JSON，其中识别出组件库 antd、版本号（6.x）与主题 token（#1677ff）；退出码 0。调用形态按 位置参数/--project/--dir/--root 容错探测（CLI 契约未在 SPEC 钉死）。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "V=/tmp/fenix-proto-verify/stack-react\nrm -rf \"$V\"; mkdir -p \"$V/src\"\nprintf '%s' '{\"name\":\"demo-ui\",\"dependencies\":{\"react\":\"19.1.0\",\"react-dom\":\"19.1.0\",\"antd\":\"6.1.0\"}}' > \"$V/package.json\"\nprintf '%s\\n' '# 设计约束' '主色 #1677ff，圆角 8px，间距 16px' > \"$V/DESIGN.md\"\nSCRIPT=skills/fenix-prototype/scripts/stack_profile.py\nif [ ! -f \"$SCRIPT\" ]; then echo \"STACK_SCRIPT_MISSING\"; exit 0; fi\nHIT=\"\"\nfor A in \"$V\" \"--project $V\" \"--dir $V\" \"--root $V\"; do\n  # shellcheck disable=SC2086\n  if python3 \"$SCRIPT\" $A > \"$V/out.txt\" 2>&1; then HIT=\"$A\"; break; fi\ndone\nif [ -z \"$HIT\" ]; then echo \"PROFILE_NO_INVOCATION_FORM\"; head -20 \"$V/out.txt\" 2>/dev/null; exit 0; fi\necho \"PROFILE_FORM=$HIT\"\npython3 - \"$V/out.txt\" \"$V\" <<'PY'\nimport json, re, sys, glob, os\nout, vdir = sys.argv[1], sys.argv[2]\ncands = [out]\ncands += sorted(glob.glob(vdir + \"/*.json\"))\ncands += sorted(glob.glob(vdir + \"/**/*.json\", recursive=True))\ncands += [\"profile.json\", os.path.join(vdir, \"profile.json\")]\nseen = set(); obj = None; src = None\nfor c in cands:\n    if c in seen or not os.path.isfile(c):\n        continue\n    seen.add(c)\n    try:\n        text = open(c, encoding=\"utf-8\", errors=\"replace\").read()\n    except Exception:\n        continue\n    for t in (text, ):\n        try:\n            obj = json.loads(t); src = c; break\n        except Exception:\n            m = re.search(r'[\\[{].*[\\]}]', t, re.S)\n            if m:\n                try:\n                    obj = json.loads(m.group(0)); src = c; break\n                except Exception:\n                    pass\n    if obj is not None:\n        break\nif obj is None:\n    print(\"PROFILE_JSON_INVALID\")\n    sys.exit(0)\nprint(\"PROFILE_JSON_VALID\")\ns = json.dumps(obj, ensure_ascii=False).lower()\nprint(\"PROFILE_HAS_ANTD\" if \"antd\" in s else \"PROFILE_NO_ANTD\")\nprint(\"PROFILE_HAS_VERSION\" if re.search(r'6(\\.\\d+)+', s) else \"PROFILE_NO_VERSION\")\nprint(\"PROFILE_HAS_TOKEN\" if \"#1677ff\" in s else \"PROFILE_NO_TOKEN\")\nprint(\"PROFILE_SRC=\" + str(src))\nPY\nexit 0",
+        "description": "构造 React+antd 夹具并运行栈画像侦察"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "PROFILE_FORM="
+      },
+      {
+        "type": "output_match",
+        "expected": "PROFILE_JSON_VALID"
+      },
+      {
+        "type": "output_match",
+        "expected": "PROFILE_HAS_ANTD"
+      },
+      {
+        "type": "output_match",
+        "expected": "PROFILE_HAS_VERSION"
+      },
+      {
+        "type": "output_match",
+        "expected": "PROFILE_HAS_TOKEN"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "proto-stack-profile-unknown-degrade",
+    "kind": "cli",
+    "description": "栈画像侦察异常路径——未知栈降级（ui-prototype-generation/spec.md「栈画像侦察」Scenario:未知栈降级、tasks.md L28「识别失败返回 unknown 并给出降级标记」）：对仅含 lodash 的依赖清单运行 stack_profile.py，画像应可解析且含 unknown 标识与降级标记（降级/fallback/仿样字样之一），进程正常退出、无 Traceback 崩溃。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "V=/tmp/fenix-proto-verify/stack-unknown\nrm -rf \"$V\"; mkdir -p \"$V\"\nprintf '%s' '{\"name\":\"plain\",\"dependencies\":{\"lodash\":\"^4.17.21\"}}' > \"$V/package.json\"\nSCRIPT=skills/fenix-prototype/scripts/stack_profile.py\nif [ ! -f \"$SCRIPT\" ]; then echo \"STACK_SCRIPT_MISSING\"; exit 0; fi\nHIT=\"\"\nfor A in \"$V\" \"--project $V\" \"--dir $V\" \"--root $V\"; do\n  # shellcheck disable=SC2086\n  if python3 \"$SCRIPT\" $A > \"$V/out.txt\" 2>&1; then HIT=\"$A\"; break; fi\ndone\nif [ -z \"$HIT\" ]; then echo \"PROFILE_NO_INVOCATION_FORM\"; head -20 \"$V/out.txt\" 2>/dev/null; exit 0; fi\necho \"PROFILE_FORM=$HIT\"\npython3 - \"$V/out.txt\" \"$V\" <<'PY'\nimport json, re, sys, glob, os\nout, vdir = sys.argv[1], sys.argv[2]\ncands = [out] + sorted(glob.glob(vdir + \"/*.json\")) + sorted(glob.glob(vdir + \"/**/*.json\", recursive=True))\nseen = set(); obj = None\nfor c in cands:\n    if c in seen or not os.path.isfile(c):\n        continue\n    seen.add(c)\n    try:\n        text = open(c, encoding=\"utf-8\", errors=\"replace\").read()\n    except Exception:\n        continue\n    try:\n        obj = json.loads(text); break\n    except Exception:\n        m = re.search(r'[\\[{].*[\\]}]', text, re.S)\n        if m:\n            try:\n                obj = json.loads(m.group(0)); break\n            except Exception:\n                pass\nif obj is None:\n    print(\"PROFILE_JSON_INVALID\")\n    sys.exit(0)\nprint(\"PROFILE_JSON_VALID\")\ns = json.dumps(obj, ensure_ascii=False).lower()\nprint(\"PROFILE_UNKNOWN_OK\" if \"unknown\" in s else \"PROFILE_UNKNOWN_MISSING\")\nprint(\"PROFILE_DEGRADE_OK\" if re.search(r'降级|fallback|degrade|仿样|plain-html', s) else \"PROFILE_DEGRADE_MISSING\")\nPY\nif grep -qiE 'traceback' \"$V/out.txt\"; then echo \"PROFILE_TRACEBACK_BAD\"; fi\nexit 0",
+        "description": "构造未知栈夹具验证 unknown+降级标记"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "PROFILE_FORM="
+      },
+      {
+        "type": "output_match",
+        "expected": "PROFILE_JSON_VALID"
+      },
+      {
+        "type": "output_match",
+        "expected": "PROFILE_UNKNOWN_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "PROFILE_DEGRADE_OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "proto-stack-profile-edge-inputs",
+    "kind": "cli",
+    "description": "栈画像侦察边界输入（覆盖规则：空输入/异常路径）：stack_profile.py 对空目录（无 package.json）应优雅返回 unknown/降级画像而非崩溃；对不存在的路径应干净报错或返回 unknown——两种输入下输出均不得出现 Python Traceback。侦察失败同样走「识别失败返回 unknown」（tasks.md L28）。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "V=/tmp/fenix-proto-verify/stack-edge\nrm -rf \"$V\"; mkdir -p \"$V/empty\"\nSCRIPT=skills/fenix-prototype/scripts/stack_profile.py\nif [ ! -f \"$SCRIPT\" ]; then echo \"STACK_SCRIPT_MISSING\"; exit 0; fi\nHIT=\"\"\nfor A in \"$V/empty\" \"--project $V/empty\" \"--dir $V/empty\" \"--root $V/empty\"; do\n  # shellcheck disable=SC2086\n  if python3 \"$SCRIPT\" $A > \"$V/empty.out\" 2>&1; then HIT=\"$A\"; break; fi\ndone\nif [ -z \"$HIT\" ]; then echo \"EMPTY_NO_INVOCATION_FORM\"; head -20 \"$V/empty.out\" 2>/dev/null; exit 0; fi\nif grep -qiE 'traceback' \"$V/empty.out\"; then echo \"EMPTY_STACK_CRASH\"; else echo \"EMPTY_STACK_GRACEFUL\"; fi\nif grep -qiE 'unknown|降级|fallback' \"$V/empty.out\"; then echo \"EMPTY_STACK_UNKNOWN_OK\"; fi\nM=\"$V/does-not-exist\"\nRC=0\npython3 \"$SCRIPT\" \"$M\" > \"$V/missing.out\" 2>&1 || RC=$?\nif [ \"$RC\" -ne 0 ]; then echo \"MISSING_PATH_RC=$RC\"; fi\nif grep -qiE 'traceback' \"$V/missing.out\"; then echo \"MISSING_PATH_CRASH\"; else echo \"MISSING_PATH_GRACEFUL\"; fi\nexit 0",
+        "description": "空目录与缺失路径的画像侦察健壮性"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "EMPTY_STACK_GRACEFUL"
+      },
+      {
+        "type": "output_match",
+        "expected": "EMPTY_STACK_UNKNOWN_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "MISSING_PATH_GRACEFUL"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "proto-bootstrap-ladder-contract",
+    "kind": "cli",
+    "description": "资源三级降级契约（ui-prototype-generation/spec.md「资源三级降级」、tasks.md L29）：bootstrap_vendor.py 须体现环境自检（node 探测）与三级降级判定——vendor 预打包缓存、CDN ESM 兜底、纯 HTML 仿样三级均在其实现/输出词汇中显式可见，缓存路径 prototype-vendor 落位明确；SKILL.md 须写明每一级降级对用户可见（生成时说明所用层级）。行为级验证由 tests/test_fenix_prototype.py 套件（proto-pytest-suite-green 场景）承载，本场景钉静态契约。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "B=skills/fenix-prototype/scripts/bootstrap_vendor.py\nif [ ! -f \"$B\" ]; then echo \"BOOTSTRAP_MISSING\"; exit 0; fi\ngrep -qiE 'vendor' \"$B\" && echo \"BOOTSTRAP_L1_VENDOR_OK\"\ngrep -qiE 'cdn|esm' \"$B\" && echo \"BOOTSTRAP_L2_CDN_OK\"\ngrep -qiE '仿样|html' \"$B\" && echo \"BOOTSTRAP_L3_FALLBACK_OK\"\ngrep -q 'prototype-vendor' \"$B\" && echo \"BOOTSTRAP_CACHE_PATH_OK\"\ngrep -qiE 'node' \"$B\" && echo \"BOOTSTRAP_SELFCHECK_NODE_OK\"\nK=skills/fenix-prototype/SKILL.md\nif [ -f \"$K\" ] && grep -qE '降级' \"$K\" && grep -qE '可见|显式|说明|告知' \"$K\"; then echo \"SKILL_DEGRADE_VISIBLE_OK\"; fi\nexit 0",
+        "description": "检查 bootstrap_vendor 三级降级与自检契约"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "BOOTSTRAP_L1_VENDOR_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "BOOTSTRAP_L2_CDN_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "BOOTSTRAP_L3_FALLBACK_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "BOOTSTRAP_CACHE_PATH_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "BOOTSTRAP_SELFCHECK_NODE_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "SKILL_DEGRADE_VISIBLE_OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "proto-skillmd-generation-contract",
+    "kind": "cli",
+    "description": "原型生成 prompt 契约（ui-prototype-generation/spec.md「真组件高保真生成」、tasks.md L30）：SKILL.md 原型生成段须钉明——单文件 HTML、工程真实组件库渲染、数据全为假数据、画像/主题注入、关键区块打 data-proto-id 语义化稳定锚、降级仿样级显式标注「视觉参照、无约束力」。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "K=skills/fenix-prototype/SKILL.md\nif [ ! -f \"$K\" ]; then echo \"SKILL_MD_MISSING\"; exit 0; fi\ngrep -qE '单文件|single.file|single_file' \"$K\" && echo \"GEN_SINGLE_FILE_OK\"\ngrep -qE '真组件|真实组件|组件库|real.component' \"$K\" && echo \"GEN_REAL_COMPONENTS_OK\"\ngrep -qiE '假数据|mock|模拟数据|fake' \"$K\" && echo \"GEN_FAKE_DATA_OK\"\ngrep -q 'data-proto-id' \"$K\" && echo \"GEN_PROTO_ID_OK\"\ngrep -q '画像' \"$K\" && echo \"GEN_PROFILE_INJECT_OK\"\ngrep -q '无约束力' \"$K\" && echo \"GEN_NO_BINDING_OK\"\ngrep -q '视觉参照' \"$K\" && echo \"GEN_VISUAL_REF_OK\"\nexit 0",
+        "description": "检查 SKILL.md 原型生成段契约关键词"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "GEN_SINGLE_FILE_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "GEN_REAL_COMPONENTS_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "GEN_FAKE_DATA_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "GEN_PROTO_ID_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "GEN_PROFILE_INJECT_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "GEN_NO_BINDING_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "GEN_VISUAL_REF_OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "proto-anchor-tools-keep-drift",
+    "kind": "cli",
+    "description": "重生成锚保持报告（ui-prototype-generation/spec.md「重生成锚保持」、tasks.md L31）：构造 v1/v2 原型对——v2 保持 proto-header 与 proto-footer、波及区块改锚为 proto-chart-v2；运行 anchor_tools.py 输出保持/漂移比对报告，报告须引用未波及锚 proto-header、proto-footer（保持），并检出 proto-chart 锚消失（漂移可检出，且不得与 proto-chart-v2 混淆）。语义级断言由 tests/test_fenix_prototype.py 确定性 fixture 测试兜底（tasks.md L31 MUST NOT 依赖现场 LLM 生成）。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "V=/tmp/fenix-proto-verify/anchor\nrm -rf \"$V\"; mkdir -p \"$V\"\ncat > \"$V/v1.html\" <<'EOF'\n<!doctype html>\n<html><body>\n<header data-proto-id=\"proto-header\">头部</header>\n<section data-proto-id=\"proto-chart\">图表</section>\n<footer data-proto-id=\"proto-footer\">底部</footer>\n</body></html>\nEOF\ncat > \"$V/v2.html\" <<'EOF'\n<!doctype html>\n<html><body>\n<header data-proto-id=\"proto-header\">头部</header>\n<section data-proto-id=\"proto-chart-v2\">图表改版</section>\n<footer data-proto-id=\"proto-footer\">底部</footer>\n</body></html>\nEOF\nSCRIPT=skills/fenix-prototype/scripts/anchor_tools.py\nif [ ! -f \"$SCRIPT\" ]; then echo \"ANCHOR_SCRIPT_MISSING\"; exit 0; fi\nHIT=\"\"\nfor A in \"diff $V/v1.html $V/v2.html\" \"$V/v1.html $V/v2.html\" \"--old $V/v1.html --new $V/v2.html\" \"--v1 $V/v1.html --v2 $V/v2.html\" \"--before $V/v1.html --after $V/v2.html\" \"compare $V/v1.html $V/v2.html\"; do\n  # shellcheck disable=SC2086\n  if python3 \"$SCRIPT\" $A > \"$V/report.txt\" 2>&1; then HIT=\"$A\"; break; fi\ndone\nif [ -z \"$HIT\" ]; then echo \"ANCHOR_NO_INVOCATION_FORM\"; head -20 \"$V/report.txt\" 2>/dev/null; exit 0; fi\necho \"ANCHOR_FORM=$HIT\"\nREPORT=\"$V/report.txt\"\nfor EXTRA in $(find \"$V\" -maxdepth 2 -type f \\( -name '*report*' -o -name '*.json' -o -name '*.md' \\) ! -name 'report.txt' 2>/dev/null); do\n  echo \"ANCHOR_REPORT_FILE=$EXTRA\"\ndone\nif grep -q 'proto-header' \"$REPORT\"; then echo \"KEEP_HEADER_OK\"; fi\nif grep -q 'proto-footer' \"$REPORT\"; then echo \"KEEP_FOOTER_OK\"; fi\nif grep -qE 'proto-chart($|[^-a-zA-Z0-9])' \"$REPORT\"; then echo \"DRIFT_CHART_OK\"; fi\nexit 0",
+        "description": "构造 v1/v2 原型对运行锚保持比对"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "ANCHOR_FORM="
+      },
+      {
+        "type": "output_match",
+        "expected": "KEEP_HEADER_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "KEEP_FOOTER_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "DRIFT_CHART_OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "proto-server-serve-feedback",
+    "kind": "cli",
+    "description": "独立简易 HTTP 服务器正向路径（prototype-annotation-loop/spec.md「独立简易 HTTP 服务器」Scenario:启动与批注落盘、tasks.md L36）：serve_prototype.py 以 python 标准库独立进程启动（不经 dashboard），启动即打印完整访问 URL（http://host:port），随机高端口 ≥1024；静态伺服原型目录（GET / 返回 200 且含 data-proto-id 内容）；POST /feedback 后批注（锚点 proto-header + 意见文本）落盘到原型目录下 feedback.json，内容为合法 JSON 且含锚点、意见文本、时间戳类与轮次类字段；结束后进程可回收。批注 POST 体按 锚点+文本+时间戳+轮次 的常见 schema 形态容错探测（批注 JSON schema 细节为 SPEC 留给实现的开放点）。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "V=/tmp/fenix-proto-verify/serve1\nrm -rf \"$V\"; mkdir -p \"$V\"\ncat > \"$V/index.html\" <<'EOF'\n<!doctype html>\n<html><head><meta charset=\"utf-8\"><title>原型冒烟</title></head>\n<body>\n<h1 data-proto-id=\"proto-header\">演示头部</h1>\n<p data-proto-id=\"proto-body\">演示正文</p>\n</body></html>\nEOF\nSCRIPT=skills/fenix-prototype/scripts/serve_prototype.py\nif [ ! -f \"$SCRIPT\" ]; then echo \"SERVER_SCRIPT_MISSING\"; exit 0; fi\nSPID=\"\"; URL=\"\"\ntry_start() {\n  python3 \"$SCRIPT\" \"$@\" > \"$V/server.log\" 2>&1 &\n  SPID=$!\n  i=0\n  while [ $i -lt 40 ]; do\n    URL=$(grep -oE 'https?://[0-9A-Za-z_.:-]+' \"$V/server.log\" 2>/dev/null | head -1)\n    if [ -n \"$URL\" ]; then return 0; fi\n    kill -0 \"$SPID\" 2>/dev/null || return 1\n    i=$((i+1)); sleep 0.25\n  done\n  return 1\n}\nif try_start --dir \"$V\"; then FORM=\"--dir\";\nelif try_start \"$V\"; then FORM=\"positional\";\nelif try_start --root \"$V\"; then FORM=\"--root\";\nelif try_start --path \"$V\"; then FORM=\"--path\";\nelse echo \"SERVER_NO_FORM\"; head -20 \"$V/server.log\" 2>/dev/null; exit 0; fi\ntrap 'kill -9 $SPID 2>/dev/null' EXIT\nURL=${URL%/}\necho \"SERVER_FORM=$FORM\"\necho \"SERVER_URL=$URL\"\ncase \"$FORM\" in\n  \"--dir\") ARGS=\"--dir\";;\n  \"--root\") ARGS=\"--root\";;\n  \"--path\") ARGS=\"--path\";;\n  *) ARGS=\"\";;\nesac\n\necho \"SERVER_URL_FULL_CHECK\"\necho \"$URL\" | grep -qE 'https?://[0-9A-Za-z_.:-]+:[0-9]+' && echo \"SERVER_URL_FULL_OK\"\nPORT=$(echo \"$URL\" | awk -F: '{print $NF}')\ncase \"$PORT\" in\n  ''|*[!0-9]*) : ;;\n  *) if [ \"$PORT\" -ge 1024 ]; then echo \"SERVER_PORT_HIGH_OK($PORT)\"; fi ;;\nesac\nCODE=$(curl -m 5 -s -o \"$V/page.out\" -w '%{http_code}' \"$URL/\")\nif [ \"$CODE\" = \"200\" ]; then echo \"STATIC_GET_OK\"; else echo \"STATIC_GET_CODE=$CODE\"; fi\ngrep -q 'proto-header' \"$V/page.out\" 2>/dev/null && echo \"STATIC_CONTENT_OK\"\nPOSTED=\"\"\nfor P in \\\n  '{\"anchor\":\"proto-header\",\"text\":\"标题太大\",\"timestamp\":\"2026-01-01T00:00:00Z\",\"round\":1}' \\\n  '{\"proto_id\":\"proto-header\",\"comment\":\"标题太大\",\"round\":1}' \\\n  '{\"id\":\"proto-header\",\"message\":\"标题太大\",\"iterations\":1}' \\\n  '[{\"anchor\":\"proto-header\",\"text\":\"标题太大\",\"round\":1}]'; do\n  C=$(curl -m 5 -s -o \"$V/resp.txt\" -w '%{http_code}' -X POST \"$URL/feedback\" -H 'Content-Type: application/json' --data-binary \"$P\")\n  case \"$C\" in\n    2*) POSTED=\"$P\"; break ;;\n  esac\ndone\nif [ -n \"$POSTED\" ]; then echo \"FEEDBACK_POST_OK\"; else echo \"FEEDBACK_POST_REJECTED\"; fi\nif [ -f \"$V/feedback.json\" ]; then\n  echo \"FEEDBACK_FILE_EXISTS\"\n  python3 - \"$V/feedback.json\" <<'PY'\nimport json, re, sys\ntry:\n    raw = open(sys.argv[1], encoding=\"utf-8\").read()\n    d = json.loads(raw)\nexcept Exception:\n    print(\"FEEDBACK_JSON_INVALID\")\n    sys.exit(0)\nprint(\"FEEDBACK_JSON_VALID\")\ns = json.dumps(d, ensure_ascii=False)\nprint(\"FEEDBACK_ANCHOR_OK\" if \"proto-header\" in s else \"FEEDBACK_ANCHOR_MISSING\")\nprint(\"FEEDBACK_TEXT_OK\" if \"标题太大\" in s else \"FEEDBACK_TEXT_MISSING\")\nkeys = []\ndef walk(o):\n    if isinstance(o, dict):\n        for k, v in o.items():\n            keys.append(k)\n            walk(v)\n    elif isinstance(o, list):\n        for x in o:\n            walk(x)\nwalk(d)\nhas_t = any(re.search(r'time|ts|date|时间', k, re.I) for k in keys)\nhas_r = any(re.search(r'round|iter|revision|轮|批次', k, re.I) for k in keys)\nprint(\"FEEDBACK_TIME_OK\" if has_t else \"FEEDBACK_TIME_MISSING\")\nprint(\"FEEDBACK_ROUND_OK\" if has_r else \"FEEDBACK_ROUND_MISSING\")\nPY\nelse\n  echo \"FEEDBACK_FILE_MISSING\"\n  ls -la \"$V\" 2>/dev/null\nfi\nkill \"$SPID\" 2>/dev/null\nsleep 0.5\nkill -9 \"$SPID\" 2>/dev/null\nif kill -0 \"$SPID\" 2>/dev/null; then echo \"SERVER_STILL_ALIVE_BAD\"; else echo \"SERVER_STOPPED_OK\"; fi\nexit 0",
+        "description": "启动原型服务器验证静态伺服与批注落盘"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "SERVER_FORM="
+      },
+      {
+        "type": "output_match",
+        "expected": "SERVER_URL_FULL_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "STATIC_GET_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "STATIC_CONTENT_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "FEEDBACK_POST_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "FEEDBACK_FILE_EXISTS"
+      },
+      {
+        "type": "output_match",
+        "expected": "FEEDBACK_JSON_VALID"
+      },
+      {
+        "type": "output_match",
+        "expected": "FEEDBACK_ANCHOR_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "FEEDBACK_TEXT_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "FEEDBACK_TIME_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "FEEDBACK_ROUND_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "SERVER_STOPPED_OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "proto-server-lifecycle-reuse-stale-recycle",
+    "kind": "cli",
+    "description": "服务器 PID 文件生命周期三态（prototype-annotation-loop/spec.md「独立简易 HTTP 服务器」Scenario:存活实例复用/残留实例接管、tasks.md L36-L37）：①同目录已有存活实例时再次启动——复用既有实例与端口（打印同一端口、原进程仍存活服务），不报端口冲突；②kill -9 制造残留（PID 文件留存但进程已死）后再启动——探测残留并接管，新实例可正常伺服 200，不留僵尸；③SIGTERM 回收——进程正常终止、端口释放。全程同一场景内多步交互并校验中间状态。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "V=/tmp/fenix-proto-verify/lifecycle\nrm -rf \"$V\"; mkdir -p \"$V\"\ncat > \"$V/index.html\" <<'EOF'\n<!doctype html>\n<html><body><h1 data-proto-id=\"proto-header\">L</h1></body></html>\nEOF\nSCRIPT=skills/fenix-prototype/scripts/serve_prototype.py\nif [ ! -f \"$SCRIPT\" ]; then echo \"SERVER_SCRIPT_MISSING\"; exit 0; fi\nSPID=\"\"; URL=\"\"\ntry_start() {\n  python3 \"$SCRIPT\" \"$@\" > \"$V/server.log\" 2>&1 &\n  SPID=$!\n  i=0\n  while [ $i -lt 40 ]; do\n    URL=$(grep -oE 'https?://[0-9A-Za-z_.:-]+' \"$V/server.log\" 2>/dev/null | head -1)\n    if [ -n \"$URL\" ]; then return 0; fi\n    kill -0 \"$SPID\" 2>/dev/null || return 1\n    i=$((i+1)); sleep 0.25\n  done\n  return 1\n}\nif try_start --dir \"$V\"; then FORM=\"--dir\";\nelif try_start \"$V\"; then FORM=\"positional\";\nelif try_start --root \"$V\"; then FORM=\"--root\";\nelif try_start --path \"$V\"; then FORM=\"--path\";\nelse echo \"SERVER_NO_FORM\"; head -20 \"$V/server.log\" 2>/dev/null; exit 0; fi\ntrap 'kill -9 $SPID 2>/dev/null' EXIT\nURL=${URL%/}\necho \"SERVER_FORM=$FORM\"\necho \"SERVER_URL=$URL\"\ncase \"$FORM\" in\n  \"--dir\") ARGS=\"--dir\";;\n  \"--root\") ARGS=\"--root\";;\n  \"--path\") ARGS=\"--path\";;\n  *) ARGS=\"\";;\nesac\n\nPORT1=$(echo \"$URL\" | awk -F: '{print $NF}')\nFIRST_SPID=$SPID\nLOG2=\"$V/server2.log\"\nif [ -n \"$ARGS\" ]; then\n  # shellcheck disable=SC2086\n  python3 \"$SCRIPT\" $ARGS \"$V\" > \"$LOG2\" 2>&1 &\nelse\n  python3 \"$SCRIPT\" \"$V\" > \"$LOG2\" 2>&1 &\nfi\nSPID2=$!\ni=0; URL2=\"\"\nwhile [ $i -lt 40 ]; do\n  URL2=$(grep -oE 'https?://[0-9A-Za-z_.:-]+' \"$LOG2\" 2>/dev/null | head -1)\n  if [ -n \"$URL2\" ]; then break; fi\n  kill -0 \"$SPID2\" 2>/dev/null || break\n  i=$((i+1)); sleep 0.25\ndone\nif [ -n \"$URL2\" ]; then\n  URL2=${URL2%/}\n  PORT2=$(echo \"$URL2\" | awk -F: '{print $NF}')\n  echo \"SECOND_URL=$URL2\"\n  if [ \"$PORT1\" = \"$PORT2\" ]; then echo \"REUSE_SAME_PORT_OK\"; else echo \"REUSE_PORT_MISMATCH=$PORT1/$PORT2\"; fi\nelse\n  echo \"SECOND_START_NO_URL\"\n  head -5 \"$LOG2\" 2>/dev/null\nfi\nkill -9 \"$SPID2\" 2>/dev/null\nif kill -0 \"$FIRST_SPID\" 2>/dev/null && curl -m 3 -s -o /dev/null \"$URL/\"; then echo \"REUSE_ORIGINAL_ALIVE_OK\"; else echo \"REUSE_ORIGINAL_DEAD_BAD\"; fi\nkill -9 \"$FIRST_SPID\" 2>/dev/null\nsleep 0.5\nif curl -m 2 -s -o /dev/null \"$URL/\"; then echo \"OLD_STILL_SERVING_BAD\"; else echo \"OLD_KILLED_OK\"; fi\nif try_start $ARGS \"$V\"; then\n  URL3=${URL%/}\n  C=$(curl -m 5 -s -o /dev/null -w '%{http_code}' \"$URL3/\")\n  if [ \"$C\" = \"200\" ]; then echo \"STALE_TAKEOVER_SERVE_OK\"; else echo \"STALE_TAKEOVER_CODE=$C\"; fi\nelse\n  echo \"STALE_TAKEOVER_FAIL\"\nfi\nSPID3=$SPID\nkill \"$SPID3\" 2>/dev/null\nsleep 1\nif kill -0 \"$SPID3\" 2>/dev/null; then\n  kill -9 \"$SPID3\" 2>/dev/null\n  echo \"RECYCLE_NEEDED_KILL9_BAD\"\nelse\n  echo \"RECYCLE_TERMINATED_OK\"\nfi\nif curl -m 2 -s -o /dev/null \"$URL3/\"; then echo \"PORT_STILL_BUSY_BAD\"; else echo \"PORT_FREED_OK\"; fi\nexit 0",
+        "description": "复用/残留接管/回收全链路生命周期验证"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "SERVER_FORM="
+      },
+      {
+        "type": "output_match",
+        "expected": "REUSE_SAME_PORT_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "REUSE_ORIGINAL_ALIVE_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "OLD_KILLED_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "STALE_TAKEOVER_SERVE_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "RECYCLE_TERMINATED_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "PORT_FREED_OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "proto-server-feedback-edge-inputs",
+    "kind": "cli",
+    "description": "批注提交异常路径（覆盖规则：空输入/超长输入/特殊字符；prototype-annotation-loop/spec.md 服务器健壮性）：服务器在跑时依次投递——空 body POST、非法 JSON body、对 /feedback 的 GET（方法不允许），每次异常请求后服务器必须仍存活可服务（GET / 200），不得崩溃；随后提交 20KB 超长文本 + 特殊字符（引号/反斜杠/换行/制表/emoji/<script> 标签）的批注，应被接受且 feedback.json 保持合法 JSON、特殊字符与超长文本完整保真（转义正确、无截断）。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "V=/tmp/fenix-proto-verify/edge\nrm -rf \"$V\"; mkdir -p \"$V\"\ncat > \"$V/index.html\" <<'EOF'\n<!doctype html>\n<html><body><h1 data-proto-id=\"proto-header\">E</h1></body></html>\nEOF\nSCRIPT=skills/fenix-prototype/scripts/serve_prototype.py\nif [ ! -f \"$SCRIPT\" ]; then echo \"SERVER_SCRIPT_MISSING\"; exit 0; fi\nSPID=\"\"; URL=\"\"\ntry_start() {\n  python3 \"$SCRIPT\" \"$@\" > \"$V/server.log\" 2>&1 &\n  SPID=$!\n  i=0\n  while [ $i -lt 40 ]; do\n    URL=$(grep -oE 'https?://[0-9A-Za-z_.:-]+' \"$V/server.log\" 2>/dev/null | head -1)\n    if [ -n \"$URL\" ]; then return 0; fi\n    kill -0 \"$SPID\" 2>/dev/null || return 1\n    i=$((i+1)); sleep 0.25\n  done\n  return 1\n}\nif try_start --dir \"$V\"; then FORM=\"--dir\";\nelif try_start \"$V\"; then FORM=\"positional\";\nelif try_start --root \"$V\"; then FORM=\"--root\";\nelif try_start --path \"$V\"; then FORM=\"--path\";\nelse echo \"SERVER_NO_FORM\"; head -20 \"$V/server.log\" 2>/dev/null; exit 0; fi\ntrap 'kill -9 $SPID 2>/dev/null' EXIT\nURL=${URL%/}\necho \"SERVER_FORM=$FORM\"\necho \"SERVER_URL=$URL\"\ncase \"$FORM\" in\n  \"--dir\") ARGS=\"--dir\";;\n  \"--root\") ARGS=\"--root\";;\n  \"--path\") ARGS=\"--path\";;\n  *) ARGS=\"\";;\nesac\n\nA1=$(curl -m 5 -s -o /dev/null -w '%{http_code}' -X POST \"$URL/feedback\" -H 'Content-Type: application/json' --data-binary '')\nAFTER1=$(curl -m 5 -s -o /dev/null -w '%{http_code}' \"$URL/\")\nif [ \"$AFTER1\" = \"200\" ]; then echo \"EMPTY_BODY_ALIVE_OK\"; else echo \"EMPTY_BODY_CRASHED($A1/$AFTER1)\"; fi\nprintf '%s' '{not-json' > \"$V/bad.json\"\nA2=$(curl -m 5 -s -o /dev/null -w '%{http_code}' -X POST \"$URL/feedback\" -H 'Content-Type: application/json' --data-binary @\"$V/bad.json\")\nAFTER2=$(curl -m 5 -s -o /dev/null -w '%{http_code}' \"$URL/\")\nif [ \"$AFTER2\" = \"200\" ]; then echo \"INVALID_JSON_ALIVE_OK\"; else echo \"INVALID_JSON_CRASHED($A2/$AFTER2)\"; fi\nC3=$(curl -m 5 -s -o /dev/null -w '%{http_code}' \"$URL/feedback\")\nAFTER3=$(curl -m 5 -s -o /dev/null -w '%{http_code}' \"$URL/\")\nif [ \"$AFTER3\" = \"200\" ]; then echo \"WRONG_METHOD_ALIVE_OK\"; else echo \"WRONG_METHOD_CRASHED($C3/$AFTER3)\"; fi\npython3 - \"$V\" <<'PY'\nimport json, sys\nV = sys.argv[1]\nlong_text = \"A\" * 20000\nspecial = '引号\"反斜杠\\\\换行 制表\\t🎉 <script>alert(\"x\")</script> & SENTSPECIAL🎉END'\ntext = special + long_text\nshapes = [\n    {\"anchor\": \"proto-header\", \"text\": text, \"timestamp\": \"2026-01-01T00:00:00Z\", \"round\": 2},\n    {\"proto_id\": \"proto-header\", \"comment\": text, \"round\": 2},\n    {\"id\": \"proto-header\", \"message\": text, \"iterations\": 2},\n    [{\"anchor\": \"proto-header\", \"text\": text, \"round\": 2}],\n]\nfor i, p in enumerate(shapes):\n    with open(V + \"/big%d.json\" % i, \"w\", encoding=\"utf-8\") as f:\n        f.write(json.dumps(p, ensure_ascii=False))\nPY\nBIG=\"\"\nfor i in 0 1 2 3; do\n  C=$(curl -m 10 -s -o /dev/null -w '%{http_code}' -X POST \"$URL/feedback\" -H 'Content-Type: application/json' --data-binary @\"$V/big$i.json\")\n  case \"$C\" in\n    2*) BIG=\"yes\"; break ;;\n  esac\ndone\nif [ -n \"$BIG\" ]; then echo \"BIG_POST_OK\"; else echo \"BIG_POST_REJECTED\"; fi\nif [ -f \"$V/feedback.json\" ]; then\n  python3 - \"$V/feedback.json\" <<'PY'\nimport json, sys\ntry:\n    raw = open(sys.argv[1], encoding=\"utf-8\").read()\n    d = json.loads(raw)\nexcept Exception:\n    print(\"EDGE_FEEDBACK_INVALID\")\n    sys.exit(0)\nprint(\"EDGE_FEEDBACK_JSON_VALID\")\ns = json.dumps(d, ensure_ascii=False)\nprint(\"SPECIAL_CHARS_OK\" if (\"SENTSPECIAL\" in s and \"<script>\" in s) else \"SPECIAL_CHARS_MISSING\")\nprint(\"LONG_TEXT_OK\" if (\"A\" * 20000) in s else \"LONG_TEXT_MISSING\")\nPY\nelse\n  echo \"EDGE_FEEDBACK_FILE_MISSING\"\nfi\nkill \"$SPID\" 2>/dev/null\nsleep 0.5\nkill -9 \"$SPID\" 2>/dev/null\nexit 0",
+        "description": "异常批注输入下服务器健壮性与落盘保真"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "SERVER_FORM="
+      },
+      {
+        "type": "output_match",
+        "expected": "EMPTY_BODY_ALIVE_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "INVALID_JSON_ALIVE_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "WRONG_METHOD_ALIVE_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "BIG_POST_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "EDGE_FEEDBACK_JSON_VALID"
+      },
+      {
+        "type": "output_match",
+        "expected": "SPECIAL_CHARS_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "LONG_TEXT_OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "proto-annotator-contract",
+    "kind": "cli",
+    "description": "注入式批注器契约（prototype-annotation-loop/spec.md「批注器交互」、tasks.md L35）：annotator.js 与组件栈无关（纯 DOM 操作），须含——data-proto-id 锚点捕获（批注挂锚不挂裸 selector）、POST /feedback 上送、hover 高亮、点选元素、意见输入面板、意见列表、时间戳与轮次记录、服务器不可达时本地导出 JSON 的降级路径（导出/export/download/Blob 字样及失败处理）。批注器交互发生在独立原型服务器页面上（非 fenixd dashboard 实例，web 场景 navigate 不可达），故以静态契约 + S9/S11 的 HTTP 链路黑盒组合验收。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "A=skills/fenix-prototype/assets/annotator.js\nif [ ! -f \"$A\" ]; then echo \"ANNOTATOR_MISSING\"; exit 0; fi\ngrep -q 'data-proto-id' \"$A\" && echo \"ANNOTATOR_ANCHOR_OK\"\ngrep -q '/feedback' \"$A\" && echo \"ANNOTATOR_FEEDBACK_URL_OK\"\ngrep -q 'POST' \"$A\" && echo \"ANNOTATOR_POST_OK\"\nif grep -qiE 'hover|mouseover|mouseenter' \"$A\" && grep -qiE 'highlight|高亮|outline' \"$A\"; then echo \"ANNOTATOR_HIGHLIGHT_OK\"; fi\nif grep -qi 'click' \"$A\" && grep -qiE '点选|选中|select' \"$A\"; then echo \"ANNOTATOR_SELECT_OK\"; fi\ngrep -qiE 'panel|面板|textarea|意见' \"$A\" && echo \"ANNOTATOR_PANEL_OK\"\ngrep -qiE 'list|列表' \"$A\" && echo \"ANNOTATOR_LIST_OK\"\ngrep -qiE '导出|export|download|blob' \"$A\" && echo \"ANNOTATOR_FALLBACK_EXPORT_OK\"\nif grep -qiE 'catch|onerror|失败|不可达|unreachable' \"$A\"; then echo \"ANNOTATOR_UNREACHABLE_HANDLING_OK\"; fi\ngrep -qiE 'time|时间|timestamp' \"$A\" && echo \"ANNOTATOR_TIME_OK\"\ngrep -qiE 'round|轮' \"$A\" && echo \"ANNOTATOR_ROUND_OK\"\nexit 0",
+        "description": "检查 annotator.js 交互与降级契约关键词"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "ANNOTATOR_ANCHOR_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "ANNOTATOR_FEEDBACK_URL_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "ANNOTATOR_POST_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "ANNOTATOR_HIGHLIGHT_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "ANNOTATOR_SELECT_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "ANNOTATOR_PANEL_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "ANNOTATOR_LIST_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "ANNOTATOR_FALLBACK_EXPORT_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "ANNOTATOR_UNREACHABLE_HANDLING_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "ANNOTATOR_TIME_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "ANNOTATOR_ROUND_OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "proto-skillmd-iteration-contract",
+    "kind": "cli",
+    "description": "会话内迭代闭环契约（prototype-annotation-loop/spec.md「会话内迭代闭环」、tasks.md L38）：SKILL.md 迭代段须钉明——读 feedback.json → 修订原型 → 遵守锚保持 → 用户刷新复看 → 循环直至用户明示认可；迭代全程发生在当前会话内、不依赖异步审批流（提及异步并排除依赖）。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "K=skills/fenix-prototype/SKILL.md\nif [ ! -f \"$K\" ]; then echo \"SKILL_MD_MISSING\"; exit 0; fi\ngrep -q 'feedback.json' \"$K\" && echo \"ITER_FEEDBACK_FILE_OK\"\ngrep -qE '修订|修改|更新' \"$K\" && echo \"ITER_REVISE_OK\"\ngrep -qE '锚保持|保持.*锚|锚.*保留|保留.*锚' \"$K\" && echo \"ITER_ANCHOR_KEEP_OK\"\ngrep -q '刷新' \"$K\" && echo \"ITER_REFRESH_OK\"\ngrep -qE '明示|认可|确认|批准' \"$K\" && echo \"ITER_EXPLICIT_APPROVE_OK\"\ngrep -qE '会话内|当前会话' \"$K\" && echo \"ITER_IN_SESSION_OK\"\ngrep -q '异步' \"$K\" && echo \"ITER_NO_ASYNC_OK\"\nexit 0",
+        "description": "检查 SKILL.md 迭代闭环段契约"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "ITER_FEEDBACK_FILE_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "ITER_REVISE_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "ITER_ANCHOR_KEEP_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "ITER_REFRESH_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "ITER_EXPLICIT_APPROVE_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "ITER_IN_SESSION_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "ITER_NO_ASYNC_OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "proto-skillmd-approval-backfill-contract",
+    "kind": "cli",
+    "description": "批准入库、冻结与 SPEC 回填契约（prototype-annotation-loop/spec.md「批准入库与冻结」+ prototype-binding-contract/spec.md「SPEC UI 真相源声明通道」、tasks.md L42）：SKILL.md 批准段须钉明——用户明示认可后原型落 specs/<spec>/prototype/ 并入库提交、草稿目录清理；整页截图尽力而为、失败记「无渲染凭证」不阻塞批准；批准即冻结、再改视为新一轮确认；批准后回填 SPEC 正文并在 Scenario 中声明 UI 真相源。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "K=skills/fenix-prototype/SKILL.md\nif [ ! -f \"$K\" ]; then echo \"SKILL_MD_MISSING\"; exit 0; fi\ngrep -q 'prototype/' \"$K\" && echo \"APPROVAL_TARGET_DIR_OK\"\ngrep -qiE '入库|提交|commit' \"$K\" && echo \"APPROVAL_COMMIT_OK\"\ngrep -q '截图' \"$K\" && echo \"APPROVAL_SCREENSHOT_OK\"\ngrep -q '无渲染凭证' \"$K\" && echo \"APPROVAL_NO_RENDER_MARK_OK\"\ngrep -qE '尽力而为|不阻塞' \"$K\" && echo \"APPROVAL_NONBLOCK_OK\"\ngrep -q '冻结' \"$K\" && echo \"APPROVAL_FREEZE_OK\"\ngrep -qE '新一轮|重新确认|再次确认|新的一轮' \"$K\" && echo \"APPROVAL_NEW_ROUND_OK\"\ngrep -q '回填' \"$K\" && echo \"APPROVAL_BACKFILL_OK\"\ngrep -q '真相源' \"$K\" && echo \"APPROVAL_TRUTH_SOURCE_OK\"\ngrep -qE 'Scenario' \"$K\" && echo \"APPROVAL_SCENARIO_DECLARE_OK\"\nexit 0",
+        "description": "检查 SKILL.md 批准/冻结/回填段契约"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "APPROVAL_TARGET_DIR_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "APPROVAL_COMMIT_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "APPROVAL_SCREENSHOT_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "APPROVAL_NO_RENDER_MARK_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "APPROVAL_NONBLOCK_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "APPROVAL_FREEZE_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "APPROVAL_NEW_ROUND_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "APPROVAL_BACKFILL_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "APPROVAL_TRUTH_SOURCE_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "APPROVAL_SCENARIO_DECLARE_OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "proto-implementer-binding-contract",
+    "kind": "cli",
+    "description": "implementer 条件式契约段（prototype-binding-contract/spec.md「implementer 条件式契约段」、tasks.md L43）：agents/implementer.md 须新增条件段——开关为 SPEC 内 UI 真相源声明（提及真相源+原型）；声明生效时实现前必读 specs/<spec>/prototype/ 原型、组件选型与布局结构以原型为准绳；实现与原型冲突 MUST NOT 擅自偏离、须升级用户裁决；并对无原型/未声明 SPEC 写明零影响（既有行为不变）。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "M=agents/implementer.md\nif [ ! -f \"$M\" ]; then echo \"IMPL_MD_MISSING\"; exit 0; fi\nif grep -q '真相源' \"$M\" && grep -q '原型' \"$M\"; then echo \"IMPL_SWITCH_OK\"; fi\ngrep -q 'prototype/' \"$M\" && echo \"IMPL_READ_PATH_OK\"\nif grep -qE '必读|读取|阅读|先读' \"$M\" && grep -q '原型' \"$M\"; then echo \"IMPL_MUST_READ_OK\"; fi\nif grep -q '冲突' \"$M\" && grep -q '升级' \"$M\"; then echo \"IMPL_CONFLICT_ESCALATE_OK\"; fi\ngrep -qE '零影响|不影响|无原型|未声明' \"$M\" && echo \"IMPL_ZERO_IMPACT_OK\"\nif grep -qE '组件选型|布局|结构' \"$M\" && grep -q '原型' \"$M\"; then echo \"IMPL_ADHERENCE_OK\"; fi\nexit 0",
+        "description": "检查 implementer.md 条件式契约段"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "IMPL_SWITCH_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "IMPL_READ_PATH_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "IMPL_MUST_READ_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "IMPL_CONFLICT_ESCALATE_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "IMPL_ZERO_IMPACT_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "IMPL_ADHERENCE_OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "proto-code-review-binding-contract",
+    "kind": "cli",
+    "description": "code-review 条件式契约段（prototype-binding-contract/spec.md「code-review 条件式契约段」、tasks.md L44）：agents/code-review.md 须新增条件段——SPEC 声明 UI 真相源时评审 MUST 对照原型检查（组件选型/布局结构/关键区块与 data-proto-id 锚的对应）；实现与原型冲突且无用户裁决时标记为升级项而非自行放行；对无原型 SPEC 零影响。与 S15 共同承载「绑定力双通道成立」（spec.md 同名 Requirement）。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "M=agents/code-review.md\nif [ ! -f \"$M\" ]; then echo \"REVIEW_MD_MISSING\"; exit 0; fi\nif grep -q '真相源' \"$M\" && grep -q '原型' \"$M\"; then echo \"REVIEW_SWITCH_OK\"; fi\ngrep -qE '对照|比对|比照' \"$M\" && echo \"REVIEW_COMPARE_OK\"\nif grep -qE '组件选型|布局|结构' \"$M\" && grep -q '锚' \"$M\"; then echo \"REVIEW_ANCHOR_CHECK_OK\"; fi\nif grep -q '冲突' \"$M\" && grep -q '升级' \"$M\"; then echo \"REVIEW_ESCALATE_OK\"; fi\ngrep -qE '零影响|不影响|无原型|未声明' \"$M\" && echo \"REVIEW_ZERO_IMPACT_OK\"\nexit 0",
+        "description": "检查 code-review.md 条件式契约段"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "REVIEW_SWITCH_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "REVIEW_COMPARE_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "REVIEW_ANCHOR_CHECK_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "REVIEW_ESCALATE_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "REVIEW_ZERO_IMPACT_OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "proto-fenix-new-trigger-section",
+    "kind": "cli",
+    "description": "fenix-new 触发判定与衔接段（ui-prototype-generation/spec.md「触发判定」、tasks.md L49）：skills/fenix-new/SKILL.md 须新增——大范围改动判定（新页面/新大面板/布局重构/多区块联动 → 主动提议原型）；小范围局部修改跳过原型直接起草 SPEC；用户双向一票否（大改可豁免、小改可主动要求，以用户决定为准不再劝阻）；调用 fenix-prototype 的衔接；批准后回填 SPEC 的动作说明。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "F=skills/fenix-new/SKILL.md\nif [ ! -f \"$F\" ]; then echo \"FENIX_NEW_MD_MISSING\"; exit 0; fi\ngrep -q '原型' \"$F\" && echo \"TRIGGER_MENTIONS_PROTO_OK\"\ngrep -qE '新页面|大面板|布局重构|联动' \"$F\" && echo \"TRIGGER_BIG_CHANGE_OK\"\ngrep -qE '跳过|无需|不提议|直接' \"$F\" && echo \"TRIGGER_SMALL_SKIP_OK\"\ngrep -qE '豁免|一票否|为准' \"$F\" && echo \"TRIGGER_USER_OVERRIDE_OK\"\ngrep -q 'fenix-prototype' \"$F\" && echo \"TRIGGER_LINKAGE_OK\"\nif grep -qE '回填|prototype/' \"$F\"; then echo \"TRIGGER_BACKFILL_OK\"; fi\nexit 0",
+        "description": "检查 fenix-new SKILL.md 触发衔接段"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "TRIGGER_MENTIONS_PROTO_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "TRIGGER_BIG_CHANGE_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "TRIGGER_SMALL_SKIP_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "TRIGGER_USER_OVERRIDE_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "TRIGGER_LINKAGE_OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "TRIGGER_BACKFILL_OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "proto-pytest-suite-green",
+    "kind": "cli",
+    "description": "确定性测试套件绿灯（tasks.md L16 交付 tests/test_fenix_prototype.py；L31/L37 要求锚保持与服务器生命周期全链路测试钉死且 MUST NOT 依赖现场 LLM 生成）：在验证树根运行 python3 -m pytest tests/test_fenix_prototype.py -v --tb=short（只带 -v 不并列 -q，保证输出含 passed 汇总行），退出码 0 且至少 1 个用例通过（pytest 无用例时退出码为 5，会被 exit_code=0 断言拦截）。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_fenix_prototype.py -v --tb=short",
+        "description": "运行 fenix-prototype 确定性测试套件"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "passed"
+      },
+      {
+        "type": "file_exists",
+        "path": "tests/test_fenix_prototype.py"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  }
+]

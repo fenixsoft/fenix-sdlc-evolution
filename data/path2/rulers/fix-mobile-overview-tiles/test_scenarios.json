@@ -1,0 +1,455 @@
+[
+  {
+    "id": "mobile-overview-eyebrow-hidden",
+    "description": "移动端（390×844）概览页统计卡灰眉题隐藏：验证四张统计卡（SPEC总数/任务进度/Token消耗/活跃Agent运行）的灰眉题 div 仅在移动端 display:none（出处：global.less L165-166）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:43083/#/overview",
+        "description": "导航到概览页"
+      },
+      {
+        "action": "wait",
+        "value": "20000",
+        "description": "等待页面完全加载（含数据 API 冷启动首算，20s 缓冲）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".overview-intro-row",
+        "label": "统计卡网格容器可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-card-head-title",
+        "label": "卡头标题可见"
+      },
+      {
+        "type": "no_overflow",
+        "selector": ".overview-intro-row",
+        "label": "统计卡网格无溢出"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "covers": [
+      "overview-intro-row",
+      "overview-tile-eyebrow",
+      "ant-card-head-title",
+      "CARD_BODY"
+    ],
+    "declared_display": [
+      "ant-card-head-title",
+      "CARD_BODY"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "mobile-overview-padding-tight",
+    "description": "移动端（390×844）概览页统计卡 body padding 收紧为 12px 16px：验证每张卡 body 左右内边距为 16px（出处：global.less L162-163）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:43083/#/overview",
+        "description": "导航到概览页"
+      },
+      {
+        "action": "wait",
+        "value": "20000",
+        "description": "等待页面完全加载（含数据 API 冷启动首算，20s 缓冲）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-card-body",
+        "label": "卡 body 可见"
+      },
+      {
+        "type": "no_overflow",
+        "selector": ".overview-intro-row",
+        "label": "统计卡网格无溢出"
+      },
+      {
+        "type": "dom_structure",
+        "selector": ".overview-intro-row",
+        "parent": ".overview-intro-row",
+        "child": ".ant-card-body",
+        "relation": "contains",
+        "label": "网格容器包含卡 body"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "covers": [
+      "overview-intro-row",
+      "CARD_BODY"
+    ],
+    "declared_display": [
+      "CARD_BODY"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "mobile-overview-numrow-wrap",
+    "description": "移动端（390×844）概览页统计卡数字行允许换行：验证 Token 卡「平均每 SPEC」注释行和活跃 Agent 图例行可完整换行展示，无 nowrap/overflow:hidden 截断（出处：global.less L168-171, IntroduceRow.tsx L171/239）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:43083/#/overview",
+        "description": "导航到概览页"
+      },
+      {
+        "action": "wait",
+        "value": "20000",
+        "description": "等待页面完全加载（含数据 API 冷启动首算，20s 缓冲）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".overview-tile-numrow",
+        "label": "数字行可见"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".overview-tile-numrow",
+        "expected": "平均每 SPEC",
+        "label": "Token 卡注释文本完整可见"
+      },
+      {
+        "type": "no_overflow",
+        "selector": ".overview-tile-numrow",
+        "label": "数字行无溢出"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "covers": [
+      "overview-tile-numrow"
+    ],
+    "declared_display": [
+      "overview-tile-numrow"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "mobile-project-searchbox-fullwidth",
+    "description": "移动端（390×844）概览页项目清单搜索框全宽可用：验证搜索框宽度撑满卡体可用宽度，可正常聚焦输入；过滤组不与标题挤压同一行（出处：global.less L175-184）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:43083/#/overview",
+        "description": "导航到概览页"
+      },
+      {
+        "action": "wait",
+        "value": "20000",
+        "description": "等待页面完全加载（含数据 API 冷启动首算，20s 缓冲）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".overview-project-card",
+        "label": "项目清单卡片可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".overview-project-card .ant-input-search",
+        "label": "搜索框可见"
+      },
+      {
+        "type": "no_overflow",
+        "selector": ".overview-project-card .ant-card-extra",
+        "label": "搜索区域无溢出"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".overview-project-card .ant-input-search",
+        "label": "搜索框可点击"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "covers": [
+      "overview-project-card",
+      "ant-card-head-wrapper",
+      "ant-card-extra",
+      "ant-input-search"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "mobile-project-searchbox-interaction",
+    "description": "移动端（390×844）概览页搜索框输入过滤交互：在搜索框中输入项目名称关键词，列表只显示匹配的项目；清空输入后恢复显示全部项目（出处：ProjectCards.tsx L60-66）",
+    "depends_on": [
+      "mobile-project-searchbox-fullwidth"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:43083/#/overview",
+        "description": "导航到概览页"
+      },
+      {
+        "action": "wait",
+        "value": "20000",
+        "description": "等待页面完全加载（含数据 API 冷启动首算，20s 缓冲）"
+      },
+      {
+        "action": "click",
+        "target": ".overview-project-card .ant-input-search input",
+        "description": "聚焦搜索框"
+      },
+      {
+        "action": "type",
+        "target": ".overview-project-card .ant-input-search input",
+        "value": "fenix",
+        "description": "输入搜索关键词"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".overview-project-card",
+        "label": "项目清单卡片可见"
+      },
+      {
+        "type": "attribute_match",
+        "selector": ".overview-project-card .ant-input-search input",
+        "attribute": "value",
+        "expected": "fenix",
+        "label": "搜索框输入值正确"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-list-item",
+        "label": "过滤后项目可见"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "covers": [
+      "overview-project-card",
+      "ant-input-search"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "desktop-overview-baseline",
+    "description": "桌面端（1920×1080）概览页基线回归验证：确保四张统计卡保持双标题（卡头黑粗 + 灰眉题）、body padding 16px 24px、数字行 nowrap 单行、项目清单搜索框 160px 宽度（出处：design.md L10-13）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:43083/#/overview",
+        "description": "导航到概览页"
+      },
+      {
+        "action": "wait",
+        "value": "20000",
+        "description": "等待页面完全加载（含数据 API 冷启动首算，20s 缓冲）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".overview-intro-row",
+        "label": "统计卡网格容器可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".overview-tile-eyebrow",
+        "label": "灰眉题可见（桌面端）"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-card-head-title",
+        "label": "卡头标题可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".overview-tile-numrow",
+        "label": "数字行可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".overview-project-card",
+        "label": "项目清单卡片可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".overview-project-card .ant-input-search",
+        "label": "搜索框可见"
+      },
+      {
+        "type": "no_overflow",
+        "selector": ".overview-intro-row",
+        "label": "统计卡网格无溢出"
+      },
+      {
+        "type": "no_overflow",
+        "selector": ".overview-project-card",
+        "label": "项目清单无溢出"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "viewport": {
+      "width": 1920,
+      "height": 1080
+    },
+    "covers": [
+      "overview-intro-row",
+      "overview-tile-eyebrow",
+      "overview-tile-numrow",
+      "overview-project-card",
+      "CARD_BODY",
+      "ant-card-extra",
+      "ant-input-search"
+    ],
+    "declared_display": [
+      "ant-card-head-title",
+      "overview-tile-eyebrow",
+      "CARD_BODY",
+      "ant-card-head-wrapper"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "desktop-overview-searchbox-fixed-width",
+    "description": "桌面端（1920×1080）概览页项目清单搜索框宽度固定 160px：验证搜索框宽度为 160px（内联样式），不撑满整行（出处：ProjectCards.tsx L153 style={{ width: 160 }}）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:43083/#/overview",
+        "description": "导航到概览页"
+      },
+      {
+        "action": "wait",
+        "value": "20000",
+        "description": "等待页面完全加载（含数据 API 冷启动首算，20s 缓冲）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".overview-project-card .ant-input-search",
+        "label": "搜索框可见"
+      },
+      {
+        "type": "no_overflow",
+        "selector": ".overview-project-card .ant-card-extra",
+        "label": "搜索区域无溢出"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".overview-project-card .ant-input-search",
+        "label": "搜索框可点击"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "viewport": {
+      "width": 1920,
+      "height": 1080
+    },
+    "covers": [
+      "overview-project-card",
+      "ant-input-search"
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "desktop-overview-card-layout-unchanged",
+    "description": "桌面端（1920×1080）概览页卡片布局不变：验证四张统计卡仍以 grid 布局渲染（minmax(170px,1fr)），每卡包含卡头标题和灰眉题双标题（出处：IntroduceRow.tsx L293）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:43083/#/overview",
+        "description": "导航到概览页"
+      },
+      {
+        "action": "wait",
+        "value": "20000",
+        "description": "等待页面完全加载（含数据 API 冷启动首算，20s 缓冲）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".overview-intro-row",
+        "label": "统计卡网格容器可见"
+      },
+      {
+        "type": "element_count",
+        "selector": ".overview-intro-row .ant-card-head-title",
+        "count": 4,
+        "label": "四张卡头标题均可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".overview-tile-eyebrow",
+        "label": "灰眉题可见（桌面端）"
+      },
+      {
+        "type": "no_overflow",
+        "selector": ".overview-intro-row",
+        "label": "统计卡网格无溢出"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "viewport": {
+      "width": 1920,
+      "height": 1080
+    },
+    "covers": [
+      "overview-intro-row",
+      "ant-card-head-title",
+      "ant-card-head-wrapper"
+    ],
+    "declared_display": [
+      "Card",
+      "ant-card-head-title",
+      "ant-card-head-wrapper"
+    ],
+    "kind": "web"
+  }
+]

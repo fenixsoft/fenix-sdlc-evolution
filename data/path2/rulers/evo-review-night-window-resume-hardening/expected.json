@@ -1,0 +1,46 @@
+{
+  "spec": "evo-review-night-window-resume-hardening",
+  "group": "S",
+  "patient": "45a843432d652d74c98a335142d20bc09bcab267",
+  "expected_pass": [
+    "night-defer-suite-max-estimator-green",
+    "estimator-takes-max-not-mean-probe",
+    "night-window-defer-crossing-probe",
+    "night-resume-suite-anchor-redispatch-green",
+    "anchor-resume-dispatch-probe",
+    "resume-empty-remaining-skip-probe",
+    "night-quiet-keyword-contract-probe",
+    "scope-config-interface-compat-regression"
+  ],
+  "valid_ids": [
+    "night-defer-suite-max-estimator-green",
+    "estimator-takes-max-not-mean-probe",
+    "night-window-defer-crossing-probe",
+    "night-resume-suite-anchor-redispatch-green",
+    "anchor-resume-dispatch-probe",
+    "resume-empty-remaining-skip-probe",
+    "night-quiet-keyword-contract-probe",
+    "scope-config-interface-compat-regression"
+  ],
+  "inferred_all_pass": false,
+  "ruler_valid": true,
+  "final_report_status_by_id": {
+    "night-defer-suite-max-estimator-green": "pass",
+    "estimator-takes-max-not-mean-probe": "pass",
+    "night-window-defer-crossing-probe": "pass",
+    "night-resume-suite-anchor-redispatch-green": "pass",
+    "anchor-resume-dispatch-probe": "pass",
+    "resume-empty-remaining-skip-probe": "pass",
+    "night-quiet-keyword-contract-probe": "pass",
+    "scope-config-interface-compat-regression": "pass"
+  },
+  "final_report_mtime": "2026-10-30T21:00:35",
+  "archived_md_conclusion": "pass",
+  "validation_errors": [],
+  "normalization_notes": [],
+  "source": {
+    "progress_dir": "/root/fenixd/.fenix/verify-progress/evo-review-night-window-resume-hardening",
+    "test_scenarios_sha256": "1f199763989a673eb3a546d015aea66dcf113140ed02052026748627f51ce8bc"
+  },
+  "frozen_at": "2026-12-14T07:02:05Z"
+}

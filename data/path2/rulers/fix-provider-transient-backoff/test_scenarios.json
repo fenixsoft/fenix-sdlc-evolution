@@ -1,0 +1,580 @@
+[
+  {
+    "id": "settings-transient-group-visible",
+    "kind": "web",
+    "description": "Settings 页面 SystemPanel 显示「瞬断治理」分组：包含 5 个配置控件（transient_backoff_schedule / transient_redispatch_delay_seconds / transient_break_threshold / transient_break_window_seconds / transient_break_cooldown_seconds），均有 label 注解与默认值回显 (spec: transient-controls-ui, task 5.3, SystemPanel.tsx)",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:36631/#/settings",
+        "description": "打开设置页 (core/dashboard/static/src/app.tsx:111)"
+      },
+      {
+        "action": "click",
+        "target": ".ant-menu-item:has-text(\"系统\")",
+        "description": "点击「系统」页签 (core/dashboard/static/src/pages/settings/index.tsx:30)"
+      },
+      {
+        "action": "wait",
+        "target": "[data-testid='system-panel']",
+        "description": "等待 SystemPanel 渲染 (SystemPanel.tsx:176)"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "[data-testid='system-panel']",
+        "label": "系统面板可见"
+      },
+      {
+        "type": "text_contains",
+        "text": "瞬断治理",
+        "label": "「瞬断治理」分组标题可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": "[data-testid='system-control-transient_backoff_schedule']",
+        "label": "transient_backoff_schedule 控件存在"
+      },
+      {
+        "type": "element_visible",
+        "selector": "[data-testid='system-control-transient_redispatch_delay_seconds']",
+        "label": "transient_redispatch_delay_seconds 控件存在"
+      },
+      {
+        "type": "element_visible",
+        "selector": "[data-testid='system-control-transient_break_threshold']",
+        "label": "transient_break_threshold 控件存在"
+      },
+      {
+        "type": "element_visible",
+        "selector": "[data-testid='system-control-transient_break_window_seconds']",
+        "label": "transient_break_window_seconds 控件存在"
+      },
+      {
+        "type": "element_visible",
+        "selector": "[data-testid='system-control-transient_break_cooldown_seconds']",
+        "label": "transient_break_cooldown_seconds 控件存在"
+      },
+      {
+        "type": "element_visible",
+        "selector": "[data-testid='system-save-btn']",
+        "label": "保存按钮可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": "[data-testid='system-save-btn']",
+        "label": "保存按钮未被遮挡"
+      },
+      {
+        "type": "no_console_error",
+        "label": "无控制台错误"
+      }
+    ]
+  },
+  {
+    "id": "settings-transient-edit-save",
+    "kind": "web",
+    "description": "编辑瞬断治理配置并保存：修改 transient_break_threshold 为 5，点击保存，出现保存成功提示 (spec: transient-controls-ui, task 5.3)",
+    "depends_on": [
+      "settings-transient-group-visible",
+      "settings-transient-defaults"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:36631/#/settings",
+        "description": "打开设置页 (core/dashboard/static/src/app.tsx:111)"
+      },
+      {
+        "action": "click",
+        "target": ".ant-menu-item:has-text(\"系统\")",
+        "description": "点击「系统」页签 (core/dashboard/static/src/pages/settings/index.tsx:30)"
+      },
+      {
+        "action": "wait",
+        "target": "[data-testid='system-panel']",
+        "description": "等待 SystemPanel 渲染"
+      },
+      {
+        "action": "type",
+        "target": "[data-testid='system-control-transient_break_threshold']",
+        "value": "5",
+        "description": "修改瞬断熔断阈值为 5"
+      },
+      {
+        "action": "click",
+        "target": "[data-testid='system-save-btn']",
+        "description": "点击保存"
+      },
+      {
+        "action": "wait",
+        "target": "[data-testid='system-panel']",
+        "description": "等待保存完成"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "text_contains",
+        "text": "保存成功",
+        "label": "保存成功提示出现（先 wait toast 附加再读，修复单次快照竞态）",
+        "selector": ".ant-message-notice"
+      },
+      {
+        "type": "text_contains",
+        "text": "瞬断治理",
+        "label": "面板仍在瞬断治理分组"
+      },
+      {
+        "type": "no_console_error",
+        "label": "无控制台错误"
+      }
+    ]
+  },
+  {
+    "id": "settings-transient-validation",
+    "kind": "web",
+    "description": "非法输入拦截：transient_redispatch_delay_seconds 填 -5 后点保存，保存被拦截并展示校验错误提示，配置文件不被写入 (spec: transient-controls-ui, task 5.3)",
+    "depends_on": [
+      "settings-transient-group-visible"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:36631/#/settings",
+        "description": "打开设置页 (core/dashboard/static/src/app.tsx:111)"
+      },
+      {
+        "action": "click",
+        "target": ".ant-menu-item:has-text(\"系统\")",
+        "description": "点击「系统」页签 (core/dashboard/static/src/pages/settings/index.tsx:30)"
+      },
+      {
+        "action": "wait",
+        "target": "[data-testid='system-panel']",
+        "description": "等待 SystemPanel 渲染"
+      },
+      {
+        "action": "type",
+        "target": "[data-testid='system-control-transient_redispatch_delay_seconds']",
+        "value": "-5",
+        "description": "输入非法值 -5"
+      },
+      {
+        "action": "click",
+        "target": "[data-testid='system-save-btn']",
+        "description": "尝试保存"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-form-item-explain-error",
+        "label": "校验错误提示可见"
+      },
+      {
+        "type": "no_console_error",
+        "label": "无控制台错误"
+      }
+    ]
+  },
+  {
+    "id": "settings-transient-defaults",
+    "kind": "web",
+    "description": "瞬断治理配置默认值验证：3 个 InputNumber 控件回显缺省值（break_threshold=3 / break_window=600 / break_cooldown=600），(spec: transient-controls-ui, design D6)",
+    "depends_on": [
+      "settings-transient-group-visible"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:36631/#/settings",
+        "description": "打开设置页 (core/dashboard/static/src/app.tsx:111)"
+      },
+      {
+        "action": "click",
+        "target": ".ant-menu-item:has-text(\"系统\")",
+        "description": "点击「系统」页签 (core/dashboard/static/src/pages/settings/index.tsx:30)"
+      },
+      {
+        "action": "wait",
+        "target": "[data-testid='system-panel']",
+        "description": "等待 SystemPanel 渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "text_match",
+        "selector": "[data-testid='system-control-transient_break_threshold']",
+        "expected": "3",
+        "label": "break_threshold 缺省 3"
+      },
+      {
+        "type": "text_match",
+        "selector": "[data-testid='system-control-transient_break_window_seconds']",
+        "expected": "600",
+        "label": "break_window 缺省 600"
+      },
+      {
+        "type": "text_match",
+        "selector": "[data-testid='system-control-transient_break_cooldown_seconds']",
+        "expected": "600",
+        "label": "break_cooldown 缺省 600"
+      },
+      {
+        "type": "no_console_error",
+        "label": "无控制台错误"
+      }
+    ]
+  },
+  {
+    "id": "config-api-transient-defaults",
+    "kind": "api",
+    "description": "GET /api/config 返回 agents 段含 5 个瞬断治理键及缺省值（transient_backoff_schedule=30,60,120 / redispatch_delay=600 / break_threshold=3 / break_window=600 / break_cooldown=600），(spec: transient-controls-ui, design D6)",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "http_request",
+        "method": "GET",
+        "url": "http://127.0.0.1:36631/api/config",
+        "as": "cfg",
+        "description": "读取配置 (core/dashboard/server.py:329, data.py read_effective_config)"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "status_code",
+        "expected": 200,
+        "label": "GET 返回 200"
+      },
+      {
+        "type": "json_path",
+        "path": "agents.transient_backoff_schedule",
+        "expected": "30,60,120",
+        "label": "transient_backoff_schedule 缺省值"
+      },
+      {
+        "type": "json_path",
+        "path": "agents.transient_redispatch_delay_seconds",
+        "expected": 600,
+        "label": "redispatch_delay 缺省值"
+      },
+      {
+        "type": "json_path",
+        "path": "agents.transient_break_threshold",
+        "expected": 3,
+        "label": "break_threshold 缺省值"
+      },
+      {
+        "type": "json_path",
+        "path": "agents.transient_break_window_seconds",
+        "expected": 600,
+        "label": "break_window 缺省值"
+      },
+      {
+        "type": "json_path",
+        "path": "agents.transient_break_cooldown_seconds",
+        "expected": 600,
+        "label": "break_cooldown 缺省值"
+      }
+    ]
+  },
+  {
+    "id": "config-api-invalid-transient",
+    "kind": "api",
+    "description": "POST /api/config 带非法瞬断配置值（transient_redispatch_delay_seconds=-5）被服务端拒绝返回 400，配置文件不被写入 (spec: transient-controls-ui, design D6)",
+    "depends_on": [
+      "config-api-transient-defaults"
+    ],
+    "steps": [
+      {
+        "action": "http_request",
+        "method": "POST",
+        "url": "http://127.0.0.1:36631/api/config",
+        "body": "{\"agents\": {\"transient_redispatch_delay_seconds\": -5}}",
+        "body_type": "json",
+        "as": "bad",
+        "description": "POST 非法值 -5"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "status_code",
+        "expected": 400,
+        "label": "POST 返回 400"
+      }
+    ]
+  },
+  {
+    "id": "config-template-transient-keys",
+    "kind": "cli",
+    "description": "配置模板 .fenix/config.template.yaml 包含 5 个瞬断治理键及缺省值注释（transient_backoff_schedule / transient_redispatch_delay_seconds / transient_break_threshold / transient_break_window_seconds / transient_break_cooldown_seconds），(spec: transient-controls-ui, task 5.2)",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "grep -n 'transient_backoff_schedule\\|transient_redispatch_delay_seconds\\|transient_break_threshold\\|transient_break_window_seconds\\|transient_break_cooldown_seconds' .fenix/config.template.yaml",
+        "as": "tpl",
+        "description": "读取模板瞬断治理配置"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0,
+        "label": "grep 成功"
+      },
+      {
+        "type": "output_match",
+        "expected": "transient_backoff_schedule",
+        "mode": "contains",
+        "label": "模板含 transient_backoff_schedule"
+      },
+      {
+        "type": "output_match",
+        "expected": "transient_redispatch_delay_seconds",
+        "mode": "contains",
+        "label": "模板含 transient_redispatch_delay_seconds"
+      },
+      {
+        "type": "output_match",
+        "expected": "transient_break_threshold",
+        "mode": "contains",
+        "label": "模板含 transient_break_threshold"
+      },
+      {
+        "type": "output_match",
+        "expected": "transient_break_window_seconds",
+        "mode": "contains",
+        "label": "模板含 transient_break_window_seconds"
+      },
+      {
+        "type": "output_match",
+        "expected": "transient_break_cooldown_seconds",
+        "mode": "contains",
+        "label": "模板含 transient_break_cooldown_seconds"
+      }
+    ]
+  },
+  {
+    "id": "docs-transient-config-section",
+    "kind": "cli",
+    "description": "配置文档 docs/help/08-config.md 补充瞬断治理段说明：5 个键语义与缺省值 (spec: transient-controls-ui, task 5.4)",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "grep -n 'transient\\|瞬断' docs/help/08-config.md",
+        "as": "docs",
+        "description": "查阅文档瞬断治理说明"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0,
+        "label": "grep 成功"
+      },
+      {
+        "type": "output_match",
+        "expected": "transient",
+        "mode": "contains",
+        "label": "文档含 transient 相关说明"
+      }
+    ]
+  },
+  {
+    "id": "cli-unit-tests-denoise",
+    "kind": "cli",
+    "description": "运行 tests/test_transient_backoff.py 中的错误归因降噪测试：诊断行过滤、全噪音回退 Exit code、双通道瞬断判定正反例均通过 (spec: error-attribution-denoise, tasks 1.1-1.3)",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_transient_backoff.py -q -x -k 'DenoiseStderr or ClassifyTransientError or RealFailureFixtures'",
+        "as": "denoise_tests",
+        "description": "运行降噪与瞬断判定单元测试"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0,
+        "label": "降噪判定单元测试全部通过"
+      }
+    ]
+  },
+  {
+    "id": "cli-unit-tests-backoff-retry",
+    "kind": "cli",
+    "description": "运行 tests/test_transient_backoff.py 中的原地退避与 resume 测试：预算限制、sub run_id 生成、resume 死 session 兜底、非瞬断不进入重试循环均通过 (spec: provider-transient-backoff, tasks 2.1-2.4)",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_transient_backoff.py -q -x -k 'ParseTransientBackoffSchedule or TransientRetryLogic'",
+        "as": "backoff_tests",
+        "description": "运行原地退避与 resume 单元测试"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0,
+        "label": "原地退避单元测试全部通过"
+      }
+    ]
+  },
+  {
+    "id": "cli-unit-tests-full-suite",
+    "kind": "cli",
+    "description": "tests/test_transient_backoff.py 全量测试通过（含降噪/判定/退避/调度全场景），覆盖 tasks 1.3, 2.4, 4.4 (spec: error-attribution-denoise / provider-transient-backoff / transient-dispatch-gating)",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_transient_backoff.py -q -v",
+        "as": "full_suite",
+        "description": "运行瞬断治理全量单元测试"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0,
+        "label": "全量单元测试通过"
+      }
+    ]
+  },
+  {
+    "id": "cli-runner-marker-injection",
+    "kind": "cli",
+    "description": "runner.py 瞬断终态 error 头部注入 [provider-transient] 结构化标记：grep runner.py 确认标记写入代码存在且唯一写入点 (spec: transient-dispatch-gating, task 4.1)",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "grep -n 'provider-transient' core/agent_runner/runner.py",
+        "as": "marker",
+        "description": "检查 runner.py 标记注入代码"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0,
+        "label": "grep 成功"
+      },
+      {
+        "type": "output_match",
+        "expected": "[provider-transient]",
+        "mode": "contains",
+        "label": "runner.py 含 [provider-transient] 标记注入"
+      }
+    ]
+  },
+  {
+    "id": "cli-worktree-keep-for-reuse",
+    "kind": "cli",
+    "description": "worktree_manager.py keep_for_reuse 泛化到全 agent_type：验证 transient 终态失败时走 keep_for_reuse 而非 cleanup(success=False) (spec: provider-transient-backoff, task 3.2)",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "grep -n 'keep_for_reuse\\|transient' core/worktree_manager.py",
+        "as": "wt",
+        "description": "检查 worktree_manager keep_for_reuse 实现"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0,
+        "label": "grep 成功"
+      },
+      {
+        "type": "output_match",
+        "expected": "keep_for_reuse",
+        "mode": "contains",
+        "label": "worktree_manager 含 keep_for_reuse"
+      }
+    ]
+  },
+  {
+    "id": "cli-dispatch-schedule-recovery",
+    "kind": "cli",
+    "description": "dispatch.py _schedule_transient_recovery 实现排程等待重派：验证 transient 终态触发定时器而非立即重入队 (spec: transient-dispatch-gating, task 4.2)",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "grep -n '_schedule_transient_recovery\\|_transient_timers\\|provider-transient' core/pm_engine/dispatch.py",
+        "as": "dispatch",
+        "description": "检查 dispatch.py transient 排程实现"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0,
+        "label": "grep 成功"
+      },
+      {
+        "type": "output_match",
+        "expected": "_schedule_transient_recovery",
+        "mode": "contains",
+        "label": "dispatch.py 含 transient 排程恢复函数"
+      }
+    ]
+  },
+  {
+    "id": "cli-provider-circuit-global-fuse",
+    "kind": "cli",
+    "description": "provider_circuit.py 全局错误指纹熔断实现：验证 10 分钟窗口内同指纹 ≥3 次触发派发冻结 + major 告警 (spec: transient-dispatch-gating, task 4.3)",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "grep -n 'transient_break\\|global_fingerprint\\|fuse\\|cooldown' core/agent_runner/provider_circuit.py",
+        "as": "circuit",
+        "description": "检查 provider_circuit 熔断实现"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0,
+        "label": "grep 成功"
+      },
+      {
+        "type": "output_match",
+        "expected": "transient_break",
+        "mode": "contains",
+        "label": "provider_circuit 含熔断配置引用"
+      }
+    ]
+  },
+  {
+    "id": "cli-regression-test-suite",
+    "kind": "cli",
+    "description": "全量既有测试套件零回归：tests/test_provider_circuit / test_provider_failover / test_runner_provider 等既有测试全部通过 (spec: task 6.3)",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_provider_circuit.py tests/test_provider_failover.py tests/test_runner_provider.py -q -x",
+        "as": "regression",
+        "description": "运行既有回归测试套件",
+        "timeout": 150
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0,
+        "label": "既有回归测试全部通过"
+      }
+    ]
+  }
+]

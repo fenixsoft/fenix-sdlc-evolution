@@ -1,0 +1,414 @@
+[
+  {
+    "id": "commit-on-write-deliverables-in-place",
+    "kind": "cli",
+    "description": "交付物落位与实现形态：新测试文件与两份真实夹具在场，core/verify_report.py 含 _commit_verification_report 实现、「[fenix] <spec>: verification-report 入库」提交信息形态、pathspec 精确 add 与同 pathspec commit，且三个 ok 出口（present/resynthesized/synthesized）各有一处挂钩调用（grep 计数=3，出处 core/verify_report.py:764-843、:882/:899/:941）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "test -f tests/test_verification_report_commit.py && test -f core/verify_report.py && test -f tests/fixtures/v2-shell-hash-router-report.json && test -f tests/fixtures/v2-shell-hash-router-run-result.json && echo DELIVERABLES_OK",
+        "as": "place"
+      },
+      {
+        "action": "run",
+        "command": "grep -c \"_commit_verification_report(project_root, spec_name, logger)\" core/verify_report.py",
+        "as": "hooks"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code"
+      },
+      {
+        "type": "output_match",
+        "expected": "DELIVERABLES_OK",
+        "step": "place"
+      },
+      {
+        "type": "file_exists",
+        "path": "tests/test_verification_report_commit.py"
+      },
+      {
+        "type": "file_exists",
+        "path": "tests/fixtures/v2-shell-hash-router-report.json"
+      },
+      {
+        "type": "file_exists",
+        "path": "tests/fixtures/v2-shell-hash-router-run-result.json"
+      },
+      {
+        "type": "file_content",
+        "path": "core/verify_report.py",
+        "expected": "def _commit_verification_report"
+      },
+      {
+        "type": "file_content",
+        "path": "core/verify_report.py",
+        "expected": "[fenix] {spec_name}: verification-report 入库"
+      },
+      {
+        "type": "file_content",
+        "path": "core/verify_report.py",
+        "expected": "\"git\", \"add\", \"--\", rel_path"
+      },
+      {
+        "type": "file_content",
+        "path": "core/verify_report.py",
+        "expected": "\"--\", rel_path,"
+      },
+      {
+        "type": "output_match",
+        "expected": "3",
+        "mode": "exact",
+        "step": "hooks"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "commit-on-write-full-suite",
+    "kind": "cli",
+    "description": "全量验收：tests/test_verification_report_commit.py 全部 8 用例一遍过——单文件提交触发（含 present 路径）、git 失败仅 WARNING、pathspec 严格单文件、重复放行幂等、非 git 项目静默跳过（出处 tests/test_verification_report_commit.py:124-265）",
+    "depends_on": [
+      "commit-on-write-deliverables-in-place"
+    ],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_verification_report_commit.py -v --tb=short",
+        "as": "full"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code"
+      },
+      {
+        "type": "output_match",
+        "expected": "8 passed"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_synthesized_report_is_committed PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_agent_written_report_committed_on_present PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_resynthesized_report_is_recommitted PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_git_add_lock_conflict_only_warning PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_git_commit_failure_only_warning PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_commit_does_not_include_other_files PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_repeated_gate_no_new_commit_no_warning PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_gate_skips_commit_silently_without_git_repo PASSED"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "commit-on-write-both-generation-paths",
+    "kind": "cli",
+    "description": "两路生成均被覆盖：验证 Agent 自写报告（present 主路径——框架不落盘但文件已在盘，放行即入库）、框架合成（synthesized）、残留重合成（resynthesized）三路都经 ensure_verification_report 汇聚触发入库（出处 core/verify_report.py:882/:899/:941 三出口，规格 Scenario「两路生成均被覆盖」）",
+    "depends_on": [
+      "commit-on-write-deliverables-in-place"
+    ],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest \"tests/test_verification_report_commit.py::TestCommitOnWrite\" -v --tb=short",
+        "as": "paths"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code"
+      },
+      {
+        "type": "output_match",
+        "expected": "3 passed"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_agent_written_report_committed_on_present PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_synthesized_report_is_committed PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_resynthesized_report_is_recommitted PASSED"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "commit-on-write-live-repro-single-file-commit",
+    "kind": "cli",
+    "description": "独立活体复现：临时 git 仓库以真实 git 二进制直调 ensure_verification_report 全链——报告落盘（action=synthesized）、HEAD 提交信息为「[fenix] live-repro-spec: verification-report 入库」、提交文件严格单文件、git status 不再滞留报告（落盘即入库）、其它 spec 在途 staged 草案未被吞、二次放行提交数不增（幂等）（出处 core/verify_report.py:764-843，规格 Scenario「报告落盘后工作区不再滞留」「提交范围严格单文件」「重复放行不重复告警」）",
+    "depends_on": [
+      "commit-on-write-deliverables-in-place"
+    ],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -",
+        "stdin": "import json, shutil, subprocess, sys, tempfile\nfrom pathlib import Path\nsys.path.insert(0, \".\")\nfrom core.verify_report import ensure_verification_report\n\nroot = Path(tempfile.mkdtemp(prefix=\"vr-live-\"))\ndef git(*a):\n    return subprocess.run([\"git\", \"-C\", str(root), *a], capture_output=True, text=True)\ngit(\"init\", \"-q\")\ngit(\"config\", \"user.email\", \"t@example.com\")\ngit(\"config\", \"user.name\", \"t\")\ngit(\"config\", \"commit.gpgsign\", \"false\")\n(root / \"README.md\").write_text(\"r\\n\", encoding=\"utf-8\")\ngit(\"add\", \"--\", \"README.md\")\ngit(\"commit\", \"-q\", \"-m\", \"init\")\nother = root / \"spec\" / \"changes\" / \"other-wip-spec\"\nother.mkdir(parents=True)\n(other / \"tasks.md\").write_text(\"WIP\\n\", encoding=\"utf-8\")\ngit(\"add\", \"--\", \"spec/changes/other-wip-spec/tasks.md\")\n\nprog = root / \".fenix\" / \"verify-progress\" / \"live-repro-spec\"\nprog.mkdir(parents=True)\nshutil.copy(\"tests/fixtures/v2-shell-hash-router-run-result.json\", prog / \".fenix-run-result.json\")\nshutil.copy(\"tests/fixtures/v2-shell-hash-router-report.json\", prog / \"report.json\")\n\nres = ensure_verification_report(root, \"live-repro-spec\")\nrp = root / \"spec\" / \"changes\" / \"live-repro-spec\" / \"verification-report.md\"\nsubject = git(\"log\", \"-1\", \"--format=%s\").stdout.strip()\nshow = git(\"show\", \"HEAD\", \"--name-only\", \"--format=\")\nfiles = show.stdout.split() if show.returncode == 0 else git(\"diff-tree\", \"--no-commit-id\", \"--name-only\", \"-r\", \"HEAD\").stdout.split()\nstatus = git(\"status\", \"--porcelain\").stdout\nc1 = git(\"rev-list\", \"--count\", \"HEAD\").stdout.strip()\nensure_verification_report(root, \"live-repro-spec\")\nc2 = git(\"rev-list\", \"--count\", \"HEAD\").stdout.strip()\nprint(json.dumps({\n    \"ok\": bool(res.get(\"ok\")),\n    \"action\": res.get(\"action\"),\n    \"report_exists\": rp.exists(),\n    \"subject\": subject,\n    \"committed_files\": files,\n    \"other_staged_intact\": \"spec/changes/other-wip-spec/tasks.md\" in status,\n    \"status_has_report\": \"verification-report.md\" in status,\n    \"commit_count_stable\": c1 == c2,\n}, ensure_ascii=False))\n",
+        "as": "live"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code"
+      },
+      {
+        "type": "json_output",
+        "step": "live",
+        "path": "ok",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "live",
+        "path": "action",
+        "expected": "synthesized"
+      },
+      {
+        "type": "json_output",
+        "step": "live",
+        "path": "report_exists",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "live",
+        "path": "subject",
+        "expected": "[fenix] live-repro-spec: verification-report 入库"
+      },
+      {
+        "type": "json_output",
+        "step": "live",
+        "path": "committed_files[0]",
+        "expected": "spec/changes/live-repro-spec/verification-report.md"
+      },
+      {
+        "type": "json_output",
+        "step": "live",
+        "path": "status_has_report",
+        "expected": false
+      },
+      {
+        "type": "json_output",
+        "step": "live",
+        "path": "other_staged_intact",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "live",
+        "path": "commit_count_stable",
+        "expected": true
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "commit-on-write-git-failure-only-warning",
+    "kind": "cli",
+    "description": "git 异常不阻塞验证链：index.lock 被并发占用（add 失败）与提交身份缺失（commit 失败）两类非零退出均只落一条 WARNING、ensure_verification_report 仍按写盘成功返回（ok=true）、报告文件保留在磁盘、验证主流程继续（出处 core/verify_report.py:799-844 失败语义，规格 Scenario「提交失败降级为告警」）",
+    "depends_on": [
+      "commit-on-write-deliverables-in-place"
+    ],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest \"tests/test_verification_report_commit.py::TestGitFailureDegradation\" -v --tb=short",
+        "as": "degrade"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code"
+      },
+      {
+        "type": "output_match",
+        "expected": "2 passed"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_git_add_lock_conflict_only_warning PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_git_commit_failure_only_warning PASSED"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "commit-on-write-pathspec-strict-single-file",
+    "kind": "cli",
+    "description": "提交范围严格单文件：其它 spec 的在途 staged 草案与已跟踪文件的未暂存修改在场时触发报告入库，提交仅含本报告文件，无关内容原样保留（staged 保持 staged、修改保持未暂存）——禁整目录 add 的防线实证（出处 tests/test_verification_report_commit.py:203-223，规格 Scenario「提交范围严格单文件」）",
+    "depends_on": [
+      "commit-on-write-deliverables-in-place"
+    ],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest \"tests/test_verification_report_commit.py::TestPathspecPrecision\" -v --tb=short",
+        "as": "pathspec"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code"
+      },
+      {
+        "type": "output_match",
+        "expected": "1 passed"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_commit_does_not_include_other_files PASSED"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "commit-on-write-idempotent-silent-skip",
+    "kind": "cli",
+    "description": "重复放行幂等：报告已入库且内容未再变化时闸门再次放行（第二次 action=present）——无新增提交、全程不落 WARNING（探测式 add 后与 HEAD 比对，不解析 nothing-to-commit 文案；出处 core/verify_report.py:811-823，规格 Scenario「重复放行不重复告警」）",
+    "depends_on": [
+      "commit-on-write-deliverables-in-place"
+    ],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest \"tests/test_verification_report_commit.py::TestIdempotentSilentSkip\" -v --tb=short",
+        "as": "idem"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code"
+      },
+      {
+        "type": "output_match",
+        "expected": "1 passed"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_repeated_gate_no_new_commit_no_warning PASSED"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "commit-on-write-non-git-silent-skip",
+    "kind": "cli",
+    "description": "空态/不适用分支：被管项目无 git 仓库（git rev-parse 非工作树）时入库机制静默跳过——报告照常合成落盘、放行 ok=true、不落任何 WARNING（出处 core/verify_report.py:788-798 非 git 探测，tests/test_verification_report_commit.py:244-265）",
+    "depends_on": [
+      "commit-on-write-deliverables-in-place"
+    ],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest \"tests/test_verification_report_commit.py::TestNonGitProjectSilentSkip\" -v --tb=short",
+        "as": "nongit"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code"
+      },
+      {
+        "type": "output_match",
+        "expected": "1 passed"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_gate_skips_commit_silently_without_git_repo PASSED"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "commit-on-write-regression-report-gate",
+    "kind": "cli",
+    "description": "回归点：既有验证报告闸门测试 test_verify_report_gate.py 全部 18 用例通过——缺失合成、Agent 报告保留、数据不可用阻断、报告可解析、残留重合成等既有两路行为不变（出处 tests/test_verify_report_gate.py:88-432，tasks 2.2 回归要求）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_verify_report_gate.py -q --tb=line",
+        "as": "gate"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code"
+      },
+      {
+        "type": "output_match",
+        "expected": "18 passed"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "commit-on-write-content-approval-untouched",
+    "kind": "cli",
+    "description": "内容认可红线：入库动作不触碰 spec_has_content 判定——spec_integrity.py 中 verification-report.md 仍为「已交付未落盘」分类凭据常量、不进认可名单（出处 core/pm_engine/spec_integrity.py:69-84），tests/test_spec_content_integrity.py 全部 43 用例回归通过（出处 tests/test_spec_content_integrity.py:1）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_spec_content_integrity.py -q --tb=line",
+        "as": "content"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code"
+      },
+      {
+        "type": "output_match",
+        "expected": "43 passed"
+      },
+      {
+        "type": "file_content",
+        "path": "core/pm_engine/spec_integrity.py",
+        "expected": "_DELIVERED_REPORT_FILENAME = \"verification-report.md\""
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  }
+]

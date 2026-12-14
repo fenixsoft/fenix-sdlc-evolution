@@ -1,0 +1,122 @@
+{
+  "spec": "add-cost-observability",
+  "group": "R",
+  "patient": "18828cc9b4c9be5bb4fcfbb63bdc0c64e0c79ac1",
+  "expected_pass": [
+    "v1-token-card-visible",
+    "v1-token-card-empty-zero",
+    "v1-cost-unavailable-when-gateway-no-cost",
+    "v1-cost-shown-when-gateway-returns-cost",
+    "v1-detail-reload-token-card-stable",
+    "v1-config-budget-default-and-hint",
+    "v1-config-budget-zero-input",
+    "v1-config-budget-out-of-range-save-blocked",
+    "v1-config-budget-save-success",
+    "v2-token-card-visible",
+    "v2-config-budget-input"
+  ],
+  "valid_ids": [
+    "v1-token-card-visible",
+    "v1-token-card-empty-zero",
+    "v1-cost-unavailable-when-gateway-no-cost",
+    "v1-cost-shown-when-gateway-returns-cost",
+    "v1-detail-reload-token-card-stable",
+    "v1-config-budget-default-and-hint",
+    "v1-config-budget-zero-input",
+    "v1-config-budget-out-of-range-save-blocked",
+    "v1-config-budget-save-success",
+    "v2-token-card-visible",
+    "v2-config-budget-input"
+  ],
+  "inferred_all_pass": false,
+  "ruler_valid": true,
+  "final_report_status_by_id": {
+    "v1-token-card-visible": "pass",
+    "v1-token-card-empty-zero": "pass",
+    "v1-cost-unavailable-when-gateway-no-cost": "pass",
+    "v1-cost-shown-when-gateway-returns-cost": "pass",
+    "v1-detail-reload-token-card-stable": "pass",
+    "v1-config-budget-default-and-hint": "pass",
+    "v1-config-budget-zero-input": "pass",
+    "v1-config-budget-out-of-range-save-blocked": "pass",
+    "v1-config-budget-save-success": "pass",
+    "v2-token-card-visible": "pass",
+    "v2-config-budget-input": "pass"
+  },
+  "final_report_mtime": "2026-08-30T14:40:32",
+  "archived_md_conclusion": "fail",
+  "validation_errors": [],
+  "normalization_notes": [
+    {
+      "id": "v1-token-card-visible",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v1-token-card-empty-zero",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v1-cost-unavailable-when-gateway-no-cost",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v1-cost-shown-when-gateway-returns-cost",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v1-detail-reload-token-card-stable",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v1-config-budget-default-and-hint",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v1-config-budget-zero-input",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v1-config-budget-out-of-range-save-blocked",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v1-config-budget-save-success",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v2-token-card-visible",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v2-config-budget-input",
+      "notes": [
+        "kind inferred: web"
+      ]
+    }
+  ],
+  "source": {
+    "progress_dir": "/root/fenixd/.fenix/verify-progress/add-cost-observability",
+    "test_scenarios_sha256": "e3f58d17610dac3c9b6f1ada0bc05a64842953878d7f82eba496feccede9fc78"
+  },
+  "frozen_at": "2026-12-14T07:02:05Z"
+}

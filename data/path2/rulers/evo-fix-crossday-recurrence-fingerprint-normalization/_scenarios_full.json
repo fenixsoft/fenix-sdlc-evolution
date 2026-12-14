@@ -1,0 +1,467 @@
+[
+  {
+    "id": "fp-normalize-decimal-unit-same-fingerprint",
+    "kind": "cli",
+    "description": "指纹归一化补「数字.数字+单位字母」形态：仅延迟数值不同（23.4s vs 5.3s）的同形死亡行归一化后指纹相等，归一化结果不再残留小数尾数（core/admin_monitor.py:561-585）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "probe",
+        "command": "mkdir -p .history/tmp && python3 - <<'PY'\nimport json, sys, time, shutil\nfrom pathlib import Path\nfrom datetime import datetime, timezone\nsys.path.insert(0, \".\")\nfrom core.admin_monitor import AdminMonitor, _error_fingerprint, _normalize_error_message\n\nclass FakeLogger:\n    def __getattr__(self, name): return lambda *a, **k: None\n\nCFG = {\"agents\": {\"run_timeout_seconds\": 9600}}\n\ndef write_log(root, entries, comp=\"pm_engine\", level=\"ERROR\"):\n    lines = [json.dumps({\"level\": level, \"timestamp\": datetime.fromtimestamp(ts, tz=timezone.utc).isoformat(), \"component\": comp, \"message\": m}, ensure_ascii=False) for m, ts in entries]\n    p = root / \".fenix\" / \"logs\" / \"fenixd.log\"\n    p.parent.mkdir(parents=True, exist_ok=True)\n    p.write_text(\"\\n\".join(lines) + \"\\n\", encoding=\"utf-8\")\n    return p\n\ndef monitor(root):\n    return AdminMonitor(CFG, None, str(root), FakeLogger())\n\nROOT = Path(\".history/tmp/fpnorm-fp-eq\")\nif ROOT.exists(): shutil.rmtree(ROOT)\n(ROOT / \".fenix\" / \"logs\").mkdir(parents=True)\n\nm1 = \"code-fix run killed: api_timeout=true after 23.4s (exit 1)\"\nm2 = \"code-fix run killed: api_timeout=true after 5.3s (exit 1)\"\nm3 = \"code-fix run killed: api_timeout=false cannot reach API server (exit 1)\"\nn1 = _normalize_error_message(m1)\nn2 = _normalize_error_message(m2)\nfp1 = _error_fingerprint(\"pm_engine\", m1)\nfp2 = _error_fingerprint(\"pm_engine\", m2)\nfp3 = _error_fingerprint(\"pm_engine\", m3)\nprint(json.dumps({\n    \"same_fp\": fp1 == fp2,\n    \"norms_equal\": n1 == n2,\n    \"no_decimal_residue\": (\"23.4\" not in n1 and \"5.3\" not in n2 and \".4\" not in n1 and \".3\" not in n2),\n    \"diff_root_cause_fp_differs\": fp1 != fp3,\n}, ensure_ascii=False))\n\nPY",
+        "description": "构造仅延迟数值不同的两行死亡 ERROR 文本，比对归一化结果与指纹"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "probe",
+        "expected": 0,
+        "label": "探针脚本零退出"
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "same_fp",
+        "expected": true,
+        "label": "仅延迟数值不同的同形行指纹相等"
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "norms_equal",
+        "expected": true,
+        "label": "归一化消息整体相等"
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "no_decimal_residue",
+        "expected": true,
+        "label": "归一化结果不残留小数尾数"
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "diff_root_cause_fp_differs",
+        "expected": true,
+        "label": "非数值差异仍产出不同指纹"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "fp-distinct-rootcauses-stay-distinct",
+    "kind": "cli",
+    "description": "数值外的真实差异仍区分：非延迟数值部分不同（不同根因/不同组件）的行指纹不同不误聚；既有 ISO 时间戳归一化行为不回退（core/admin_monitor.py:564-576）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "probe",
+        "command": "mkdir -p .history/tmp && python3 - <<'PY'\nimport json, sys, time, shutil\nfrom pathlib import Path\nfrom datetime import datetime, timezone\nsys.path.insert(0, \".\")\nfrom core.admin_monitor import AdminMonitor, _error_fingerprint, _normalize_error_message\n\nclass FakeLogger:\n    def __getattr__(self, name): return lambda *a, **k: None\n\nCFG = {\"agents\": {\"run_timeout_seconds\": 9600}}\n\ndef write_log(root, entries, comp=\"pm_engine\", level=\"ERROR\"):\n    lines = [json.dumps({\"level\": level, \"timestamp\": datetime.fromtimestamp(ts, tz=timezone.utc).isoformat(), \"component\": comp, \"message\": m}, ensure_ascii=False) for m, ts in entries]\n    p = root / \".fenix\" / \"logs\" / \"fenixd.log\"\n    p.parent.mkdir(parents=True, exist_ok=True)\n    p.write_text(\"\\n\".join(lines) + \"\\n\", encoding=\"utf-8\")\n    return p\n\ndef monitor(root):\n    return AdminMonitor(CFG, None, str(root), FakeLogger())\n\nROOT = Path(\".history/tmp/fpnorm-distinct\")\nif ROOT.exists(): shutil.rmtree(ROOT)\n(ROOT / \".fenix\" / \"logs\").mkdir(parents=True)\n\na1 = \"code-fix run killed: API Error (ENOTFOUND) after 23.4s (exit 1)\"\na2 = \"code-fix run killed: API Error (ECONNRESET) after 23.4s (exit 1)\"\nt1 = \"deploy failed at 2026-10-02T20:31:04Z cannot reach API server\"\nt2 = \"deploy failed at 2026-10-03T20:31:04Z cannot reach API server\"\nprint(json.dumps({\n    \"root_cause_fp_differs\": _error_fingerprint(\"pm_engine\", a1) != _error_fingerprint(\"pm_engine\", a2),\n    \"component_fp_differs\": _error_fingerprint(\"pm_engine\", a1) != _error_fingerprint(\"code_review\", a1),\n    \"iso_ts_still_normalized\": _error_fingerprint(\"pm_engine\", t1) == _error_fingerprint(\"pm_engine\", t2),\n}, ensure_ascii=False))\n\nPY",
+        "description": "构造根因/组件/时间戳维度差异样本，断言指纹区分度与既有归一化保形"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "probe",
+        "expected": 0,
+        "label": "探针脚本零退出"
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "root_cause_fp_differs",
+        "expected": true,
+        "label": "不同根因文本指纹不同"
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "component_fp_differs",
+        "expected": true,
+        "label": "不同组件指纹不同"
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "iso_ts_still_normalized",
+        "expected": true,
+        "label": "既有 ISO 时间戳归一化不回退"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "crossday-same-shape-escalates-via-normalized-fp",
+    "kind": "cli",
+    "description": "两夜同刻死亡判为同签名（端到端）：两行仅延迟数值不同（23.4s/5.3s）入 fenixd.log 昨日/今日同刻，_detect_daemon_errors 产出 1 条含「跨日同刻复发」的升级信号（core/admin_monitor.py:3033,3081）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "probe",
+        "command": "mkdir -p .history/tmp && python3 - <<'PY'\nimport json, sys, time, shutil\nfrom pathlib import Path\nfrom datetime import datetime, timezone\nsys.path.insert(0, \".\")\nfrom core.admin_monitor import AdminMonitor, _error_fingerprint, _normalize_error_message\n\nclass FakeLogger:\n    def __getattr__(self, name): return lambda *a, **k: None\n\nCFG = {\"agents\": {\"run_timeout_seconds\": 9600}}\n\ndef write_log(root, entries, comp=\"pm_engine\", level=\"ERROR\"):\n    lines = [json.dumps({\"level\": level, \"timestamp\": datetime.fromtimestamp(ts, tz=timezone.utc).isoformat(), \"component\": comp, \"message\": m}, ensure_ascii=False) for m, ts in entries]\n    p = root / \".fenix\" / \"logs\" / \"fenixd.log\"\n    p.parent.mkdir(parents=True, exist_ok=True)\n    p.write_text(\"\\n\".join(lines) + \"\\n\", encoding=\"utf-8\")\n    return p\n\ndef monitor(root):\n    return AdminMonitor(CFG, None, str(root), FakeLogger())\n\nROOT = Path(\".history/tmp/fpnorm-crossday-e2e\")\nif ROOT.exists(): shutil.rmtree(ROOT)\n(ROOT / \".fenix\" / \"logs\").mkdir(parents=True)\n\nnow = time.time()\nm1 = \"code-fix run killed: api_timeout=true after 23.4s (exit 1)\"\nm2 = \"code-fix run killed: api_timeout=true after 5.3s (exit 1)\"\nwrite_log(ROOT, [(m1, now - 86400 + 30), (m2, now - 60)])\nmon = monitor(ROOT)\nsigs = mon._detect_daemon_errors(now)\nfp_expect = _error_fingerprint(\"pm_engine\", m1)\nprint(json.dumps({\n    \"signal_count\": len(sigs),\n    \"desc_has_marker\": bool(sigs) and (\"跨日同刻复发\" in sigs[0][\"description\"]),\n    \"fp_normalized_match\": bool(sigs) and (sigs[0][\"_fp\"] == fp_expect),\n}, ensure_ascii=False))\n\nPY",
+        "description": "写入仅延迟数值不同的两夜同刻死亡行并跑 daemon_errors 聚合判定"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "probe",
+        "expected": 0,
+        "label": "探针脚本零退出"
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "signal_count",
+        "expected": 1,
+        "label": "恰产出 1 条跨日升级信号"
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "desc_has_marker",
+        "expected": true,
+        "label": "信号文案含「跨日同刻复发」"
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "fp_normalized_match",
+        "expected": true,
+        "label": "信号指纹即归一化后指纹"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "fp-memory-persists-across-restart",
+    "kind": "cli",
+    "description": "跨日指纹记忆跨重启存活：进程1 记账失败时刻（无升级），日志旧条目清除后由全新进程（模拟 daemon 重启）的新实例从持久化记忆比对出 24h 同刻复发并升级（core/admin_monitor.py:3081-3129, spec D2）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "seed",
+        "command": "mkdir -p .history/tmp && python3 - <<'PY'\nimport json, sys, time, shutil\nfrom pathlib import Path\nfrom datetime import datetime, timezone\nsys.path.insert(0, \".\")\nfrom core.admin_monitor import AdminMonitor, _error_fingerprint, _normalize_error_message\n\nclass FakeLogger:\n    def __getattr__(self, name): return lambda *a, **k: None\n\nCFG = {\"agents\": {\"run_timeout_seconds\": 9600}}\n\ndef write_log(root, entries, comp=\"pm_engine\", level=\"ERROR\"):\n    lines = [json.dumps({\"level\": level, \"timestamp\": datetime.fromtimestamp(ts, tz=timezone.utc).isoformat(), \"component\": comp, \"message\": m}, ensure_ascii=False) for m, ts in entries]\n    p = root / \".fenix\" / \"logs\" / \"fenixd.log\"\n    p.parent.mkdir(parents=True, exist_ok=True)\n    p.write_text(\"\\n\".join(lines) + \"\\n\", encoding=\"utf-8\")\n    return p\n\ndef monitor(root):\n    return AdminMonitor(CFG, None, str(root), FakeLogger())\n\nROOT = Path(\".history/tmp/fpmem-restart\")\nif ROOT.exists(): shutil.rmtree(ROOT)\n(ROOT / \".fenix\" / \"logs\").mkdir(parents=True)\n\nnow = time.time()\nseed_ts = now - 60\nwrite_log(ROOT, [(\"gateway window failure: api_timeout (exit 1)\", seed_ts)])\nmon = monitor(ROOT)\nsigs = mon._detect_daemon_errors(now)\nprint(json.dumps({\"seed_signal_count\": len(sigs)}, ensure_ascii=False))\n\nPY",
+        "description": "进程1：单条失败记账（无升级），指纹记忆应落持久化状态文件"
+      },
+      {
+        "action": "run",
+        "as": "reload",
+        "command": "mkdir -p .history/tmp && python3 - <<'PY'\nimport json, sys, time, shutil\nfrom pathlib import Path\nfrom datetime import datetime, timezone\nsys.path.insert(0, \".\")\nfrom core.admin_monitor import AdminMonitor, _error_fingerprint, _normalize_error_message\n\nclass FakeLogger:\n    def __getattr__(self, name): return lambda *a, **k: None\n\nCFG = {\"agents\": {\"run_timeout_seconds\": 9600}}\n\ndef write_log(root, entries, comp=\"pm_engine\", level=\"ERROR\"):\n    lines = [json.dumps({\"level\": level, \"timestamp\": datetime.fromtimestamp(ts, tz=timezone.utc).isoformat(), \"component\": comp, \"message\": m}, ensure_ascii=False) for m, ts in entries]\n    p = root / \".fenix\" / \"logs\" / \"fenixd.log\"\n    p.parent.mkdir(parents=True, exist_ok=True)\n    p.write_text(\"\\n\".join(lines) + \"\\n\", encoding=\"utf-8\")\n    return p\n\ndef monitor(root):\n    return AdminMonitor(CFG, None, str(root), FakeLogger())\n\nROOT = Path(\".history/tmp/fpmem-restart\")\n\nseed_ts = time.time() - 60\nnew_ts = seed_ts + 86400\ndetect_at = new_ts + 60\nwrite_log(ROOT, [(\"gateway window failure: api_timeout (exit 1)\", new_ts)])\nmon2 = monitor(ROOT)\nsigs = mon2._detect_daemon_errors(detect_at)\nprint(json.dumps({\n    \"crossday_hit\": len(sigs) == 1,\n    \"signal_count\": len(sigs),\n    \"desc_has_marker\": bool(sigs) and (\"跨日同刻复发\" in sigs[0][\"description\"]),\n}, ensure_ascii=False))\n\nPY",
+        "description": "进程2（全新进程模拟重启）：日志仅含新失败条目，跨日命中只能来自持久化记忆加载"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "seed",
+        "expected": 0,
+        "label": "种子进程零退出"
+      },
+      {
+        "type": "json_output",
+        "step": "seed",
+        "path": "seed_signal_count",
+        "expected": 0,
+        "label": "种子扫描单条失败不升级（噪音清洁）"
+      },
+      {
+        "type": "exit_code",
+        "step": "reload",
+        "expected": 0,
+        "label": "重启进程零退出"
+      },
+      {
+        "type": "json_output",
+        "step": "reload",
+        "path": "crossday_hit",
+        "expected": true,
+        "label": "重启后仍比对到前夜记忆并命中跨日复发"
+      },
+      {
+        "type": "json_output",
+        "step": "reload",
+        "path": "signal_count",
+        "expected": 1,
+        "label": "恰产出 1 条跨日升级信号"
+      },
+      {
+        "type": "json_output",
+        "step": "reload",
+        "path": "desc_has_marker",
+        "expected": true,
+        "label": "信号文案含「跨日同刻复发」"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "fp-fallback-retrieval-beyond-256kb-tail",
+    "kind": "cli",
+    "description": "无持久化记忆时回退对账覆盖 ≥24h：同签名旧条目落在 256KB 尾读窗之外（中间隔数百 KB INFO 填充），定向检索仍能命中并触发跨日升级，不受 _TAIL_ERROR_READ_BYTES 限制（core/admin_monitor.py:3257, spec D3）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "probe",
+        "command": "mkdir -p .history/tmp && python3 - <<'PY'\nimport json, sys, time, shutil\nfrom pathlib import Path\nfrom datetime import datetime, timezone\nsys.path.insert(0, \".\")\nfrom core.admin_monitor import AdminMonitor, _error_fingerprint, _normalize_error_message\n\nclass FakeLogger:\n    def __getattr__(self, name): return lambda *a, **k: None\n\nCFG = {\"agents\": {\"run_timeout_seconds\": 9600}}\n\ndef write_log(root, entries, comp=\"pm_engine\", level=\"ERROR\"):\n    lines = [json.dumps({\"level\": level, \"timestamp\": datetime.fromtimestamp(ts, tz=timezone.utc).isoformat(), \"component\": comp, \"message\": m}, ensure_ascii=False) for m, ts in entries]\n    p = root / \".fenix\" / \"logs\" / \"fenixd.log\"\n    p.parent.mkdir(parents=True, exist_ok=True)\n    p.write_text(\"\\n\".join(lines) + \"\\n\", encoding=\"utf-8\")\n    return p\n\ndef monitor(root):\n    return AdminMonitor(CFG, None, str(root), FakeLogger())\n\nROOT = Path(\".history/tmp/fpfallback-tail\")\nif ROOT.exists(): shutil.rmtree(ROOT)\n(ROOT / \".fenix\" / \"logs\").mkdir(parents=True)\n\nnow = time.time()\nmsg = \"gateway window failure: api_timeout (exit 1)\"\nfiller = [(\"heartbeat filler line %d padding padding padding\" % i, now - 43200 + i) for i in range(4000)]\nwrite_log(ROOT, [(msg, now - 86400 + 30)])\nlog_path = ROOT / \".fenix\" / \"logs\" / \"fenixd.log\"\nwith log_path.open(\"a\", encoding=\"utf-8\") as f:\n    for fm, fts in filler:\n        f.write(json.dumps({\"level\": \"INFO\", \"timestamp\": datetime.fromtimestamp(fts, tz=timezone.utc).isoformat(), \"component\": \"pm_engine\", \"message\": fm}, ensure_ascii=False) + \"\\n\")\n    f.write(json.dumps({\"level\": \"ERROR\", \"timestamp\": datetime.fromtimestamp(now - 60, tz=timezone.utc).isoformat(), \"component\": \"pm_engine\", \"message\": msg}, ensure_ascii=False) + \"\\n\")\nsize = log_path.stat().st_size\nmon = monitor(ROOT)\nsigs = mon._detect_daemon_errors(now)\nprint(json.dumps({\n    \"log_over_tail_window\": size > 300 * 1024,\n    \"crossday_hit\": len(sigs) == 1,\n    \"signal_count\": len(sigs),\n    \"desc_has_marker\": bool(sigs) and (\"跨日同刻复发\" in sigs[0][\"description\"]),\n}, ensure_ascii=False))\n\nPY",
+        "description": "旧 ERROR 条目垫在 256KB 尾窗之外（中间 4000 行 INFO），无持久化记忆时验证回退检索窗"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "probe",
+        "expected": 0,
+        "label": "探针脚本零退出"
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "log_over_tail_window",
+        "expected": true,
+        "label": "旧条目确在 256KB 尾读窗之外"
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "crossday_hit",
+        "expected": true,
+        "label": "定向检索命中 24h 前同签名条目"
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "signal_count",
+        "expected": 1,
+        "label": "恰产出 1 条跨日升级信号"
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "desc_has_marker",
+        "expected": true,
+        "label": "信号文案含「跨日同刻复发」"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "fp-corrupt-memory-degrades-to-log-fallback",
+    "kind": "cli",
+    "description": "持久化记忆文件损坏时降级安全：种子扫描落记忆后破坏状态文件，全新实例加载失败不抛错、降级到日志回退路径仍检出跨日同刻连发，主扫描不中断（spec R2 场景 2 / D2）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "seed_corrupt",
+        "command": "mkdir -p .history/tmp && python3 - <<'PY'\nimport json, sys, time, shutil\nfrom pathlib import Path\nfrom datetime import datetime, timezone\nsys.path.insert(0, \".\")\nfrom core.admin_monitor import AdminMonitor, _error_fingerprint, _normalize_error_message\n\nclass FakeLogger:\n    def __getattr__(self, name): return lambda *a, **k: None\n\nCFG = {\"agents\": {\"run_timeout_seconds\": 9600}}\n\ndef write_log(root, entries, comp=\"pm_engine\", level=\"ERROR\"):\n    lines = [json.dumps({\"level\": level, \"timestamp\": datetime.fromtimestamp(ts, tz=timezone.utc).isoformat(), \"component\": comp, \"message\": m}, ensure_ascii=False) for m, ts in entries]\n    p = root / \".fenix\" / \"logs\" / \"fenixd.log\"\n    p.parent.mkdir(parents=True, exist_ok=True)\n    p.write_text(\"\\n\".join(lines) + \"\\n\", encoding=\"utf-8\")\n    return p\n\ndef monitor(root):\n    return AdminMonitor(CFG, None, str(root), FakeLogger())\n\nROOT = Path(\".history/tmp/fpcorrupt-degrade\")\nif ROOT.exists(): shutil.rmtree(ROOT)\n(ROOT / \".fenix\" / \"logs\").mkdir(parents=True)\n\nnow = time.time()\nmsg = \"gateway window failure: api_timeout (exit 1)\"\nwrite_log(ROOT, [(msg, now - 86400 + 30), (msg, now - 60)])\nmon = monitor(ROOT)\nsnapshot = {str(p.relative_to(ROOT)): p.read_bytes() for p in ROOT.rglob(\"*\") if p.is_file() and p.name != \"fenixd.log\"}\nsigs = mon._detect_daemon_errors(now)\nchanged = []\nfor p in sorted(ROOT.rglob(\"*\")):\n    if not p.is_file() or p.name == \"fenixd.log\":\n        continue\n    rel = str(p.relative_to(ROOT))\n    if rel not in snapshot or snapshot[rel] != p.read_bytes():\n        changed.append(rel)\nfor rel in changed:\n    (ROOT / rel).write_bytes(b'{\"corrupted-memory-file\": not-valid-json')\nprint(json.dumps({\n    \"seed_signal_count\": len(sigs),\n    \"corrupted_ok\": len(changed) >= 1,\n    \"corrupted_files\": changed[:5],\n}, ensure_ascii=False))\n\nPY",
+        "description": "种子扫描产出跨日升级并落持久化记忆，随后把扫描期间新增/变更的状态文件全部破坏"
+      },
+      {
+        "action": "run",
+        "as": "degraded_reload",
+        "command": "mkdir -p .history/tmp && python3 - <<'PY'\nimport json, sys, time, shutil\nfrom pathlib import Path\nfrom datetime import datetime, timezone\nsys.path.insert(0, \".\")\nfrom core.admin_monitor import AdminMonitor, _error_fingerprint, _normalize_error_message\n\nclass FakeLogger:\n    def __getattr__(self, name): return lambda *a, **k: None\n\nCFG = {\"agents\": {\"run_timeout_seconds\": 9600}}\n\ndef write_log(root, entries, comp=\"pm_engine\", level=\"ERROR\"):\n    lines = [json.dumps({\"level\": level, \"timestamp\": datetime.fromtimestamp(ts, tz=timezone.utc).isoformat(), \"component\": comp, \"message\": m}, ensure_ascii=False) for m, ts in entries]\n    p = root / \".fenix\" / \"logs\" / \"fenixd.log\"\n    p.parent.mkdir(parents=True, exist_ok=True)\n    p.write_text(\"\\n\".join(lines) + \"\\n\", encoding=\"utf-8\")\n    return p\n\ndef monitor(root):\n    return AdminMonitor(CFG, None, str(root), FakeLogger())\n\nROOT = Path(\".history/tmp/fpcorrupt-degrade\")\n\nmsg = \"gateway window failure: api_timeout (exit 1)\"\ndetect_at = time.time()\nwrite_log(ROOT, [(msg, detect_at - 86400 + 30), (msg, detect_at - 60)])\nmon2 = monitor(ROOT)\nsigs = mon2._detect_daemon_errors(detect_at)\nprint(json.dumps({\n    \"crossday_hit\": len(sigs) == 1,\n    \"signal_count\": len(sigs),\n    \"desc_has_marker\": bool(sigs) and (\"跨日同刻复发\" in sigs[0][\"description\"]),\n}, ensure_ascii=False))\n\nPY",
+        "description": "全新实例加载损坏记忆不得抛错，降级日志回退路径仍须检出跨日同刻连发"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "seed_corrupt",
+        "expected": 0,
+        "label": "种子进程零退出"
+      },
+      {
+        "type": "json_output",
+        "step": "seed_corrupt",
+        "path": "seed_signal_count",
+        "expected": 1,
+        "label": "种子扫描经日志回退命中跨日复发"
+      },
+      {
+        "type": "json_output",
+        "step": "seed_corrupt",
+        "path": "corrupted_ok",
+        "expected": true,
+        "label": "持久化记忆状态文件在案且已被破坏"
+      },
+      {
+        "type": "exit_code",
+        "step": "degraded_reload",
+        "expected": 0,
+        "label": "降级实例零退出（主扫描不抛错）"
+      },
+      {
+        "type": "json_output",
+        "step": "degraded_reload",
+        "path": "crossday_hit",
+        "expected": true,
+        "label": "记忆损坏时经日志回退仍检出跨日连发"
+      },
+      {
+        "type": "json_output",
+        "step": "degraded_reload",
+        "path": "desc_has_marker",
+        "expected": true,
+        "label": "降级路径信号文案含「跨日同刻复发」"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "crossday-escalation-read-only-no-autoaction",
+    "kind": "cli",
+    "description": "聚合告警不驱动动作：跨日升级触发前后项目树快照对比，除观测私有记忆状态文件（.fenix 顶层）外无任何重派/熔断/冷却痕迹；既有第一维度（10 分钟窗 ≥2 次）判定保形不回退（spec R3 / design D4）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "probe",
+        "command": "mkdir -p .history/tmp && python3 - <<'PY'\nimport json, sys, time, shutil\nfrom pathlib import Path\nfrom datetime import datetime, timezone\nsys.path.insert(0, \".\")\nfrom core.admin_monitor import AdminMonitor, _error_fingerprint, _normalize_error_message\n\nclass FakeLogger:\n    def __getattr__(self, name): return lambda *a, **k: None\n\nCFG = {\"agents\": {\"run_timeout_seconds\": 9600}}\n\ndef write_log(root, entries, comp=\"pm_engine\", level=\"ERROR\"):\n    lines = [json.dumps({\"level\": level, \"timestamp\": datetime.fromtimestamp(ts, tz=timezone.utc).isoformat(), \"component\": comp, \"message\": m}, ensure_ascii=False) for m, ts in entries]\n    p = root / \".fenix\" / \"logs\" / \"fenixd.log\"\n    p.parent.mkdir(parents=True, exist_ok=True)\n    p.write_text(\"\\n\".join(lines) + \"\\n\", encoding=\"utf-8\")\n    return p\n\ndef monitor(root):\n    return AdminMonitor(CFG, None, str(root), FakeLogger())\n\nROOTA = Path(\".history/tmp/fpread-only-a\")\nif ROOTA.exists(): shutil.rmtree(ROOTA)\n(ROOTA / \".fenix\" / \"logs\").mkdir(parents=True)\nROOTB = Path(\".history/tmp/fpread-only-b\")\nif ROOTB.exists(): shutil.rmtree(ROOTB)\n(ROOTB / \".fenix\" / \"logs\").mkdir(parents=True)\n\nfrom core.admin_monitor import DAEMON_ERROR_RESTART_COOLDOWN_MINUTES\nnow = time.time()\nmsg = \"gateway window failure: api_timeout (exit 1)\"\nwrite_log(ROOTA, [(msg, now - 86400 + 30), (msg, now - 60)])\nmonA = monitor(ROOTA)\nbefore = {str(p.relative_to(ROOTA)): p.read_bytes() for p in ROOTA.rglob(\"*\") if p.is_file() and p.name != \"fenixd.log\"}\nsigs = monA._detect_daemon_errors(now)\nescalated = len(sigs) == 1\nmarker = escalated and (\"跨日同刻复发\" in sigs[0][\"description\"])\nchanged = []\nfor p in ROOTA.rglob(\"*\"):\n    if not p.is_file() or p.name == \"fenixd.log\":\n        continue\n    rel = str(p.relative_to(ROOTA))\n    if rel not in before or before[rel] != p.read_bytes():\n        changed.append(rel)\nread_only_ok = escalated and marker and all(c.startswith(\".fenix/\") and c.count(\"/\") == 1 for c in changed)\nm_plain = \"ordinary repeated failure (attempt 1)\"\nmonB = monitor(ROOTB)\nmonB._started_at = now - (DAEMON_ERROR_RESTART_COOLDOWN_MINUTES + 5) * 60\nwrite_log(ROOTB, [(m_plain, now - 60), (m_plain, now - 30)])\nsigsB = monB._detect_daemon_errors(now)\nfirst_dimension_preserved = len(sigsB) == 1 and (\"跨日同刻复发\" not in sigsB[0][\"description\"])\nprint(json.dumps({\n    \"escalated\": escalated,\n    \"marker\": marker,\n    \"read_only_ok\": read_only_ok,\n    \"side_effect_files\": changed[:5],\n    \"first_dimension_preserved\": first_dimension_preserved,\n}, ensure_ascii=False))\n\nPY",
+        "description": "跨日升级前后快照对比项目树变更面；另一项目树验证既有 10 分钟窗第一维度升级不回退"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "probe",
+        "expected": 0,
+        "label": "探针脚本零退出"
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "escalated",
+        "expected": true,
+        "label": "跨日同刻复发升级触发"
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "marker",
+        "expected": true,
+        "label": "升级文案含「跨日同刻复发」"
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "read_only_ok",
+        "expected": true,
+        "label": "升级只新增 .fenix 顶层观测记忆文件，无重派/熔断/冷却痕迹"
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "first_dimension_preserved",
+        "expected": true,
+        "label": "既有第一维度（10 分钟窗 ≥2）升级保形"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "crossday-outside-tolerance-no-false-merge",
+    "kind": "cli",
+    "description": "归一化放宽不破容差闸门：同形行跨日差 24h+10 分钟（超出 ±5 分钟容差）指纹虽相等也不判复发，单次在窗不升级不误聚（core/admin_monitor.py:3104-3119）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "probe",
+        "command": "mkdir -p .history/tmp && python3 - <<'PY'\nimport json, sys, time, shutil\nfrom pathlib import Path\nfrom datetime import datetime, timezone\nsys.path.insert(0, \".\")\nfrom core.admin_monitor import AdminMonitor, _error_fingerprint, _normalize_error_message\n\nclass FakeLogger:\n    def __getattr__(self, name): return lambda *a, **k: None\n\nCFG = {\"agents\": {\"run_timeout_seconds\": 9600}}\n\ndef write_log(root, entries, comp=\"pm_engine\", level=\"ERROR\"):\n    lines = [json.dumps({\"level\": level, \"timestamp\": datetime.fromtimestamp(ts, tz=timezone.utc).isoformat(), \"component\": comp, \"message\": m}, ensure_ascii=False) for m, ts in entries]\n    p = root / \".fenix\" / \"logs\" / \"fenixd.log\"\n    p.parent.mkdir(parents=True, exist_ok=True)\n    p.write_text(\"\\n\".join(lines) + \"\\n\", encoding=\"utf-8\")\n    return p\n\ndef monitor(root):\n    return AdminMonitor(CFG, None, str(root), FakeLogger())\n\nROOT = Path(\".history/tmp/fptolerance-guard\")\nif ROOT.exists(): shutil.rmtree(ROOT)\n(ROOT / \".fenix\" / \"logs\").mkdir(parents=True)\n\nnow = time.time()\nm1 = \"code-fix run killed: api_timeout=true after 23.4s (exit 1)\"\nm2 = \"code-fix run killed: api_timeout=true after 5.3s (exit 1)\"\nwrite_log(ROOT, [(m1, now - 86400 - 600), (m2, now - 60)])\nmon = monitor(ROOT)\nsigs = mon._detect_daemon_errors(now)\nfp_equal = _error_fingerprint(\"pm_engine\", m1) == _error_fingerprint(\"pm_engine\", m2)\nprint(json.dumps({\n    \"signal_count\": len(sigs),\n    \"fp_equal\": fp_equal,\n}, ensure_ascii=False))\n\nPY",
+        "description": "同形行跨日差 24h+10 分钟：指纹应相等（归一化生效）但容差闸门仍拦截升级"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "probe",
+        "expected": 0,
+        "label": "探针脚本零退出"
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "fp_equal",
+        "expected": true,
+        "label": "同形行指纹相等（归一化在本场景生效，守卫不空转）"
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "signal_count",
+        "expected": 0,
+        "label": "超出 ±5 分钟容差不判复发、不升级"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "crossday-regression-existing-suite-green",
+    "kind": "cli",
+    "description": "回归：新增测试文件 tests/test_crossday_recurrence_fingerprint.py 存在且全绿；既有冷却/跨日语义套件 tests/test_codefix_conn_error_cooldown.py 不回退（tasks 3.1/3.2）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "new_tests",
+        "command": "python3 -m pytest tests/test_crossday_recurrence_fingerprint.py -v --tb=short",
+        "description": "运行本 SPEC 新增测试文件"
+      },
+      {
+        "action": "run",
+        "as": "cooldown_suite",
+        "command": "python3 -m pytest tests/test_codefix_conn_error_cooldown.py -v --tb=short",
+        "description": "运行既有冷却/跨日语义套件验证不回退"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "file_exists",
+        "path": "tests/test_crossday_recurrence_fingerprint.py",
+        "label": "新增测试文件已交付"
+      },
+      {
+        "type": "exit_code",
+        "step": "new_tests",
+        "expected": 0,
+        "label": "新增测试全过"
+      },
+      {
+        "type": "output_match",
+        "step": "new_tests",
+        "expected": "passed",
+        "label": "pytest 输出含 passed"
+      },
+      {
+        "type": "exit_code",
+        "step": "cooldown_suite",
+        "expected": 0,
+        "label": "既有冷却套件全过"
+      },
+      {
+        "type": "output_match",
+        "step": "cooldown_suite",
+        "expected": "passed",
+        "label": "既有套件输出含 passed"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  }
+]

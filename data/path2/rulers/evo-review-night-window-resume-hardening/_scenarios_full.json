@@ -1,0 +1,437 @@
+[
+  {
+    "id": "night-defer-suite-max-estimator-green",
+    "kind": "cli",
+    "description": "回归：顺延守卫测试套件全绿（估计器均值改 max 后既有断言同步修正）——跑 tests/test_code_review_night_defer.py 全量 16 例，钉住 test_max_not_mean_upward_trend_defers（10893/12500/5338 样本估计取 12500 判顺延）与 test_partial_samples_take_available_max（不足 3 样本取已有样本 max）两关键例 PASSED。出处：core/admin_monitor.py:2199-2278（_code_review_archive_duration_mean max 化）、tests/test_code_review_night_defer.py:192/216",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_code_review_night_defer.py -v --tb=short",
+        "description": "跑顺延守卫测试套件（-v 输出逐例 PASSED 行）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "16 passed"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_max_not_mean_upward_trend_defers PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_partial_samples_take_available_max PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_recent_limit_takes_last_three_rounds PASSED"
+      }
+    ],
+    "visual_baseline": "night-defer-suite-max-estimator-green_baseline",
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "estimator-takes-max-not-mean-probe",
+    "kind": "cli",
+    "description": "行为探针：_code_review_archive_duration_mean 直调——合成归档样本 10893/12500/5338 秒估计须取 max=12500（而非均值 9577.2，输出不得出现 9577.2）；删至 2 样本（10893/12500）取已有样本 max=12500；零样本返回 None（回退仅判派发时刻落窗）。出处：core/admin_monitor.py:2275-2278（max(samples)）、:2273-2274（空样本 None）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "mkdir -p .history/fenix-verify-probe && cat > .history/fenix-verify-probe/probe_estimator.py <<'FENIX_PROBE_EOF'\n\"\"\"探针：_code_review_archive_duration_mean 取近 3 轮归档 duration_s 最大值（均值改 max）。\"\"\"\nimport json, os, sys, tempfile\nsys.path.insert(0, os.getcwd())\nfrom pathlib import Path\nfrom core.admin_monitor import AdminMonitor\n\n\nclass _L:\n    def info(self, *a):\n        pass\n    def warning(self, *a):\n        pass\n    def error(self, *a):\n        pass\n\n\nroot = Path(tempfile.mkdtemp(prefix=\"probe-est-\"))\narch = root / \".fenix\" / \"runs\" / \"archive\"\narch.mkdir(parents=True)\n# 样本 10893/12500/5338（秒）：均值 9577.2、max 12500\nfor i, dur in enumerate([10893, 12500, 5338]):\n    (arch / f\"code-review-{100 + i}.jsonl\").write_text(\n        json.dumps({\"type\": \"run_metrics\", \"duration_s\": dur}) + \"\\n\", encoding=\"utf-8\")\nmon = AdminMonitor({}, None, str(root), _L())\nfull = mon._code_review_archive_duration_mean()\nprint(f\"PROBE_FULL_SAMPLES_EST={full:.1f}\")\n# 可用样本不足 3：删掉 5338 那份 → 只剩 10893/12500，取 max=12500\n(arch / \"code-review-102.jsonl\").unlink()\npartial = mon._code_review_archive_duration_mean()\nprint(f\"PROBE_PARTIAL_SAMPLES_EST={partial:.1f}\")\n# 零样本：全删 → None（回退仅判派发时刻落窗）\nfor p in arch.glob(\"code-review-*.jsonl\"):\n    p.unlink()\nnone_est = mon._code_review_archive_duration_mean()\nprint(f\"PROBE_NO_SAMPLES_EST={none_est}\")\nFENIX_PROBE_EOF",
+        "description": "落盘行为探针脚本 probe_estimator.py 到 .history（gitignored 临时目录）"
+      },
+      {
+        "action": "run",
+        "command": "PYTHONPATH=. python3 .history/fenix-verify-probe/probe_estimator.py",
+        "description": "直调估计器：全样本/部分样本/零样本三态",
+        "as": "estimator_probe"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "file_exists",
+        "path": ".history/fenix-verify-probe/probe_estimator.py"
+      },
+      {
+        "type": "exit_code",
+        "expected": 0,
+        "step": "estimator_probe"
+      },
+      {
+        "type": "output_match",
+        "step": "estimator_probe",
+        "expected": "PROBE_FULL_SAMPLES_EST=12500.0"
+      },
+      {
+        "type": "output_match",
+        "step": "estimator_probe",
+        "expected": "9577.2",
+        "negate": true
+      },
+      {
+        "type": "output_match",
+        "step": "estimator_probe",
+        "expected": "PROBE_PARTIAL_SAMPLES_EST=12500.0"
+      },
+      {
+        "type": "output_match",
+        "step": "estimator_probe",
+        "expected": "PROBE_NO_SAMPLES_EST=None"
+      }
+    ],
+    "visual_baseline": "estimator-takes-max-not-mean-probe_baseline",
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "night-window-defer-crossing-probe",
+    "kind": "cli",
+    "description": "行为探针：上行趋势下 01:00 派发按 max 估计判穿窗顺延——近 3 轮样本 max=12500s、窗配置 04:15-04:45、派发时刻 01:00:00，预计结束 04:28 落窗 → checkpoint 返回 reason=night_quiet_window_deferred、不派 run、同日防重未写；顺延日志含「实测最大时长」（文案自「实测均时长」同步改）且不含旧文案；对照：样本换 max=5338s（预计结束 02:28 未触及 04:15）→ 正常派发 reason=scheduled。出处：core/admin_monitor.py:1934-1941（顺延分支）、:2340（sample_note 实测最大时长）、:2326-2339（相交判定）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "mkdir -p .history/fenix-verify-probe && cat > .history/fenix-verify-probe/probe_defer.py <<'FENIX_PROBE_EOF'\n\"\"\"探针：上行趋势下 01:00 派发按 max 估计判穿窗顺延 + 「实测最大时长」文案。\"\"\"\nimport json\nimport os\nimport sys\nimport tempfile\nimport time\nsys.path.insert(0, os.getcwd())\nfrom datetime import datetime\nfrom pathlib import Path\nfrom unittest import mock\n\nfrom core.admin_monitor import AdminMonitor\n\n\nclass _L:\n    def __init__(self):\n        self.records = []\n\n    def info(self, tag, msg):\n        self.records.append(f\"INFO {tag} {msg}\")\n\n    def warning(self, tag, msg):\n        self.records.append(f\"WARNING {tag} {msg}\")\n\n    def error(self, tag, msg):\n        self.records.append(f\"ERROR {tag} {msg}\")\n\n\nclass _Runner:\n    _running_agents = {}\n\n    def __init__(self):\n        self.calls = []\n\n    def run_code_review(self, *args, **kwargs):\n        self.calls.append({\"args\": args, \"kwargs\": kwargs})\n        return None\n\n\nrepo = Path(tempfile.mkdtemp(prefix=\"probe-defer-\"))\n(repo / \".fenix\" / \"runs\" / \"archive\").mkdir(parents=True)\nfor i, dur in enumerate([10893, 12500, 5338]):\n    (repo / \".fenix\" / \"runs\" / \"archive\" / f\"code-review-{200 + i}.jsonl\").write_text(\n        json.dumps({\"type\": \"run_metrics\", \"duration_s\": dur}) + \"\\n\", encoding=\"utf-8\")\nlg = _L()\nrunner = _Runner()\nmon = AdminMonitor(\n    {\"admin\": {\n        \"code_review\": {\"enabled\": True},\n        \"self_review\": {\"enabled\": True, \"run_at\": \"00:00\"},\n        \"code_review_fix\": {\"night_quiet_window\": \"04:15-04:45\"},\n    }},\n    None, str(repo), lg, agent_runner=runner, code_review_executor=None)\npatches = [\n    mock.patch(\"core.code_review.compute_window\",\n               return_value=(datetime(2026, 10, 17, 0, 0, 0), \"self_review\")),\n    mock.patch(\"core.code_review.collect_manifest\",\n               return_value=[\"src/a.py\", \"src/b.py\"]),\n    mock.patch(\"core.code_review.read_code_review_state\", return_value={}),\n]\npatches.append(mock.patch(\"core.code_review.save_code_review_state\"))\nsave_mock = patches[-1].start()\nfor p in patches[:-1]:\n    p.start()\n\n\ndef local(h, m, s=0):\n    return time.struct_time((2026, 10, 17, h, m, s, 5, 290, -1))\n\n\n# 01:00:00 派发：max 12500s → 预计结束 04:28 落入 04:15-04:45 → 顺延\nwith mock.patch(\"core.admin_monitor.time.localtime\", return_value=local(1, 0, 0)):\n    r = mon._run_code_review_checkpoint()\nprint(f\"PROBE_DEFER_REASON={r.get('reason')}\")\nprint(f\"PROBE_DEFER_NO_DISPATCH={len(runner.calls) == 0}\")\nprint(f\"PROBE_DEFER_NO_DEDUP_WRITE={save_mock.call_count == 0}\")\ndefer_logs = [x for x in lg.records if \"顺延\" in x]\nprint(f\"PROBE_DEFER_LOG_HAS_MAX_WORDING={any('实测最大时长' in x for x in defer_logs)}\")\nprint(f\"PROBE_DEFER_LOG_HAS_MEAN_WORDING={any('实测均时长' in x for x in defer_logs)}\")\n\n# 对照：样本换成 max=5338s → 01:00+1:28=02:28 未触及 04:15 窗 → 正常派发\nfor p in (repo / \".fenix\" / \"runs\" / \"archive\").glob(\"code-review-*.jsonl\"):\n    p.unlink()\n(repo / \".fenix\" / \"runs\" / \"archive\" / \"code-review-300.jsonl\").write_text(\n    json.dumps({\"type\": \"run_metrics\", \"duration_s\": 5338}) + \"\\n\", encoding=\"utf-8\")\nwith mock.patch(\"core.admin_monitor.time.localtime\", return_value=local(1, 0, 0)):\n    r2 = mon._run_code_review_checkpoint()\nprint(f\"PROBE_SHORT_EST_REASON={r2.get('reason')}\")\nprint(f\"PROBE_SHORT_EST_DISPATCHED={len(runner.calls) == 1}\")\nfor p in patches:\n    p.stop()\nFENIX_PROBE_EOF",
+        "description": "落盘行为探针脚本 probe_defer.py 到 .history（gitignored 临时目录）"
+      },
+      {
+        "action": "run",
+        "command": "PYTHONPATH=. python3 .history/fenix-verify-probe/probe_defer.py",
+        "description": "驱动 checkpoint 穿窗顺延判定与对照派发",
+        "as": "defer_probe"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "file_exists",
+        "path": ".history/fenix-verify-probe/probe_defer.py"
+      },
+      {
+        "type": "exit_code",
+        "expected": 0,
+        "step": "defer_probe"
+      },
+      {
+        "type": "output_match",
+        "step": "defer_probe",
+        "expected": "PROBE_DEFER_REASON=night_quiet_window_deferred"
+      },
+      {
+        "type": "output_match",
+        "step": "defer_probe",
+        "expected": "PROBE_DEFER_NO_DISPATCH=True"
+      },
+      {
+        "type": "output_match",
+        "step": "defer_probe",
+        "expected": "PROBE_DEFER_NO_DEDUP_WRITE=True"
+      },
+      {
+        "type": "output_match",
+        "step": "defer_probe",
+        "expected": "PROBE_DEFER_LOG_HAS_MAX_WORDING=True"
+      },
+      {
+        "type": "output_match",
+        "step": "defer_probe",
+        "expected": "PROBE_DEFER_LOG_HAS_MEAN_WORDING=True",
+        "negate": true
+      },
+      {
+        "type": "output_match",
+        "step": "defer_probe",
+        "expected": "PROBE_SHORT_EST_REASON=scheduled"
+      },
+      {
+        "type": "output_match",
+        "step": "defer_probe",
+        "expected": "PROBE_SHORT_EST_DISPATCHED=True"
+      }
+    ],
+    "visual_baseline": "night-window-defer-crossing-probe_baseline",
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "night-resume-suite-anchor-redispatch-green",
+    "kind": "cli",
+    "description": "回归：锚驱动剃余续审测试套件全绿——跑新建 tests/test_code_review_night_resume.py 全量 5 例，钉住剩余清单组装（test_resume_dispatches_remaining_with_redispatch_of）、无锚行为不变（test_no_anchor_dispatches_full_manifest_without_redispatch）、链式覆盖完整核销清锚（test_chain_full_coverage_unlocks_and_clears_anchor）、部分覆盖锁死保锚（test_chain_partial_coverage_locks_and_keeps_anchor）、空剩余跳派（test_empty_remaining_skips_dispatch）全 PASSED。出处：tests/test_code_review_night_resume.py:156-390（tasks 2.3 三例+两补充例）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_code_review_night_resume.py -v --tb=short",
+        "description": "跑锚驱动续审测试套件（-v 输出逐例 PASSED 行）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "5 passed"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_resume_dispatches_remaining_with_redispatch_of PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_no_anchor_dispatches_full_manifest_without_redispatch PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_chain_full_coverage_unlocks_and_clears_anchor PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_chain_partial_coverage_locks_and_keeps_anchor PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_empty_remaining_skips_dispatch PASSED"
+      }
+    ],
+    "visual_baseline": "night-resume-suite-anchor-redispatch-green_baseline",
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "anchor-resume-dispatch-probe",
+    "kind": "cli",
+    "description": "行为探针：writeoff-pending 锚驱动剃余续审派发（生产 checkpoint 路径）——锚存在（死 run code-review-900 抢救落账覆盖 a/b，全量清单 a/b/c/d）时仅派剩余 c/d、run_code_review 收到 redispatch_of=code-review-900（复用既有形参，未另起新形参）、结构化日志含 reason=writeoff_resume、resume_of=code-review-900、剩余 2/4 文件、死 run 已落分片计数；无锚时全量清单派发、redispatch_of=None、无 writeoff_resume 日志（行为不变回归）。出处：core/admin_monitor.py:1988-2068（锚读取与剃余派发）、:2091-2096（redispatch_of 透传）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "mkdir -p .history/fenix-verify-probe && cat > .history/fenix-verify-probe/probe_resume_dispatch.py <<'FENIX_PROBE_EOF'\n\"\"\"探针：锚驱动剃余续审派发（2.1/2.2）——锚存在剃余派发 + 无锚行为不变。\"\"\"\nimport json\nimport os\nimport sys\nimport tempfile\nimport time\nsys.path.insert(0, os.getcwd())\nfrom datetime import datetime\nfrom pathlib import Path\nfrom unittest import mock\n\nfrom core.code_review import read_pending_writeoff, write_pending_writeoff\nfrom core.admin_monitor import AdminMonitor\n\nDEAD = \"code-review-900\"\nFULL = [\"src/a.py\", \"src/b.py\", \"src/c.py\", \"src/d.py\"]\n\n\nclass _L:\n    def __init__(self):\n        self.records = []\n\n    def info(self, tag, msg):\n        self.records.append(f\"INFO {tag} {msg}\")\n\n    def warning(self, tag, msg):\n        self.records.append(f\"WARNING {tag} {msg}\")\n\n    def error(self, tag, msg):\n        self.records.append(f\"ERROR {tag} {msg}\")\n\n\nclass _Res:\n    run_id = \"code-review-live\"\n    success = True\n    inserted = 0\n    updated = 0\n    resolved = 0\n    error = \"\"\n\n\nclass _Runner:\n    _running_agents = {}\n\n    def __init__(self):\n        self.calls = []\n\n    def run_code_review(self, *args, **kwargs):\n        self.calls.append({\"args\": args, \"kwargs\": kwargs})\n        return _Res()\n\n\ndef make_harness(manifest_files):\n    \"\"\"构造 AdminMonitor + 替身注入（形态对齐 tests/test_code_review_night_resume.py）。\"\"\"\n    repo = Path(tempfile.mkdtemp(prefix=\"probe-resume-\"))\n    (repo / \".fenix\" / \"code-review\").mkdir(parents=True, exist_ok=True)\n    lg = _L()\n    runner = _Runner()\n    mon = AdminMonitor(\n        {\"admin\": {\n            \"code_review\": {\"enabled\": True},\n            \"self_review\": {\"enabled\": True, \"run_at\": \"00:00\"},\n            \"code_review_fix\": {\"night_quiet_window\": \"off\"},\n        }},\n        None, str(repo), lg, agent_runner=runner, code_review_executor=None)\n    patches = [\n        mock.patch(\"core.code_review.compute_window\",\n                   return_value=(datetime(2026, 10, 11, 2, 0, 0), \"self_review\")),\n        mock.patch(\"core.code_review.collect_manifest\",\n                   return_value=list(manifest_files)),\n        mock.patch(\"core.code_review.read_code_review_state\", return_value={}),\n        mock.patch(\"core.code_review.save_code_review_state\"),\n    ]\n    for p in patches:\n        p.start()\n    return repo, lg, runner, mon, patches\n\n\ndef local(h, m, s=0):\n    return time.struct_time((2026, 10, 11, h, m, s, 6, 284, -1))\n\n\ndef write_dead_run(repo, manifest_files, covered_files):\n    \"\"\"写死 run 现场：manifest 落盘 + 已落账分片（覆盖 covered_files）。\"\"\"\n    cr = repo / \".fenix\" / \"code-review\"\n    (cr / f\"manifest-{DEAD}.json\").write_text(\n        json.dumps({\"run_id\": DEAD, \"scope\": \"full\",\n                    \"files\": list(manifest_files)}, ensure_ascii=False),\n        encoding=\"utf-8\")\n    (cr / f\"out-{DEAD}-b1.jsonl\").write_text(\n        \"\".join(json.dumps({\"file\": f, \"findings\": []}, ensure_ascii=False) + \"\\n\"\n                for f in covered_files), encoding=\"utf-8\")\n\n\ndef dispatched_manifest(call):\n    if call[\"args\"]:\n        return list(call[\"args\"][0])\n    return list(call[\"kwargs\"].get(\"manifest\", []))\n\n\n# ── 例①：锚存在 → 只派剩余 c/d，redispatch_of=死 run id，结构化日志 ──\nrepo, lg, runner, mon, patches = make_harness(FULL)\nwrite_dead_run(repo, FULL, [\"src/a.py\", \"src/b.py\"])\nwrite_pending_writeoff(repo, {\"run_id\": DEAD, \"inserted\": 2, \"updated\": 0,\n                              \"at\": \"2026-10-15T20:32:00+00:00\"})\nwith mock.patch(\"core.admin_monitor.time.localtime\", return_value=local(14, 0)):\n    r1 = mon._run_code_review_checkpoint()\ncall = runner.calls[-1]\nprint(f\"PROBE_ANCHOR_REASON={r1.get('reason')}\")\nprint(f\"PROBE_ANCHOR_REDISPATCH_OF={call['kwargs'].get('redispatch_of')}\")\nprint(f\"PROBE_ANCHOR_DISPATCHED={','.join(dispatched_manifest(call))}\")\nresume_logs = [r for r in lg.records\n               if \"reason=writeoff_resume\" in r and \"no_remaining\" not in r]\nprint(f\"PROBE_ANCHOR_LOG_HAS_RESUME_TAG={bool(resume_logs)}\")\nprint(\"PROBE_ANCHOR_LOG_DETAIL=\" + (\n    resume_logs[0].split(\"（\", 1)[1].rstrip(\"）\") if resume_logs else \"MISSING\"))\nfor p in patches:\n    p.stop()\n\n# ── 例②：无锚 → 全量清单、无 redispatch_of、无 writeoff_resume 日志 ──\nrepo2, lg2, runner2, mon2, patches2 = make_harness(FULL)\nwith mock.patch(\"core.admin_monitor.time.localtime\", return_value=local(14, 0)):\n    r2 = mon2._run_code_review_checkpoint()\ncall2 = runner2.calls[-1]\nprint(f\"PROBE_NOANCHOR_REASON={r2.get('reason')}\")\nprint(f\"PROBE_NOANCHOR_REDISPATCH_OF={call2['kwargs'].get('redispatch_of')}\")\nprint(f\"PROBE_NOANCHOR_DISPATCHED={','.join(dispatched_manifest(call2))}\")\nprint(f\"PROBE_NOANCHOR_LOG_HAS_RESUME_TAG={any('writeoff_resume' in r for r in lg2.records)}\")\nfor p in patches2:\n    p.stop()\n\nFENIX_PROBE_EOF",
+        "description": "落盘行为探针脚本 probe_resume_dispatch.py 到 .history（gitignored 临时目录）"
+      },
+      {
+        "action": "run",
+        "command": "PYTHONPATH=. python3 .history/fenix-verify-probe/probe_resume_dispatch.py",
+        "description": "驱动 checkpoint：锚存在剃余派发 + 无锚对照",
+        "as": "resume_probe"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "file_exists",
+        "path": ".history/fenix-verify-probe/probe_resume_dispatch.py"
+      },
+      {
+        "type": "exit_code",
+        "expected": 0,
+        "step": "resume_probe"
+      },
+      {
+        "type": "output_match",
+        "step": "resume_probe",
+        "expected": "PROBE_ANCHOR_REASON=scheduled"
+      },
+      {
+        "type": "output_match",
+        "step": "resume_probe",
+        "expected": "PROBE_ANCHOR_REDISPATCH_OF=code-review-900"
+      },
+      {
+        "type": "output_match",
+        "step": "resume_probe",
+        "expected": "PROBE_ANCHOR_DISPATCHED=src/c.py,src/d.py"
+      },
+      {
+        "type": "output_match",
+        "step": "resume_probe",
+        "expected": "PROBE_ANCHOR_LOG_HAS_RESUME_TAG=True"
+      },
+      {
+        "type": "output_match",
+        "step": "resume_probe",
+        "expected": "PROBE_ANCHOR_LOG_DETAIL=reason=writeoff_resume, resume_of=code-review-900, 剩余 2/4 文件, 死 run 已落分片 1"
+      },
+      {
+        "type": "output_match",
+        "step": "resume_probe",
+        "expected": "PROBE_NOANCHOR_REDISPATCH_OF=None"
+      },
+      {
+        "type": "output_match",
+        "step": "resume_probe",
+        "expected": "PROBE_NOANCHOR_DISPATCHED=src/a.py,src/b.py,src/c.py,src/d.py"
+      },
+      {
+        "type": "output_match",
+        "step": "resume_probe",
+        "expected": "PROBE_NOANCHOR_LOG_HAS_RESUME_TAG=False"
+      }
+    ],
+    "visual_baseline": "anchor-resume-dispatch-probe_baseline",
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "resume-empty-remaining-skip-probe",
+    "kind": "cli",
+    "description": "行为探针（空状态）：剩余清单为空（抢救落账已覆盖全量清单全部文件）时锚驱动续审跳过派发不空跑——checkpoint 返回 reason=writeoff_resume_no_remaining、run_code_review 零调用、writeoff-pending 锚保持原样（核销解锁交由收尾覆盖守卫判定，本路径不触碰核销红线）。出处：core/admin_monitor.py:2031-2052（空剩余跳派分支）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "mkdir -p .history/fenix-verify-probe && cat > .history/fenix-verify-probe/probe_resume_empty.py <<'FENIX_PROBE_EOF'\n\"\"\"探针（空状态）：剩余清单为空 → 跳派不空跑（writeoff_resume_no_remaining）、锚保持。\"\"\"\nimport json\nimport os\nimport sys\nimport tempfile\nimport time\nsys.path.insert(0, os.getcwd())\nfrom datetime import datetime\nfrom pathlib import Path\nfrom unittest import mock\n\nfrom core.code_review import read_pending_writeoff, write_pending_writeoff\nfrom core.admin_monitor import AdminMonitor\n\nDEAD = \"code-review-900\"\nFULL = [\"src/a.py\", \"src/b.py\", \"src/c.py\", \"src/d.py\"]\n\n\nclass _L:\n    def __init__(self):\n        self.records = []\n\n    def info(self, tag, msg):\n        self.records.append(f\"INFO {tag} {msg}\")\n\n    def warning(self, tag, msg):\n        self.records.append(f\"WARNING {tag} {msg}\")\n\n    def error(self, tag, msg):\n        self.records.append(f\"ERROR {tag} {msg}\")\n\n\nclass _Res:\n    run_id = \"code-review-live\"\n    success = True\n    inserted = 0\n    updated = 0\n    resolved = 0\n    error = \"\"\n\n\nclass _Runner:\n    _running_agents = {}\n\n    def __init__(self):\n        self.calls = []\n\n    def run_code_review(self, *args, **kwargs):\n        self.calls.append({\"args\": args, \"kwargs\": kwargs})\n        return _Res()\n\n\ndef make_harness(manifest_files):\n    \"\"\"构造 AdminMonitor + 替身注入（形态对齐 tests/test_code_review_night_resume.py）。\"\"\"\n    repo = Path(tempfile.mkdtemp(prefix=\"probe-resume-\"))\n    (repo / \".fenix\" / \"code-review\").mkdir(parents=True, exist_ok=True)\n    lg = _L()\n    runner = _Runner()\n    mon = AdminMonitor(\n        {\"admin\": {\n            \"code_review\": {\"enabled\": True},\n            \"self_review\": {\"enabled\": True, \"run_at\": \"00:00\"},\n            \"code_review_fix\": {\"night_quiet_window\": \"off\"},\n        }},\n        None, str(repo), lg, agent_runner=runner, code_review_executor=None)\n    patches = [\n        mock.patch(\"core.code_review.compute_window\",\n                   return_value=(datetime(2026, 10, 11, 2, 0, 0), \"self_review\")),\n        mock.patch(\"core.code_review.collect_manifest\",\n                   return_value=list(manifest_files)),\n        mock.patch(\"core.code_review.read_code_review_state\", return_value={}),\n        mock.patch(\"core.code_review.save_code_review_state\"),\n    ]\n    for p in patches:\n        p.start()\n    return repo, lg, runner, mon, patches\n\n\ndef local(h, m, s=0):\n    return time.struct_time((2026, 10, 11, h, m, s, 6, 284, -1))\n\n\ndef write_dead_run(repo, manifest_files, covered_files):\n    \"\"\"写死 run 现场：manifest 落盘 + 已落账分片（覆盖 covered_files）。\"\"\"\n    cr = repo / \".fenix\" / \"code-review\"\n    (cr / f\"manifest-{DEAD}.json\").write_text(\n        json.dumps({\"run_id\": DEAD, \"scope\": \"full\",\n                    \"files\": list(manifest_files)}, ensure_ascii=False),\n        encoding=\"utf-8\")\n    (cr / f\"out-{DEAD}-b1.jsonl\").write_text(\n        \"\".join(json.dumps({\"file\": f, \"findings\": []}, ensure_ascii=False) + \"\\n\"\n                for f in covered_files), encoding=\"utf-8\")\n\n\ndef dispatched_manifest(call):\n    if call[\"args\"]:\n        return list(call[\"args\"][0])\n    return list(call[\"kwargs\"].get(\"manifest\", []))\n\n\n# ── 例③：剩余清单为空 → 跳派不空跑（writeoff_resume_no_remaining），锚保持 ──\nrepo3, lg3, runner3, mon3, patches3 = make_harness(FULL)\nwrite_dead_run(repo3, FULL, FULL)\nwrite_pending_writeoff(repo3, {\"run_id\": DEAD, \"inserted\": 4, \"updated\": 0,\n                               \"at\": \"2026-10-15T20:32:00+00:00\"})\nwith mock.patch(\"core.admin_monitor.time.localtime\", return_value=local(14, 0)):\n    r3 = mon3._run_code_review_checkpoint()\nprint(f\"PROBE_EMPTY_REASON={r3.get('reason')}\")\nprint(f\"PROBE_EMPTY_NO_DISPATCH={len(runner3.calls) == 0}\")\nprint(f\"PROBE_EMPTY_ANCHOR_KEPT={bool(read_pending_writeoff(repo3))}\")\nfor p in patches3:\n    p.stop()\nFENIX_PROBE_EOF",
+        "description": "落盘行为探针脚本 probe_resume_empty.py 到 .history（gitignored 临时目录）"
+      },
+      {
+        "action": "run",
+        "command": "PYTHONPATH=. python3 .history/fenix-verify-probe/probe_resume_empty.py",
+        "description": "驱动 checkpoint：空剩余清单跳派",
+        "as": "empty_probe"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "file_exists",
+        "path": ".history/fenix-verify-probe/probe_resume_empty.py"
+      },
+      {
+        "type": "exit_code",
+        "expected": 0,
+        "step": "empty_probe"
+      },
+      {
+        "type": "output_match",
+        "step": "empty_probe",
+        "expected": "PROBE_EMPTY_REASON=writeoff_resume_no_remaining"
+      },
+      {
+        "type": "output_match",
+        "step": "empty_probe",
+        "expected": "PROBE_EMPTY_NO_DISPATCH=True"
+      },
+      {
+        "type": "output_match",
+        "step": "empty_probe",
+        "expected": "PROBE_EMPTY_ANCHOR_KEPT=True"
+      }
+    ],
+    "visual_baseline": "resume-empty-remaining-skip-probe_baseline",
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "night-quiet-keyword-contract-probe",
+    "kind": "cli",
+    "description": "回归契约：night_quiet 关键字缺席契约不破——跑 tests/test_code_fix_night_quiet_window.py::TestSingleEntryInvariant::test_four_trigger_sites_share_single_entry，并独立源码核验 core/agent_runner/maintenance_runs.py 与 core/event_bus.py 均不含 night_quiet_window（本 SPEC 改动不得触碰该契约）、core/code_fix.py 保有该键、两文件均保有 .checkpoint() 单点汇入、core/admin_monitor.py 含 writeoff_resume 落点、core/agent_runner/maintenance_runs.py 保有 redispatch_of 形参。出处：tests/test_code_fix_night_quiet_window.py:518-541（契约断言）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest \"tests/test_code_fix_night_quiet_window.py::TestSingleEntryInvariant::test_four_trigger_sites_share_single_entry\" -v --tb=short",
+        "description": "跑关键字缺席契约测试",
+        "as": "defer_contract_suite"
+      },
+      {
+        "action": "run",
+        "command": "mkdir -p .history/fenix-verify-probe && cat > .history/fenix-verify-probe/probe_contract.py <<'FENIX_PROBE_EOF'\n\"\"\"探针：night_quiet 关键字缺席契约 + 续审链路落点独立源码核验（task 3.1）。\"\"\"\nimport os\nimport sys\nsys.path.insert(0, os.getcwd())\nfrom pathlib import Path\n\nroot = Path.cwd()\nmr = (root / \"core\" / \"agent_runner\" / \"maintenance_runs.py\").read_text(encoding=\"utf-8\")\neb = (root / \"core\" / \"event_bus.py\").read_text(encoding=\"utf-8\")\ncf = (root / \"core\" / \"code_fix.py\").read_text(encoding=\"utf-8\")\nam = (root / \"core\" / \"admin_monitor.py\").read_text(encoding=\"utf-8\")\nprint(f\"CONTRACT_MR_HAS_KW={'night_quiet_window' in mr}\")\nprint(f\"CONTRACT_EB_HAS_KW={'night_quiet_window' in eb}\")\nprint(f\"CONTRACT_CF_HAS_KW={'night_quiet_window' in cf}\")\nprint(f\"CONTRACT_MR_HAS_CHECKPOINT={'.checkpoint()' in mr}\")\nprint(f\"CONTRACT_EB_HAS_CHECKPOINT={'.checkpoint()' in eb}\")\nprint(f\"CONTRACT_AM_HAS_WRITEOFF_RESUME={'writeoff_resume' in am}\")\nprint(f\"CONTRACT_MR_HAS_REDISPATCH_PARAM={'redispatch_of' in mr}\")\nFENIX_PROBE_EOF",
+        "description": "落盘行为探针脚本 probe_contract.py 到 .history（gitignored 临时目录）"
+      },
+      {
+        "action": "run",
+        "command": "PYTHONPATH=. python3 .history/fenix-verify-probe/probe_contract.py",
+        "description": "独立源码核验关键字缺席与单点汇入",
+        "as": "contract_probe"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0,
+        "step": "defer_contract_suite"
+      },
+      {
+        "type": "output_match",
+        "expected": "1 passed",
+        "step": "defer_contract_suite"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_four_trigger_sites_share_single_entry PASSED",
+        "step": "defer_contract_suite"
+      },
+      {
+        "type": "file_exists",
+        "path": ".history/fenix-verify-probe/probe_contract.py"
+      },
+      {
+        "type": "exit_code",
+        "expected": 0,
+        "step": "contract_probe"
+      },
+      {
+        "type": "output_match",
+        "step": "contract_probe",
+        "expected": "CONTRACT_MR_HAS_KW=False"
+      },
+      {
+        "type": "output_match",
+        "step": "contract_probe",
+        "expected": "CONTRACT_EB_HAS_KW=False"
+      },
+      {
+        "type": "output_match",
+        "step": "contract_probe",
+        "expected": "CONTRACT_CF_HAS_KW=True"
+      },
+      {
+        "type": "output_match",
+        "step": "contract_probe",
+        "expected": "CONTRACT_MR_HAS_CHECKPOINT=True"
+      },
+      {
+        "type": "output_match",
+        "step": "contract_probe",
+        "expected": "CONTRACT_EB_HAS_CHECKPOINT=True"
+      },
+      {
+        "type": "output_match",
+        "step": "contract_probe",
+        "expected": "CONTRACT_AM_HAS_WRITEOFF_RESUME=True"
+      },
+      {
+        "type": "output_match",
+        "step": "contract_probe",
+        "expected": "CONTRACT_MR_HAS_REDISPATCH_PARAM=True"
+      }
+    ],
+    "visual_baseline": "night-quiet-keyword-contract-probe_baseline",
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "scope-config-interface-compat-regression",
+    "kind": "cli",
+    "description": "回归：派发接口扩展的相邻兼容——run_code_review 增加锚驱动续审标注（redispatch_of 形参既有化使用）后，钉派发 kwargs 的相邻测试 tests/test_code_review_scope_config.py 全量 13 例仍全绿（实现轮已同步补 redispatch_of: None 断言）。出处：core/agent_runner/maintenance_runs.py:2082-2088（run_code_review redispatch_of 形参）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_code_review_scope_config.py -v --tb=short",
+        "description": "跑 scope-config 派发 kwargs 兼容回归套件"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "13 passed"
+      }
+    ],
+    "visual_baseline": "scope-config-interface-compat-regression_baseline",
+    "contract_version": 2,
+    "schema_version": 1
+  }
+]

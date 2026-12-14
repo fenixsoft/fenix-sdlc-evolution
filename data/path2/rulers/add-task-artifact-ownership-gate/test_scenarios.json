@@ -1,0 +1,472 @@
+[
+  {
+    "id": "ownership-table-core-artifacts",
+    "kind": "cli",
+    "description": "正向：归属表常量覆盖五类核心验证产物（test_scenarios.json/scenarios.json/report.json/planner-judge 结果文件/目录级/worktree 根收工票据），pytest TestOwnershipTable 全绿（tests/test_task_artifact_ownership.py:234）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_task_artifact_ownership.py::TestOwnershipTable -v --tb=short",
+        "timeout": 60,
+        "description": "运行归属表断言测试类 TestOwnershipTable"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "test_core_artifacts_count PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_verification_artifacts_no_implementer PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_test_scenarios_owners PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_planner_judge_owners PASSED"
+      }
+    ],
+    "visual_baseline": "ownership-table-core-artifacts_baseline",
+    "schema_version": 1
+  },
+  {
+    "id": "ownership-table-implementer-excluded",
+    "kind": "cli",
+    "description": "正向：行为级验证——遍历归属表断言验证链产物归属集合不含 implementer、worktree 根收工票据归属含 implementer（core/artifact_ownership.py:42 归属表常量）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -c \"from core.artifact_ownership import VERIFICATION_ARTIFACT_OWNERS, VERIFY_PROGRESS_DIR_OWNERS, IMPL_RESULT_FILE_OWNERS; ok = all('implementer' not in o for o in VERIFICATION_ARTIFACT_OWNERS.values()) and 'implementer' not in VERIFY_PROGRESS_DIR_OWNERS; assert ok, 'implementer 不应在验证链产物归属中'; assert 'implementer' in IMPL_RESULT_FILE_OWNERS; print('ownership-implementer-excluded-ok')\"",
+        "timeout": 60,
+        "description": "行为级断言验证链产物归属不含 implementer、收工票据归属含 implementer"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "ownership-implementer-excluded-ok"
+      }
+    ],
+    "visual_baseline": "ownership-table-implementer-excluded_baseline",
+    "schema_version": 1
+  },
+  {
+    "id": "artifact-violation-accident-anchor",
+    "kind": "cli",
+    "description": "回归点：历史事故 fix-verify-serving-disk-reclaim 任务 6.2（持久化场景集到 verify-progress）经 lint_tasks_text 判违规（spec/changes/fix-verify-serving-disk-reclaim/tasks.md:76 事故行；core/deliverables.py:1969 lint_tasks_text）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -c \"from core.deliverables import lint_tasks_text; text = open('spec/changes/fix-verify-serving-disk-reclaim/tasks.md', encoding='utf-8').read(); v = lint_tasks_text(text, 'full'); hit = [x for x in v if 'verify-progress' in x]; assert hit, '事故文件应产生归属违规'; print('accident-anchor-violation-ok:', len(hit))\"",
+        "timeout": 60,
+        "description": "对历史事故 spec 的 tasks.md 运行 lint_tasks_text 断言产出归属违规"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "accident-anchor-violation-ok: 1"
+      }
+    ],
+    "visual_baseline": "artifact-violation-accident-anchor_baseline",
+    "schema_version": 1
+  },
+  {
+    "id": "artifact-violation-matrix",
+    "kind": "cli",
+    "description": "正向：判据矩阵 pytest 全绿——要求实现者持久化他车道产物判违规、裸字面量放行、未登记侧车放行、写代码放行、无关任务放行（tests/test_task_artifact_ownership.py:39 TestOwnershipViolationMatrix）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_task_artifact_ownership.py::TestOwnershipViolationMatrix -v --tb=short",
+        "timeout": 60,
+        "description": "运行判据矩阵测试类 TestOwnershipViolationMatrix（10 个测试）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "test_violation_persist_his_lane_artifact PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_no_violation_bare_report_json PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_no_violation_unregistered_sidecar PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_no_violation_write_code_for_framework PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_no_violation_unrelated_task PASSED"
+      }
+    ],
+    "visual_baseline": "artifact-violation-matrix_baseline",
+    "schema_version": 1
+  },
+  {
+    "id": "bare-literal-release",
+    "kind": "cli",
+    "description": "负向：行为级验证——裸 test_scenarios.json/scenarios.json/report.json 字面量、裸 .fenix-run-result.json 收工票据、未登记侧车、无关任务均不判违规（core/artifact_ownership.py:186 D1 三重合取）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -c \"from core.artifact_ownership import ownership_violations_for_task_line; assert len(ownership_violations_for_task_line('spec 戳计算：specs/report.json 内容 sha256', 'full')) == 0; assert len(ownership_violations_for_task_line('spec/changes/<spec>/spec.md 与 specs/scenarios.json 内容 sha256', 'full')) == 0; assert len(ownership_violations_for_task_line('写 .fenix-run-result.json（含 completed_tasks）', 'full')) == 0; assert len(ownership_violations_for_task_line('门入口把 {\\\"round\\\": 1} 写入 .fenix/verify-progress/<spec>/scenario_reroute_stoploss.json', 'full')) == 0; assert len(ownership_violations_for_task_line('与验证产物无关的任务', 'full')) == 0; print('bare-literal-release-ok: 5')\"",
+        "timeout": 60,
+        "description": "负向矩阵行为级断言：裸字面量与未登记侧车均返回空违规清单"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "bare-literal-release-ok: 5"
+      }
+    ],
+    "visual_baseline": "bare-literal-release_baseline",
+    "schema_version": 1
+  },
+  {
+    "id": "code-file-release",
+    "kind": "cli",
+    "description": "负向：行为级验证——「写代码让框架产出该文件」（行内含代码扩展名/代码路径特征）与无产出动词的读取引用均放行（core/artifact_ownership.py:138 _line_points_to_code）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -c \"from core.artifact_ownership import ownership_violations_for_task_line; assert len(ownership_violations_for_task_line('新增 core/agent_runner/prompt_builder.py，持久化 test_scenarios.json 到 .fenix/verify-progress/<spec>/', 'full')) == 0; assert len(ownership_violations_for_task_line('新增 parses 函数把 test_scenarios.json 生成逻辑抽到 core/artifact_ownership.py', 'full')) == 0; assert len(ownership_violations_for_task_line('读取 .fenix/verify-progress/<spec>/report.json 内容做校验', 'full')) == 0; print('code-file-release-ok: 3')\"",
+        "timeout": 60,
+        "description": "放行族行为级断言：含代码文件引用与无产出动词的任务行不判违规"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "code-file-release-ok: 3"
+      }
+    ],
+    "visual_baseline": "code-file-release_baseline",
+    "schema_version": 1
+  },
+  {
+    "id": "lane-comparison-matrix",
+    "kind": "cli",
+    "description": "正向：车道比对 pytest 全绿——full 车道判违规、fast-track 对 test_scenarios.json 合法、mode 缺失/异常保守 full（tests/test_task_artifact_ownership.py:122 TestLaneComparison + :186 TestResolveLane）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_task_artifact_ownership.py::TestLaneComparison tests/test_task_artifact_ownership.py::TestResolveLane -v --tb=short",
+        "timeout": 60,
+        "description": "运行车道比对与 mode 解析测试类（14 个测试）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "test_full_lane_artifact_violation PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_fast_track_test_scenarios_legal PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_fast_track_report_violation PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_mode_missing_returns_full PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_read_exception_returns_full PASSED"
+      }
+    ],
+    "visual_baseline": "lane-comparison-matrix_baseline",
+    "schema_version": 1
+  },
+  {
+    "id": "lane-cross-comparison-behavior",
+    "kind": "cli",
+    "description": "交互流程：同一任务行跨车道对比——full 违规 / fast-track 合法 / report.json 在 fast-track 仍违规 / planner-judge 结果文件本车道合法 / 目录级引用 full 违规 fast-track 合法（core/artifact_ownership.py:186 判定入口）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -c \"from core.artifact_ownership import ownership_violations_for_task_line; line = '生成并落盘 test_scenarios.json 到 .fenix/verify-progress/<spec>/'; assert len(ownership_violations_for_task_line(line, 'full')) == 1; assert ownership_violations_for_task_line(line, 'fast-track') == []; assert len(ownership_violations_for_task_line('持久化 .fenix/verify-progress/<spec>/report.json', 'fast-track')) == 1; assert ownership_violations_for_task_line('写 .fenix/verify-progress/<spec>/.fenix-run-result.json', 'planner-judge') == []; assert len(ownership_violations_for_task_line('持久化 .fenix/verify-progress/<spec>/', 'full')) == 1; assert ownership_violations_for_task_line('持久化 .fenix/verify-progress/<spec>/', 'fast-track') == []; print('lane-cross-comparison-ok')\"",
+        "timeout": 60,
+        "description": "同一任务行以 full/fast-track/planner-judge 车道分别判定并对比结果"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "lane-cross-comparison-ok"
+      }
+    ],
+    "visual_baseline": "lane-cross-comparison-behavior_baseline",
+    "schema_version": 1
+  },
+  {
+    "id": "hooks-same-source-evidence",
+    "kind": "cli",
+    "description": "回归点：源码证据——三挂点（promotion.py 晋升 lint、branch_guard.py 两收口复检）均引 lint_tasks_text/lint_tasks_parseable 单一实现（core/pm_engine/promotion.py:148、core/pm_engine/verification/branch_guard.py:305/345、core/deliverables.py:1969）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "grep -n \"def lint_tasks_text\" core/deliverables.py; grep -n \"lint_tasks_parseable\" core/pm_engine/promotion.py; grep -n \"_tasks_md_relint_from_branch\\|_tasks_md_relint_from_worktree\\|lint_tasks_text\" core/pm_engine/verification/branch_guard.py",
+        "timeout": 30,
+        "description": "grep 三挂点文件确认均引用 lint_tasks_text/lint_tasks_parseable 单一实现"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "def lint_tasks_text"
+      },
+      {
+        "type": "output_match",
+        "expected": "lint_tasks_parseable"
+      },
+      {
+        "type": "output_match",
+        "expected": "_tasks_md_relint_from_branch"
+      },
+      {
+        "type": "output_match",
+        "expected": "_tasks_md_relint_from_worktree"
+      }
+    ],
+    "visual_baseline": "hooks-same-source-evidence_baseline",
+    "schema_version": 1
+  },
+  {
+    "id": "promotion-lint-e2e-correction-loop",
+    "kind": "cli",
+    "description": "交互流程+回归点：晋升 lint 端到端——构造 mode:full 违规 tasks.md → lint_tasks_parseable 判违规；改写为代码路径 → 重新 lint 放行（core/deliverables.py:2038 lint_tasks_parseable，操作前/后状态对比）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -c \"import tempfile; from pathlib import Path; from core.deliverables import lint_tasks_parseable; root = Path(tempfile.mkdtemp()); spec_dir = root/'spec'/'changes'/'demo-spec'; spec_dir.mkdir(parents=True); (spec_dir/'.spec.yaml').write_text('mode: full\\n', encoding='utf-8'); bad = '- [ ] 1.1 生成并落盘 test_scenarios.json 到 .fenix/verify-progress/<spec>/\\n'; (spec_dir/'tasks.md').write_text('## 1. Setup\\n\\n'+bad, encoding='utf-8'); v1 = lint_tasks_parseable(spec_dir, root); assert len(v1) == 1 and 'verify-progress' in v1[0], v1; good = '- [ ] 1.1 新增 core/agent_runner/prompt_builder.py 使框架产出 test_scenarios.json\\n'; (spec_dir/'tasks.md').write_text('## 1. Setup\\n\\n'+good, encoding='utf-8'); v2 = lint_tasks_parseable(spec_dir, root); assert v2 == [], v2; print('promotion-lint-e2e-ok')\"",
+        "timeout": 60,
+        "description": "临时 spec 目录先落违规任务行判违规，再改写为代码路径重新 lint 放行"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "promotion-lint-e2e-ok"
+      }
+    ],
+    "visual_baseline": "promotion-lint-e2e-correction-loop_baseline",
+    "schema_version": 1
+  },
+  {
+    "id": "fail-open-safety",
+    "kind": "cli",
+    "description": "异常路径：fail-open pytest 全绿——判定函数内部异常返回空违规清单不抛异常、lint_tasks_text 扫描故障 fail-open（tests/test_task_artifact_ownership.py:373 TestFailOpen）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_task_artifact_ownership.py::TestFailOpen -v --tb=short",
+        "timeout": 60,
+        "description": "运行 fail-open 测试类 TestFailOpen（2 个测试）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "test_ownership_violations_exception_returns_empty PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_lint_tasks_text_ownership_scan_exception_fail_open PASSED"
+      }
+    ],
+    "visual_baseline": "fail-open-safety_baseline",
+    "schema_version": 1
+  },
+  {
+    "id": "zero-false-positive-regression",
+    "kind": "cli",
+    "description": "回归点：存量 260 份 tasks.md 零误拦 — pytest TestZeroFalsePositive 全库扫描，除事故真阳性 fix-verify-serving-disk-reclaim 外不得产生归属违规（tests/test_task_artifact_ownership.py:294）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_task_artifact_ownership.py::TestZeroFalsePositive -v --tb=short",
+        "timeout": 120,
+        "description": "运行零误拦回归测试（动态扫描 spec/changes + spec/archive 全库 tasks.md）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "test_no_violations_in_existing_specs PASSED"
+      }
+    ],
+    "visual_baseline": "zero-false-positive-regression_baseline",
+    "schema_version": 1
+  },
+  {
+    "id": "edge-input-tolerance",
+    "kind": "cli",
+    "description": "异常路径：判定函数边缘输入——空行返回空清单、5000 字符超长行不炸并按路径命中判违规、反引号包裹目录引用判违规、无 checkbox 前缀任务行仍可判定（core/artifact_ownership.py:186）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -c \"from core.artifact_ownership import ownership_violations_for_task_line; assert ownership_violations_for_task_line('', 'full') == []; assert ownership_violations_for_task_line('x'*5000 + ' 持久化 .fenix/verify-progress/<spec>/report.json', 'full') != []; assert ownership_violations_for_task_line('反引号引用 持久化 .fenix/verify-progress/<spec>/ 目录', 'full') != []; assert ownership_violations_for_task_line('无checkbox前缀 持久化 .fenix/verify-progress/<spec>/report.json', 'full') != []; print('edge-input-tolerance-ok')\"",
+        "timeout": 60,
+        "description": "行为级断言空行/超长行/反引号目录引用/无 checkbox 前缀行的判定不抛异常且结果正确"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "edge-input-tolerance-ok"
+      }
+    ],
+    "visual_baseline": "edge-input-tolerance_baseline",
+    "schema_version": 1
+  },
+  {
+    "id": "empty-tasks-parseability",
+    "kind": "cli",
+    "description": "空状态：lint_tasks_text 空文本返回可解析性违规（无分组）、分组在任务行全灭返回违规、正常形态放行（core/deliverables.py:1969 可解析性判定）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -c \"from core.deliverables import lint_tasks_text; assert '分组' in lint_tasks_text('', 'full')[0]; assert '任务行' in lint_tasks_text('## 1. Setup\\n', 'full')[0]; assert lint_tasks_text('## 1. Setup\\n\\n- [x] 1.1 完成实现\\n', 'full') == []; print('empty-tasks-parseability-ok')\"",
+        "timeout": 60,
+        "description": "行为级断言空文本/分组行全灭返回可解析性违规、正常形态放行"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "empty-tasks-parseability-ok"
+      }
+    ],
+    "visual_baseline": "empty-tasks-parseability_baseline",
+    "schema_version": 1
+  },
+  {
+    "id": "violation-message-prescription",
+    "kind": "cli",
+    "description": "正向：违规消息点名任务行与产物路径、给出纠正处方（改写为「实现 X 让框架产出该文件」或移出任务书）（core/artifact_ownership.py:267 _violet_message）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -c \"from core.artifact_ownership import ownership_violations_for_task_line; v = ownership_violations_for_task_line('- [ ] 6.2 写 .fenix-run-result.json，并持久化场景集与结果到 .fenix/verify-progress/<spec>/', 'full'); assert len(v) == 1, v; assert '6.2' in v[0], v[0]; assert 'verify-progress' in v[0], v[0]; assert '让框架产出' in v[0] and '移出任务书' in v[0], v[0]; print('violation-message-prescription-ok')\"",
+        "timeout": 60,
+        "description": "行为级断言违规消息点名任务行 id、命中产物路径并给出纠正处方"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "violation-message-prescription-ok"
+      }
+    ],
+    "visual_baseline": "violation-message-prescription_baseline",
+    "schema_version": 1
+  },
+  {
+    "id": "document-deliverables-synced",
+    "kind": "cli",
+    "description": "回归点：文档交付物——skills/fenix-new/SKILL.md §3.2.1 新增第 5 类「需产出他车道产物」禁止项、agents/evolution.md 自进化起草同源同步、core/artifact_ownership.py 与测试文件落位（skills/fenix-new/SKILL.md:216、agents/evolution.md:133）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -c \"from pathlib import Path; need = ['core/artifact_ownership.py', 'tests/test_task_artifact_ownership.py']; assert all(Path(f).exists() for f in need), [f for f in need if not Path(f).exists()]; s = Path('skills/fenix-new/SKILL.md').read_text(encoding='utf-8'); assert '需产出他车道产物' in s; e = Path('agents/evolution.md').read_text(encoding='utf-8'); assert '他车道验证产物' in e; print('document-deliverables-ok')\"",
+        "timeout": 60,
+        "description": "检查四个交付物文件存在且文档含第 5 类禁止项文案"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "document-deliverables-ok"
+      },
+      {
+        "type": "file_content",
+        "path": "skills/fenix-new/SKILL.md",
+        "expected": "需产出他车道产物"
+      },
+      {
+        "type": "file_content",
+        "path": "agents/evolution.md",
+        "expected": "任务行 MUST NOT 要求实现者产出他车道验证产物"
+      }
+    ],
+    "visual_baseline": "document-deliverables-synced_baseline",
+    "schema_version": 1
+  }
+]

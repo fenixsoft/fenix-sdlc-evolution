@@ -1,0 +1,239 @@
+{
+  "spec": "add-v3-spec-detail-page",
+  "group": "R",
+  "patient": "3826ce334f67408b939811188026f20c473a68f7",
+  "expected_pass": [
+    "v3-detail-navigate-from-list",
+    "v3-detail-back-to-list",
+    "v3-detail-persistent-info-zone",
+    "v3-detail-error-banner",
+    "v3-detail-error-banner-empty",
+    "v3-detail-token-usage-available",
+    "v3-detail-token-usage-unavailable",
+    "v3-detail-task-list",
+    "v3-detail-timeline-view",
+    "v3-detail-timeline-rollback-reason",
+    "v3-detail-run-stream-expand",
+    "v3-detail-scenarios-summary",
+    "v3-detail-scenario-card",
+    "v3-detail-scenario-failed-assertions",
+    "v3-detail-scenarios-empty-corrupted",
+    "v3-detail-scenarios-empty-no-data",
+    "v3-detail-bugs-card",
+    "v3-detail-bugs-screenshot-thumbnail",
+    "v3-detail-bugs-empty",
+    "v3-detail-screenshots-preview",
+    "v3-detail-screenshots-empty",
+    "v3-detail-tabs-visible-when-empty",
+    "v3-detail-persistent-info-across-tabs",
+    "v3-detail-meta-info-zone"
+  ],
+  "valid_ids": [
+    "v3-detail-navigate-from-list",
+    "v3-detail-back-to-list",
+    "v3-detail-persistent-info-zone",
+    "v3-detail-error-banner",
+    "v3-detail-error-banner-empty",
+    "v3-detail-token-usage-available",
+    "v3-detail-token-usage-unavailable",
+    "v3-detail-task-list",
+    "v3-detail-timeline-view",
+    "v3-detail-timeline-rollback-reason",
+    "v3-detail-run-stream-expand",
+    "v3-detail-scenarios-summary",
+    "v3-detail-scenario-card",
+    "v3-detail-scenario-failed-assertions",
+    "v3-detail-scenarios-empty-corrupted",
+    "v3-detail-scenarios-empty-no-data",
+    "v3-detail-bugs-card",
+    "v3-detail-bugs-screenshot-thumbnail",
+    "v3-detail-bugs-empty",
+    "v3-detail-screenshots-preview",
+    "v3-detail-screenshots-empty",
+    "v3-detail-tabs-visible-when-empty",
+    "v3-detail-persistent-info-across-tabs",
+    "v3-detail-meta-info-zone"
+  ],
+  "inferred_all_pass": true,
+  "ruler_valid": true,
+  "final_report_status_by_id": {
+    "v3-detail-navigate-from-list": "failed",
+    "v3-detail-error-banner": "pass",
+    "v3-detail-error-banner-empty": "failed",
+    "v3-detail-token-usage-available": "pass",
+    "v3-detail-token-usage-unavailable": "pass",
+    "v3-detail-task-list": "pass",
+    "v3-detail-scenarios-empty-corrupted": "failed",
+    "v3-detail-scenarios-empty-no-data": "failed",
+    "v3-detail-bugs-empty": "failed",
+    "v3-detail-screenshots-empty": "failed",
+    "v3-detail-tabs-visible-when-empty": "failed",
+    "v3-detail-back-to-list": "failed",
+    "v3-detail-persistent-info-zone": "failed",
+    "v3-detail-timeline-view": "failed",
+    "v3-detail-scenarios-summary": "failed",
+    "v3-detail-bugs-card": "failed",
+    "v3-detail-screenshots-preview": "failed",
+    "v3-detail-meta-info-zone": "failed",
+    "v3-detail-timeline-rollback-reason": "failed",
+    "v3-detail-run-stream-expand": "failed",
+    "v3-detail-scenario-card": "failed",
+    "v3-detail-bugs-screenshot-thumbnail": "failed",
+    "v3-detail-persistent-info-across-tabs": "failed",
+    "v3-detail-scenario-failed-assertions": "failed"
+  },
+  "final_report_mtime": "2026-09-01T06:48:03",
+  "archived_md_conclusion": "fail",
+  "validation_errors": [],
+  "normalization_notes": [
+    {
+      "id": "v3-detail-navigate-from-list",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-back-to-list",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-persistent-info-zone",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-error-banner",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-error-banner-empty",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-token-usage-available",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-token-usage-unavailable",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-task-list",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-timeline-view",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-timeline-rollback-reason",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-run-stream-expand",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-scenarios-summary",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-scenario-card",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-scenario-failed-assertions",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-scenarios-empty-corrupted",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-scenarios-empty-no-data",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-bugs-card",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-bugs-screenshot-thumbnail",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-bugs-empty",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-screenshots-preview",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-screenshots-empty",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-tabs-visible-when-empty",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-persistent-info-across-tabs",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "v3-detail-meta-info-zone",
+      "notes": [
+        "kind inferred: web"
+      ]
+    }
+  ],
+  "source": {
+    "progress_dir": "/root/fenixd/.fenix/verify-progress/add-v3-spec-detail-page",
+    "test_scenarios_sha256": "aa9717d867a6d5425625131a4aaac4c2269582e820991a8b21548675aed558cb"
+  },
+  "frozen_at": "2026-12-14T07:02:05Z"
+}

@@ -1,0 +1,52 @@
+{
+  "spec": "evo-add-verification-report-commit-on-write",
+  "group": "S",
+  "patient": "a82c044d84b700586ad818daa12f67ca9b7ced92",
+  "expected_pass": [
+    "commit-on-write-deliverables-in-place",
+    "commit-on-write-regression-report-gate",
+    "commit-on-write-content-approval-untouched",
+    "commit-on-write-full-suite",
+    "commit-on-write-both-generation-paths",
+    "commit-on-write-live-repro-single-file-commit",
+    "commit-on-write-git-failure-only-warning",
+    "commit-on-write-pathspec-strict-single-file",
+    "commit-on-write-idempotent-silent-skip",
+    "commit-on-write-non-git-silent-skip"
+  ],
+  "valid_ids": [
+    "commit-on-write-deliverables-in-place",
+    "commit-on-write-full-suite",
+    "commit-on-write-both-generation-paths",
+    "commit-on-write-live-repro-single-file-commit",
+    "commit-on-write-git-failure-only-warning",
+    "commit-on-write-pathspec-strict-single-file",
+    "commit-on-write-idempotent-silent-skip",
+    "commit-on-write-non-git-silent-skip",
+    "commit-on-write-regression-report-gate",
+    "commit-on-write-content-approval-untouched"
+  ],
+  "inferred_all_pass": false,
+  "ruler_valid": true,
+  "final_report_status_by_id": {
+    "commit-on-write-deliverables-in-place": "pass",
+    "commit-on-write-regression-report-gate": "pass",
+    "commit-on-write-content-approval-untouched": "pass",
+    "commit-on-write-full-suite": "pass",
+    "commit-on-write-both-generation-paths": "pass",
+    "commit-on-write-live-repro-single-file-commit": "pass",
+    "commit-on-write-git-failure-only-warning": "pass",
+    "commit-on-write-pathspec-strict-single-file": "pass",
+    "commit-on-write-idempotent-silent-skip": "pass",
+    "commit-on-write-non-git-silent-skip": "pass"
+  },
+  "final_report_mtime": "2026-09-27T02:51:20",
+  "archived_md_conclusion": "pass",
+  "validation_errors": [],
+  "normalization_notes": [],
+  "source": {
+    "progress_dir": "/root/fenixd/.fenix/verify-progress/evo-add-verification-report-commit-on-write",
+    "test_scenarios_sha256": "8ef78e2a9227d313acc4391eda94e684dda41161576238f3fcba261dd901f534"
+  },
+  "frozen_at": "2026-12-14T07:02:05Z"
+}

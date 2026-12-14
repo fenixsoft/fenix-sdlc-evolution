@@ -1,0 +1,730 @@
+[
+  {
+    "id": "skipalign-whitelist-prefix-hit",
+    "kind": "cli",
+    "description": "读侧白名单前缀归一判定（task 1.1）：skip_reason_hit_whitelist 对带后缀解释的过渡形态（如 \"false_positive (位置已有 fenix-ignore:xxx 标记…)\"）、模板历史 (no_marker) 尾注、首尾空白形态均命中；裸枚举 false_positive/not_worth_fixing 整串快路径命中；None/int/list/空串/unfixable/needs_human 未命中且 MUST NOT 抛异常（非字符串按未命中处理）。出处：core/code_fix.py:140-154（skip_reason_hit_whitelist）、core/code_fix.py:132（IGNORE_ELIGIBLE_SKIP_REASONS）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport sys, json\nsys.path.insert(0, '.')\nfrom core.code_fix import skip_reason_hit_whitelist\nout = {}\nout[\"hit_suffixed\"] = skip_reason_hit_whitelist(\"false_positive (位置已有 fenix-ignore:xxx 标记，理由仍适用)\")\nout[\"hit_no_marker\"] = skip_reason_hit_whitelist(\"false_positive (no_marker)\")\nout[\"hit_bare_fp\"] = skip_reason_hit_whitelist(\"false_positive\")\nout[\"hit_bare_nwf\"] = skip_reason_hit_whitelist(\"not_worth_fixing\")\nout[\"hit_whitespace\"] = skip_reason_hit_whitelist(\"  false_positive  \")\nout[\"miss_none\"] = skip_reason_hit_whitelist(None)\nout[\"miss_int\"] = skip_reason_hit_whitelist(42)\nout[\"miss_list\"] = skip_reason_hit_whitelist([\"false_positive\"])\nout[\"miss_empty\"] = skip_reason_hit_whitelist(\"\")\nout[\"miss_unfixable\"] = skip_reason_hit_whitelist(\"unfixable\")\nout[\"miss_needs_human\"] = skip_reason_hit_whitelist(\"needs_human\")\nprint(\"PROBE \" + json.dumps(out, ensure_ascii=False, sort_keys=True))\nPYEOF",
+        "as": "probe",
+        "timeout": 120,
+        "description": "对 11 种 skip_reason 形态调用 skip_reason_hit_whitelist 并打印 JSON 结果"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "probe",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"hit_suffixed\": true",
+        "description": "带后缀解释的过渡形态命中豁免硬出口"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"hit_no_marker\": true",
+        "description": "模板历史 (no_marker) 尾注命中"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"hit_bare_fp\": true"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"hit_bare_nwf\": true"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"hit_whitespace\": true",
+        "description": "首尾空白 strip 后命中"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"miss_none\": false",
+        "description": "None 按未命中处理"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"miss_int\": false",
+        "description": "非字符串 int 按未命中处理"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"miss_list\": false",
+        "description": "非字符串 list 按未命中处理"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"miss_empty\": false",
+        "description": "空串按未命中处理"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"miss_unfixable\": false"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"miss_needs_human\": false",
+        "description": "既有出口词汇表成员不命中"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "skipalign-split-rows-reason-composition",
+    "kind": "cli",
+    "description": "分区与 ignored 理由组装（task 1.1/2.2）：_split_fix_rows 对带后缀 skip_reason 命中且完整原文（含后缀解释）入 skip_reasons；产物行可选 reason 字段以「；reason: 」并入；带后缀+reason 双字段并存时两者共存；裸枚举行为逐字回归（false_positive/not_worth_fixing 理由=裸值，unfixable/缺省不进豁免）。出处：core/code_fix.py:157-171（_ignored_reason_text）、core/code_fix.py:3091-3144（_split_fix_rows）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport sys, json\nsys.path.insert(0, '.')\nfrom core.code_fix import _split_fix_rows\nclass Rec:\n    def __init__(self): self.records = []\n    def warning(self, tag, msg): self.records.append((\"warning\", tag, msg))\n    def info(self, tag, msg): pass\n    def debug(self, tag, msg): pass\n    def error(self, tag, msg): pass\nrows_hit = [{\"item_id\": \"a\", \"status\": \"skipped\", \"skip_reason\": \"false_positive (位置已有 fenix-ignore:xxx 标记，理由仍适用)\"}]\nf1, s1 = _split_fix_rows(rows_hit)\nrows_reason = [{\"item_id\": \"b\", \"status\": \"skipped\", \"skip_reason\": \"not_worth_fixing\", \"reason\": \"纯风格问题，修复风险大于收益\"}]\nf2, s2 = _split_fix_rows(rows_reason)\nrows_both = [{\"item_id\": \"c\", \"status\": \"skipped\", \"skip_reason\": \"false_positive (no_marker)\", \"reason\": \"非代码文件无法安放注释\"}]\nf3, s3 = _split_fix_rows(rows_both)\nrows_bare = [\n    {\"item_id\": \"d\", \"status\": \"skipped\", \"skip_reason\": \"false_positive\"},\n    {\"item_id\": \"e\", \"status\": \"skipped\", \"skip_reason\": \"not_worth_fixing\"},\n    {\"item_id\": \"h\", \"status\": \"skipped\", \"skip_reason\": \"unfixable\"},\n    {\"item_id\": \"i\", \"status\": \"skipped\"},\n]\nf4, s4 = _split_fix_rows(rows_bare)\nsplit_out = {\"hit\": s1, \"reason\": s2, \"both\": s3, \"bare\": s4}\nprint(\"SPLIT \" + json.dumps(split_out, ensure_ascii=False, sort_keys=True))\nPYEOF",
+        "as": "probe",
+        "timeout": 120,
+        "description": "对四组产物行形态调用 _split_fix_rows 并打印分区结果"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "probe",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"hit\": {\"a\": \"false_positive (位置已有 fenix-ignore:xxx 标记，理由仍适用)\"}",
+        "description": "带后缀命中且 skip_reason 完整原文（含后缀）入 reasons"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"reason\": {\"b\": \"not_worth_fixing；reason: 纯风格问题，修复风险大于收益\"}",
+        "description": "reason 字段以「；reason: 」并入 ignored 理由"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"both\": {\"c\": \"false_positive (no_marker)；reason: 非代码文件无法安放注释\"}",
+        "description": "带后缀+reason 双字段并存时原文与 reason 共存"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"bare\": {\"d\": \"false_positive\", \"e\": \"not_worth_fixing\"",
+        "description": "裸枚举回归：理由=裸值，unfixable/缺省行不进豁免"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "skipalign-offtarget-warning-observability",
+    "kind": "cli",
+    "description": "脱靶 skipped 行可观测（task 1.2）：无法识别的 skip_reason（非白名单裸值/前缀、非既有词汇表 unfixable/needs_human）各记一条 warning（含 item_id 与 skip_reason 原文），且该行不进豁免硬出口（skip_reasons 为空、条目保持 open）；词汇表成员/缺省/非字符串（None/int/list）/纯空白保持现状静默零告警。出处：core/code_fix.py:137（SKIPPED_KEEP_OPEN_REASONS）、core/code_fix.py:3133-3143（脱靶 warning 分支）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport sys, json\nsys.path.insert(0, '.')\nfrom core.code_fix import _split_fix_rows\nclass Rec:\n    def __init__(self): self.records = []\n    def warning(self, tag, msg): self.records.append((\"warning\", tag, msg))\n    def info(self, tag, msg): pass\n    def debug(self, tag, msg): pass\n    def error(self, tag, msg): pass\ncap = Rec()\nrows_off = [\n    {\"item_id\": \"x1\", \"status\": \"skipped\", \"skip_reason\": \"cannot_reproduce_anything\"},\n    {\"item_id\": \"x2\", \"status\": \"skipped\", \"skip_reason\": \"wont_fix_style_only\"},\n]\n_, s_off = _split_fix_rows(rows_off, logger=cap)\nwarn_txt = \" || \".join(f\"{lvl}:{msg}\" for lvl, tag, msg in cap.records)\nrows_silent = [\n    {\"item_id\": \"h\", \"status\": \"skipped\", \"skip_reason\": \"unfixable\"},\n    {\"item_id\": \"i\", \"status\": \"skipped\", \"skip_reason\": \"needs_human\"},\n    {\"item_id\": \"j\", \"status\": \"skipped\"},\n    {\"item_id\": \"k\", \"status\": \"skipped\", \"skip_reason\": None},\n    {\"item_id\": \"l\", \"status\": \"skipped\", \"skip_reason\": 42},\n    {\"item_id\": \"m\", \"status\": \"skipped\", \"skip_reason\": [\"x\"]},\n    {\"item_id\": \"n\", \"status\": \"skipped\", \"skip_reason\": \"   \"},\n]\n_, s_silent = _split_fix_rows(rows_silent, logger=cap)\nout = {\n    \"skip_reasons_off\": s_off,\n    \"warn_count\": len(cap.records),\n    \"has_x1\": \"item_id=x1\" in warn_txt,\n    \"has_x2\": \"item_id=x2\" in warn_txt,\n    \"has_raw1\": \"cannot_reproduce_anything\" in warn_txt,\n    \"has_raw2\": \"wont_fix_style_only\" in warn_txt,\n    \"has_tag\": \"skip_reason 脱靶\" in warn_txt,\n    \"skip_reasons_silent\": s_silent,\n}\nprint(\"OBS \" + json.dumps(out, ensure_ascii=False, sort_keys=True))\nPYEOF",
+        "as": "probe",
+        "timeout": 120,
+        "description": "对脱靶值与静默词汇分别调用 _split_fix_rows 并收集 warning 留痕"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "probe",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"warn_count\": 2",
+        "description": "两个脱靶值各记一条 warning"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"has_x1\": true",
+        "description": "warning 含 item_id"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"has_x2\": true"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"has_raw1\": true",
+        "description": "warning 含 skip_reason 原文"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"has_raw2\": true"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"has_tag\": true",
+        "description": "warning 带脱靶留痕标识文案"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"skip_reasons_off\": {}",
+        "description": "脱靶行不进豁免硬出口（条目保持 open）"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"skip_reasons_silent\": {}"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"skip_reasons_silent\": {}, \"warn_count\": 2}",
+        "description": "静默组（词汇表/缺省/非字符串/纯空白）零新增告警（warn_count 仍为 2）"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "skipalign-ignored-ledger-roundtrip",
+    "kind": "cli",
+    "description": "过渡形态产物端到端落台账（task 1.1/2.2）：fix-out 产物行带后缀 skip_reason + 独立 reason 字段，经 _apply_llm_reject_exits 分区后 mark_ignored 把条目置 ignored 终态，ignored_reason 含 skip_reason 完整原文与 reason 字段组装文本；裸枚举产物理由逐字不回归（=裸值）；批界过滤：产物行带出的批外 open 条目 MUST NOT 被置终态。出处：core/code_fix.py:3147-3175（_apply_llm_reject_exits）、core/code_review.py:2527（mark_ignored）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport sys, json, shutil\nsys.path.insert(0, '.')\nfrom pathlib import Path\nfrom core.code_fix import _apply_llm_reject_exits, read_items\nbase = Path(\".history/tmp/scn-ledger-roundtrip\")\nif base.exists():\n    shutil.rmtree(base)\nroot = base / \"proot\"\nwt = base / \"wt\"\n(root / \".fenix\" / \"code-review\").mkdir(parents=True, exist_ok=True)\n(wt / \".fenix\" / \"code-review\").mkdir(parents=True, exist_ok=True)\nrecords = {\n    \"itm-1\": {\"item_id\": \"itm-1\", \"status\": \"open\", \"file\": \"src/a.py\", \"line\": 1,\n              \"severity\": \"major\", \"category\": \"correctness\", \"title\": \"t1\",\n              \"description\": \"d1\", \"suggestion\": \"s1\", \"fingerprint\": \"fp-1\"},\n    \"itm-2\": {\"item_id\": \"itm-2\", \"status\": \"open\", \"file\": \"src/b.py\", \"line\": 2,\n              \"severity\": \"minor\", \"category\": \"style\", \"title\": \"t2\",\n              \"description\": \"d2\", \"suggestion\": \"s2\", \"fingerprint\": \"fp-2\"},\n    \"oob-9\": {\"item_id\": \"oob-9\", \"status\": \"open\", \"file\": \"src/c.py\", \"line\": 3,\n              \"severity\": \"minor\", \"category\": \"style\", \"title\": \"t9\",\n              \"description\": \"d9\", \"suggestion\": \"s9\", \"fingerprint\": \"fp-9\"},\n}\n(root / \".fenix\" / \"code-review\" / \"items.jsonl\").write_text(\n    \"\".join(json.dumps(v, ensure_ascii=False) + \"\\n\" for v in records.values()),\n    encoding=\"utf-8\")\nout_rows = [\n    {\"item_id\": \"itm-1\", \"status\": \"skipped\", \"skip_reason\": \"false_positive (no_marker)\",\n     \"reason\": \"非代码文件无法安放注释\"},\n    {\"item_id\": \"itm-2\", \"status\": \"skipped\", \"skip_reason\": \"not_worth_fixing\"},\n    {\"item_id\": \"oob-9\", \"status\": \"skipped\", \"skip_reason\": \"false_positive\"},\n]\n(wt / \".fenix\" / \"code-review\" / \"fix-out-r1.jsonl\").write_text(\n    \"\".join(json.dumps(r, ensure_ascii=False) + \"\\n\" for r in out_rows),\n    encoding=\"utf-8\")\nignored, ignore_set, fixed_ids = _apply_llm_reject_exits(root, wt, [\"r1\"], [\"itm-1\", \"itm-2\"])\nitems = read_items(root)\nout = {\n    \"ignored_count\": ignored,\n    \"ignore_set\": sorted(ignore_set),\n    \"fixed_ids\": fixed_ids,\n    \"itm1_status\": items[\"itm-1\"][\"status\"],\n    \"itm1_reason\": items[\"itm-1\"].get(\"ignored_reason\", \"\"),\n    \"itm2_status\": items[\"itm-2\"][\"status\"],\n    \"itm2_reason\": items[\"itm-2\"].get(\"ignored_reason\", \"\"),\n    \"oob_status\": items[\"oob-9\"][\"status\"],\n}\nprint(\"LEDGER \" + json.dumps(out, ensure_ascii=False, sort_keys=True))\nPYEOF",
+        "as": "probe",
+        "timeout": 120,
+        "description": "构造临时项目台账与过渡形态 fix-out 产物，驱动 _apply_llm_reject_exits 落台账"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "probe",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"ignored_count\": 2",
+        "description": "批内两个命中条目均置 ignored"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"itm1_status\": \"ignored\"",
+        "description": "过渡形态（带后缀+reason 字段）条目置 ignored 终态，链当轮收敛"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"itm1_reason\": \"false_positive (no_marker)；reason: 非代码文件无法安放注释\"",
+        "description": "ignored_reason 含完整原文与 reason 组装"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"itm2_status\": \"ignored\""
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"itm2_reason\": \"not_worth_fixing\"",
+        "description": "裸枚举回归：理由逐字=裸值"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"oob_status\": \"open\"",
+        "description": "批界过滤：批外条目不被置终态"
+      },
+      {
+        "type": "output_match",
+        "step": "probe",
+        "expected": "\"ignore_set\": [\"itm-1\", \"itm-2\"]"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "skipalign-template-contract-alignment",
+    "kind": "cli",
+    "description": "模板契约单点口径（task 2.1）：agents/code-fix.md 产物 schema 增补可选 reason 字段（fixed/skipped 均可携带）；skip_reason 枚举纪律收紧为 MUST 只写裸枚举值、MUST NOT 带后缀/说明文本、解释一律写 reason 字段；(no_marker) 规则改写为「skip_reason 保持裸值，(no_marker) 信息写 reason 字段」；清单无对应关系场景的表述修正为在 reason 字段或回复中说明且 skip_reason 保持裸枚举。出处：agents/code-fix.md:24、:83-90（schema）、:94-98（枚举纪律）、:106（(no_marker) 规则）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "sed -n '80,112p' agents/code-fix.md",
+        "as": "template-section",
+        "timeout": 60,
+        "description": "输出 code-fix.md 产物 schema 与枚举纪律段落供输出核对"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "template-section",
+        "expected": 0
+      },
+      {
+        "type": "file_content",
+        "path": "agents/code-fix.md",
+        "expected": "\"reason\": \"可选：解释文本（如 (no_marker) 尾注、与失败用例的对应关系说明），fixed/skipped 均可携带\"",
+        "description": "产物 schema 增补可选 reason 字段"
+      },
+      {
+        "type": "file_content",
+        "path": "agents/code-fix.md",
+        "expected": "MUST 只写以下裸枚举值",
+        "description": "skip_reason 收紧为只允许裸枚举"
+      },
+      {
+        "type": "file_content",
+        "path": "agents/code-fix.md",
+        "expected": "MUST NOT 带任何后缀/说明文本——解释一律写 `reason` 字段",
+        "description": "禁止后缀携带说明、解释文本落 reason 字段"
+      },
+      {
+        "type": "file_content",
+        "path": "agents/code-fix.md",
+        "expected": "带后缀的行按 runner 读侧前缀归一仍可命中硬出口，但属过渡兼容形态，MUST NOT 主动写",
+        "description": "过渡兼容形态定位与禁主动写纪律"
+      },
+      {
+        "type": "file_content",
+        "path": "agents/code-fix.md",
+        "expected": "`skip_reason` 保持裸值，`(no_marker)` 信息写 `reason` 字段，MUST NOT 强行插入",
+        "description": "(no_marker) 规则改写：信息挪 reason 字段"
+      },
+      {
+        "type": "file_content",
+        "path": "agents/code-fix.md",
+        "expected": "并在产物行新增的可选 `reason` 字段或回复中说明对应关系（`skip_reason` MUST 保持裸枚举，MUST NOT 附带说明文本）",
+        "description": ":24 表述同步修正"
+      },
+      {
+        "type": "file_content",
+        "path": "agents/code-fix.md",
+        "expected": "- `false_positive`：核实后确认问题不成立（MUST 基于目标文件实际代码的阅读核实，非仅凭 description 字面）。置 `ignored` 终态，不再重修。",
+        "description": "false_positive 枚举语义留存"
+      },
+      {
+        "type": "file_content",
+        "path": "agents/code-fix.md",
+        "expected": "- `not_worth_fixing`：问题成立但不值得修（纯风格/影响极小/修复风险更大）。同样置 `ignored` 终态。",
+        "description": "not_worth_fixing 枚举语义留存"
+      },
+      {
+        "type": "output_match",
+        "step": "template-section",
+        "expected": "MUST 只写以下裸枚举值",
+        "description": "枚举纪律段落真实渲染于 schema 区段"
+      },
+      {
+        "type": "output_match",
+        "step": "template-section",
+        "expected": "\"reason\": \"可选：解释文本",
+        "description": "reason 字段在 JSON schema 块内"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "skipalign-unit-tests-whitelist",
+    "kind": "cli",
+    "description": "交付测试组 1（task 3.1 白名单判定）：tests/test_code_fix_skip_reason_alignment.py::TestSkipReasonWhitelist 6 用例全绿——裸枚举快路径、带后缀命中、(no_marker) 命中、首尾空白、缺失/非字符串不抛异常、无关值与词汇表未命中。出处：tests/test_code_fix_skip_reason_alignment.py:83-118（用例名取自真实 def test_* 定义，非参数化无后缀）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest \"tests/test_code_fix_skip_reason_alignment.py::TestSkipReasonWhitelist\" -v --tb=short",
+        "as": "pytest",
+        "timeout": 300,
+        "description": "跑白名单判定测试组（verbose，仅 -v 不与 -q 并用）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "pytest",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestSkipReasonWhitelist::test_bare_enums_hit PASSED",
+        "description": "裸枚举快路径用例通过"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestSkipReasonWhitelist::test_suffixed_reasons_hit PASSED",
+        "description": "带后缀命中用例通过"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestSkipReasonWhitelist::test_no_marker_suffix_hit PASSED",
+        "description": "(no_marker) 尾注命中用例通过"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestSkipReasonWhitelist::test_surrounding_whitespace_hit PASSED",
+        "description": "首尾空白命中用例通过"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestSkipReasonWhitelist::test_missing_and_non_string_miss_without_raise PASSED",
+        "description": "缺失/非字符串不抛异常用例通过"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestSkipReasonWhitelist::test_unrelated_and_vocab_miss PASSED",
+        "description": "无关值与词汇表未命中用例通过"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "6 passed",
+        "description": "6 用例全数通过"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "skipalign-unit-tests-split",
+    "kind": "cli",
+    "description": "交付测试组 2（task 3.1 分区/组装/台账）：tests/test_code_fix_skip_reason_alignment.py::TestSplitFixRowsAlignment 与 ::TestIgnoredRoundTrip 10 用例全绿——带后缀完整原文入 reasons、reason 字段并入、双字段并存、reason-only 保持 open、裸枚举回归、重试 fixed 优先、脱靶 warning 留痕、词汇表/缺省/非字符串静默、fixed 行不告警、mark_ignored 落台账端到端。出处：tests/test_code_fix_skip_reason_alignment.py:121-255",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest \"tests/test_code_fix_skip_reason_alignment.py::TestSplitFixRowsAlignment\" \"tests/test_code_fix_skip_reason_alignment.py::TestIgnoredRoundTrip\" -v --tb=short",
+        "as": "pytest",
+        "timeout": 300,
+        "description": "跑分区/组装/台账测试组（verbose，仅 -v 不与 -q 并用）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "pytest",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestSplitFixRowsAlignment::test_suffixed_hit_composes_full_text_into_reasons PASSED"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestSplitFixRowsAlignment::test_reason_field_merged_into_ignored_text PASSED"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestSplitFixRowsAlignment::test_suffixed_with_reason_field_both_present PASSED"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestSplitFixRowsAlignment::test_reason_only_row_stays_open PASSED"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestSplitFixRowsAlignment::test_bare_enum_regression PASSED",
+        "description": "裸枚举行为回归防护"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestSplitFixRowsAlignment::test_retry_fixed_wins_over_earlier_skip PASSED",
+        "description": "重试 fixed 优先于首轮 skipped"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestSplitFixRowsAlignment::test_offtarget_value_warns_and_stays_open PASSED"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestSplitFixRowsAlignment::test_vocab_and_missing_and_non_string_silent PASSED"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestSplitFixRowsAlignment::test_fixed_rows_never_warn PASSED"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestIgnoredRoundTrip::test_mark_ignored_records_composed_reason PASSED",
+        "description": "组装理由经 mark_ignored 落台账端到端"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "10 passed",
+        "description": "10 用例全数通过"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "skipalign-unit-tests-zero-guard",
+    "kind": "cli",
+    "description": "交付测试组 3（task 3.2 链级零进度护栏）：tests/test_code_fix_skip_reason_alignment.py::TestZeroProgressGuard 6 用例全绿——连续 2 轮零核销触发熔断+信号+暂停、单轮不触发、有进度轮归零、台账变更解除、人工 override 解除、无变更持续拦截不重复发信号。出处：tests/test_code_fix_skip_reason_alignment.py:421-550",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest \"tests/test_code_fix_skip_reason_alignment.py::TestZeroProgressGuard\" -v --tb=short",
+        "as": "pytest",
+        "timeout": 600,
+        "description": "跑链级零进度护栏测试组（fake runner + 真 git worktree 驱动 checkpoint）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "pytest",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestZeroProgressGuard::test_two_zero_rounds_pause_and_alert PASSED",
+        "description": "连续 2 轮零进度熔断+信号+暂停用例通过"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestZeroProgressGuard::test_single_zero_round_no_pause PASSED",
+        "description": "单轮零进度不触发用例通过"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestZeroProgressGuard::test_progress_round_resets_counter PASSED",
+        "description": "有进度轮计数归零用例通过"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestZeroProgressGuard::test_release_via_ledger_change PASSED",
+        "description": "台账变更解除用例通过"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestZeroProgressGuard::test_release_via_manual_override PASSED",
+        "description": "人工 override 解除用例通过"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "TestZeroProgressGuard::test_no_ledger_change_stays_paused PASSED",
+        "description": "无变更持续拦截、不重复发信号用例通过"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest",
+        "expected": "6 passed",
+        "description": "6 用例全数通过"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "skipalign-guard-zero-progress-pause",
+    "kind": "cli",
+    "description": "链级零进度护栏熔断实驱动（task 1.3 / spec R4 零进度熔断）：经 CodeFixOrchestrator.checkpoint 连续 2 轮收尾 rollup 零核销（resolved+ignored=0）——第 1 轮 zero_progress_rounds=1 不熔断；第 2 轮计数达 2 熔断：zero_progress_paused=true、台账 open 条目快照持久化（zero_progress_paused_open_ids）、AdminStore 恰落一条 code_fix_zero_progress_paused 信号（source=code-fix-lane、描述含「连续 2 轮」）；第 3 个 checkpoint 被护栏拦截（triggered=false、reason=zero_progress_paused），进度面 phase=blocked、reason=zero_progress_paused 呈现暂停原因。环境依赖：无（fake runner + 真 git 仓临时 worktree，全部落 .history/tmp）。出处：core/code_fix.py:3697（ZERO_PROGRESS_PAUSE_ROUNDS=2）、:3698（信号类型）、:5798-5853（_zero_progress_guard_fields）、:5006-5067（checkpoint 拦截）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport sys, json, itertools\nsys.path.insert(0, '.')\nimport core.agent_runner.maintenance_runs as mrm\nfrom tests.test_code_fix_skip_reason_alignment import (\n    _CFG_BS1, _RecLogger, _ZeroRunner, _make_project_root, _zero_progress_alerts,\n)\nfrom core.code_fix import CodeFixOrchestrator, read_progress\n\ncounter = itertools.count()\nmrm._unique_code_fix_run_id = lambda runner, exclude=(): f\"code-fix-scn-pause-{next(counter)}\"\n\nproot = _make_project_root([\"a\"])\nrunner = _ZeroRunner(proot, fix_success=False)\norch = CodeFixOrchestrator(runner, proot, config=_CFG_BS1, logger=_RecLogger())\n\nr1 = orch.checkpoint()\np1 = read_progress(proot)\nround1 = {\"triggered\": r1[\"triggered\"], \"rounds\": p1[\"zero_progress_rounds\"], \"paused\": p1[\"zero_progress_paused\"]}\nr2 = orch.checkpoint()\np2 = read_progress(proot)\nalerts = _zero_progress_alerts(proot)\nround2 = {\n    \"triggered\": r2[\"triggered\"], \"rounds\": p2[\"zero_progress_rounds\"],\n    \"paused\": p2[\"zero_progress_paused\"], \"open_snapshot\": p2[\"zero_progress_paused_open_ids\"],\n    \"alert_count\": len(alerts),\n    \"alert_type\": alerts[0][\"signal_type\"] if alerts else \"\",\n    \"alert_source\": alerts[0][\"source\"] if alerts else \"\",\n    \"alert_desc_has_2rounds\": \"连续 2 轮\" in alerts[0][\"description\"] if alerts else False,\n}\nr3 = orch.checkpoint()\np3 = read_progress(proot)\nround3 = {\"triggered\": r3[\"triggered\"], \"reason\": r3[\"reason\"], \"phase\": p3[\"phase\"], \"reason_field\": p3[\"reason\"], \"paused_still\": p3[\"zero_progress_paused\"]}\nout = {\"round1\": round1, \"round2\": round2, \"round3\": round3}\nprint(\"PAUSE \" + json.dumps(out, ensure_ascii=False, sort_keys=True))\nPYEOF",
+        "as": "guard",
+        "timeout": 300,
+        "description": "连续 3 个 checkpoint 驱动零进度熔断并读进度字段与 AdminStore 信号"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "guard",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "guard",
+        "expected": "\"round1\": {\"paused\": false, \"rounds\": 1, \"triggered\": true}",
+        "description": "第 1 轮零核销：计数 1、不熔断"
+      },
+      {
+        "type": "output_match",
+        "step": "guard",
+        "expected": "\"paused\": true, \"rounds\": 2, \"triggered\": true",
+        "description": "第 2 轮零核销：计数达 2、熔断落暂停标记"
+      },
+      {
+        "type": "output_match",
+        "step": "guard",
+        "expected": "\"open_snapshot\": [\"a\"]",
+        "description": "暂停时台账 open 条目快照持久化（解除复核基准）"
+      },
+      {
+        "type": "output_match",
+        "step": "guard",
+        "expected": "\"alert_count\": 1",
+        "description": "每暂停 episode 恰一条 admin 信号"
+      },
+      {
+        "type": "output_match",
+        "step": "guard",
+        "expected": "\"alert_type\": \"code_fix_zero_progress_paused\"",
+        "description": "信号类型 code_fix_zero_progress_paused"
+      },
+      {
+        "type": "output_match",
+        "step": "guard",
+        "expected": "\"alert_source\": \"code-fix-lane\"",
+        "description": "信号来源 code-fix-lane"
+      },
+      {
+        "type": "output_match",
+        "step": "guard",
+        "expected": "\"alert_desc_has_2rounds\": true",
+        "description": "信号描述说明链与连续零进度轮数（含「连续 2 轮」）"
+      },
+      {
+        "type": "output_match",
+        "step": "guard",
+        "expected": "\"round3\": {\"paused_still\": true, \"phase\": \"blocked\", \"reason\": \"zero_progress_paused\", \"reason_field\": \"zero_progress_paused\", \"triggered\": false}",
+        "description": "第 3 个 checkpoint 被拦截：triggered=false，进度面 phase=blocked、reason=zero_progress_paused"
+      },
+      {
+        "type": "output_match",
+        "step": "guard",
+        "expected": "\"paused_still\": true"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "skipalign-guard-reset-release",
+    "kind": "cli",
+    "description": "护栏归零与解除路径实驱动（task 1.3 / spec R4 进度恢复归零+暂停解除）：单轮零进度（rounds=1）不触发暂停不发信号；随后有进度轮（fixer 产物全 fixed → rollup resolved=1）计数立即归零且条目核销为 resolved；再起算的新零进度轮从 0 起算（rounds=1，不与历史累计、不熔断）；暂停后台账未变更持续拦截且不重复发信号，新一轮评审产出台账变更（open 集合 ≠ 暂停快照）→ 选批扫描复核解除（paused=false、快照清空）并在同一 checkpoint 恢复派批。环境依赖：无（fake runner + 真 git 仓临时 worktree，全部落 .history/tmp）。出处：core/code_fix.py:5827-5835（归零条件）、:5012-5052（解除复核）、:5028-5052（解除放行）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport sys, json, itertools\nsys.path.insert(0, '.')\nimport core.agent_runner.maintenance_runs as mrm\nfrom tests.test_code_fix_skip_reason_alignment import (\n    _CFG_BS1, _RecLogger, _ZeroRunner, _make_project_root, _append_open_item, _zero_progress_alerts,\n)\nfrom core.code_fix import CodeFixOrchestrator, read_progress, read_items\n\ncounter = itertools.count()\nmrm._unique_code_fix_run_id = lambda runner, exclude=(): f\"code-fix-scn-rel-{next(counter)}\"\n\nproot = _make_project_root([\"a\"])\nrunner = _ZeroRunner(proot, fix_success=False)\norch = CodeFixOrchestrator(runner, proot, config=_CFG_BS1, logger=_RecLogger())\n\n# ① 单轮零进度：计数 1，不暂停、不发信号\nr1 = orch.checkpoint()\np1 = read_progress(proot)\nzero_round = {\"triggered\": r1[\"triggered\"], \"rounds\": p1[\"zero_progress_rounds\"], \"paused\": p1[\"zero_progress_paused\"], \"alerts\": len(_zero_progress_alerts(proot))}\n\n# ② 有进度轮（产物全 fixed → rollup resolved=1）：计数归零、条目核销\nrunner.fix_success = True\nr2 = orch.checkpoint()\np2 = read_progress(proot)\nprogress_round = {\"triggered\": r2[\"triggered\"], \"rounds\": p2[\"zero_progress_rounds\"], \"paused\": p2[\"zero_progress_paused\"], \"item_status\": read_items(proot)[\"a\"][\"status\"]}\n\n# ③ 新零进度轮从 0 起算：rounds=1，不与历史累计、不熔断\n_append_open_item(proot, \"b\")\nrunner.fix_success = False\nr3 = orch.checkpoint()\np3 = read_progress(proot)\nnew_zero_round = {\"triggered\": r3[\"triggered\"], \"rounds\": p3[\"zero_progress_rounds\"], \"paused\": p3[\"zero_progress_paused\"]}\nout = {\"zero_round\": zero_round, \"progress_round\": progress_round, \"new_zero_round\": new_zero_round}\nprint(\"RESET \" + json.dumps(out, ensure_ascii=False, sort_keys=True))\nPYEOF",
+        "as": "reset",
+        "timeout": 300,
+        "description": "零进度轮→有进度轮→新零进度轮三段序列验证计数归零与重起算"
+      },
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport sys, json, itertools\nsys.path.insert(0, '.')\nimport core.agent_runner.maintenance_runs as mrm\nfrom tests.test_code_fix_skip_reason_alignment import (\n    _CFG_BS1, _RecLogger, _ZeroRunner, _make_project_root, _append_open_item, _zero_progress_alerts,\n)\nfrom core.code_fix import CodeFixOrchestrator, read_progress\n\ncounter = itertools.count()\nmrm._unique_code_fix_run_id = lambda runner, exclude=(): f\"code-fix-scn-rel2-{next(counter)}\"\n\nproot = _make_project_root([\"a\"])\nrunner = _ZeroRunner(proot, fix_success=False)\norch = CodeFixOrchestrator(runner, proot, config=_CFG_BS1, logger=_RecLogger())\n\norch.checkpoint()\norch.checkpoint()\np = read_progress(proot)\npaused_state = {\"rounds\": p[\"zero_progress_rounds\"], \"paused\": p[\"zero_progress_paused\"], \"snapshot\": p[\"zero_progress_paused_open_ids\"], \"alerts\": len(_zero_progress_alerts(proot))}\nblocked = orch.checkpoint()\np_blocked = read_progress(proot)\nblocked_checkpoint = {\"triggered\": blocked[\"triggered\"], \"reason\": blocked[\"reason\"], \"phase\": p_blocked[\"phase\"]}\n\n# 台账未变更：重复 checkpoint 不自行解除、不重复发信号\norch.checkpoint()\nstill = {\"paused\": read_progress(proot)[\"zero_progress_paused\"], \"alerts\": len(_zero_progress_alerts(proot))}\n\n# 新一轮评审产出台账变更：open 集合 ≠ 暂停快照 → 选批扫描复核解除并放行\n_append_open_item(proot, \"c\")\nrel = orch.checkpoint()\np_rel = read_progress(proot)\nafter_ledger_change = {\"triggered\": rel[\"triggered\"], \"paused\": p_rel[\"zero_progress_paused\"], \"snapshot\": p_rel[\"zero_progress_paused_open_ids\"]}\nout = {\"paused_state\": paused_state, \"blocked_checkpoint\": blocked_checkpoint, \"still_paused\": still, \"after_ledger_change\": after_ledger_change}\nprint(\"RELEASE \" + json.dumps(out, ensure_ascii=False, sort_keys=True))\nPYEOF",
+        "as": "release",
+        "timeout": 300,
+        "description": "熔断后台账未变更持续拦截；追加 open 条目后选批扫描复核解除并放行"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "reset",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "reset",
+        "expected": "\"zero_round\": {\"alerts\": 0, \"paused\": false, \"rounds\": 1, \"triggered\": true}",
+        "description": "单轮零进度：计数 1、不暂停、不发信号"
+      },
+      {
+        "type": "output_match",
+        "step": "reset",
+        "expected": "\"item_status\": \"resolved\", \"paused\": false, \"rounds\": 0",
+        "description": "有进度轮（resolved>0）：计数归零、条目核销"
+      },
+      {
+        "type": "output_match",
+        "step": "reset",
+        "expected": "\"new_zero_round\": {\"paused\": false, \"rounds\": 1, \"triggered\": true}",
+        "description": "新零进度轮从 0 起算：rounds=1 不熔断、不与历史累计"
+      },
+      {
+        "type": "exit_code",
+        "step": "release",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "release",
+        "expected": "\"paused_state\": {\"alerts\": 1, \"paused\": true, \"rounds\": 2, \"snapshot\": [\"a\"]}",
+        "description": "熔断态：暂停标记 + open 快照 + 恰一条信号"
+      },
+      {
+        "type": "output_match",
+        "step": "release",
+        "expected": "\"blocked_checkpoint\": {\"phase\": \"blocked\", \"reason\": \"zero_progress_paused\", \"triggered\": false}",
+        "description": "暂停期间 checkpoint 被拦截"
+      },
+      {
+        "type": "output_match",
+        "step": "release",
+        "expected": "\"still_paused\": {\"alerts\": 1, \"paused\": true}",
+        "description": "台账未变更：不自行解除、不重复发信号"
+      },
+      {
+        "type": "output_match",
+        "step": "release",
+        "expected": "\"after_ledger_change\": {\"paused\": false, \"snapshot\": [], \"triggered\": true}",
+        "description": "台账变更复核解除：清标记/快照并在同一 checkpoint 恢复派批"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  }
+]

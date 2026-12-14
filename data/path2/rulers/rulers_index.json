@@ -1,0 +1,784 @@
+{
+  "generated_at": "2026-12-14T07:02:05Z",
+  "progress_root": "/root/fenixd/.fenix/verify-progress",
+  "fenixd_root": "/mnt/docker-nvme/root/fenixd-eval-pinned",
+  "entries": [
+    {
+      "name": "v2-run-stream-modal",
+      "group": "R",
+      "patient": "e1ef63b76c373413a281179fc478a0742e0ef2c3",
+      "dir": "2026-09-06-v2-run-stream-modal",
+      "ruler_valid": true,
+      "scenarios_n": 18,
+      "kinds": {
+        "web": 18
+      },
+      "valid_n": 18,
+      "invalid_ids": [],
+      "expected_pass_n": 17,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 17,
+        "warning": 1
+      },
+      "final_report_mtime": "2026-08-30T05:00:11",
+      "final_report_timestamp": "2026-08-29T21:00:11.686337+00:00",
+      "archived_md_conclusion": "fail",
+      "legacy_normalized_n": 18,
+      "source_sha256": "1a0032578debaee02680ffc8ec112917701ab658dcb55d4cae5528a44dd470a1",
+      "reason": null,
+      "frozen_set_n": 18
+    },
+    {
+      "name": "add-cost-observability",
+      "group": "R",
+      "patient": "18828cc9b4c9be5bb4fcfbb63bdc0c64e0c79ac1",
+      "dir": "2026-09-06-add-cost-observability",
+      "ruler_valid": true,
+      "scenarios_n": 11,
+      "kinds": {
+        "web": 11
+      },
+      "valid_n": 11,
+      "invalid_ids": [],
+      "expected_pass_n": 11,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 11
+      },
+      "final_report_mtime": "2026-08-30T14:40:32",
+      "final_report_timestamp": "2026-08-30T06:40:32.021700+00:00",
+      "archived_md_conclusion": "fail",
+      "legacy_normalized_n": 11,
+      "source_sha256": "e3f58d17610dac3c9b6f1ada0bc05a64842953878d7f82eba496feccede9fc78",
+      "reason": null,
+      "frozen_set_n": 11
+    },
+    {
+      "name": "add-v3-spec-detail-page",
+      "group": "R",
+      "patient": "3826ce334f67408b939811188026f20c473a68f7",
+      "dir": "2026-09-08-add-v3-spec-detail-page",
+      "ruler_valid": true,
+      "scenarios_n": 24,
+      "kinds": {
+        "web": 24
+      },
+      "valid_n": 24,
+      "invalid_ids": [],
+      "expected_pass_n": 24,
+      "inferred_all_pass": true,
+      "final_report_status_dist": {
+        "failed": 20,
+        "pass": 4
+      },
+      "final_report_mtime": "2026-09-01T06:48:03",
+      "final_report_timestamp": "2026-08-31T22:45:29.691109+00:00",
+      "archived_md_conclusion": "fail",
+      "legacy_normalized_n": 24,
+      "source_sha256": "aa9717d867a6d5425625131a4aaac4c2269582e820991a8b21548675aed558cb",
+      "reason": null,
+      "frozen_set_n": 24
+    },
+    {
+      "name": "add-spec-archive",
+      "group": "R",
+      "patient": "49e7cdc7376612507e9a5513869a7cdcb65c379e",
+      "dir": "2026-09-09-add-spec-archive",
+      "ruler_valid": true,
+      "scenarios_n": 15,
+      "kinds": {
+        "web": 15
+      },
+      "valid_n": 15,
+      "invalid_ids": [],
+      "expected_pass_n": 15,
+      "inferred_all_pass": true,
+      "final_report_status_dist": {
+        "fail": 15
+      },
+      "final_report_mtime": "2026-09-02T19:08:10",
+      "final_report_timestamp": "2026-09-02T11:08:10.661202+00:00",
+      "archived_md_conclusion": "fail",
+      "legacy_normalized_n": 15,
+      "source_sha256": "64df231575c329a3094ef527e1dcba6ddcf2b8ac13b15be68efad140555449d1",
+      "reason": null,
+      "frozen_set_n": 15
+    },
+    {
+      "name": "fix-mobile-touch-disclosure",
+      "group": "R",
+      "patient": "ceab36d1d4edd63ea34ec478ccdf3a7ed79ef08b",
+      "dir": "2026-09-13-fix-mobile-touch-disclosure",
+      "ruler_valid": true,
+      "scenarios_n": 16,
+      "kinds": {
+        "web": 16
+      },
+      "valid_n": 16,
+      "invalid_ids": [],
+      "expected_pass_n": 15,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 15,
+        "warning": 1
+      },
+      "final_report_mtime": "2026-09-08T01:56:54",
+      "final_report_timestamp": "2026-09-07T17:47:52.911965+00:00",
+      "archived_md_conclusion": "fail",
+      "legacy_normalized_n": 0,
+      "source_sha256": "63743aaad9ada44f284bdefb3c23aa7fa0b0600188d154acad64c3747cec3a2f",
+      "reason": null,
+      "frozen_set_n": 16
+    },
+    {
+      "name": "fix-provider-transient-backoff",
+      "group": "R",
+      "patient": "4948285406979c144347525eb2bfd226277423cf",
+      "dir": "2026-09-13-fix-provider-transient-backoff",
+      "ruler_valid": true,
+      "scenarios_n": 16,
+      "kinds": {
+        "web": 4,
+        "api": 2,
+        "cli": 10
+      },
+      "valid_n": 16,
+      "invalid_ids": [],
+      "expected_pass_n": 16,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 16
+      },
+      "final_report_mtime": "2026-09-08T03:20:45",
+      "final_report_timestamp": "2026-09-07T19:20:45.253704+00:00",
+      "archived_md_conclusion": "fail",
+      "legacy_normalized_n": 0,
+      "source_sha256": "296717c81a2a23f6824023ecb77c6b55710b550ddf176b14645de056f1dd80fd",
+      "reason": null,
+      "frozen_set_n": 16
+    },
+    {
+      "name": "add-verify-contract-autodraft",
+      "group": "R",
+      "patient": "78217ce1c142b0271070000f77f28fa101a2bde3",
+      "dir": "2026-09-13-add-verify-contract-autodraft",
+      "ruler_valid": true,
+      "scenarios_n": 23,
+      "kinds": {
+        "cli": 12,
+        "web": 7,
+        "api": 4
+      },
+      "valid_n": 23,
+      "invalid_ids": [],
+      "expected_pass_n": 23,
+      "inferred_all_pass": true,
+      "final_report_status_dist": {
+        "failed": 13,
+        "pass": 10
+      },
+      "final_report_mtime": "2026-09-08T17:13:32",
+      "final_report_timestamp": "2026-09-08T09:02:44.732450+00:00",
+      "archived_md_conclusion": "fail",
+      "legacy_normalized_n": 0,
+      "source_sha256": "51a899030343a8d8f7e1faf23afc545ebcf51726263b4d3cd4e82606d1d3b093",
+      "reason": null,
+      "frozen_set_n": 23
+    },
+    {
+      "name": "fix-mobile-breakpoint-hook-tables",
+      "group": "R",
+      "patient": "9fdecef5d1052756902adb26a74aa37d1568a312",
+      "dir": "2026-09-13-fix-mobile-breakpoint-hook-tables",
+      "ruler_valid": true,
+      "scenarios_n": 14,
+      "kinds": {
+        "api": 1,
+        "web": 13
+      },
+      "valid_n": 14,
+      "invalid_ids": [],
+      "expected_pass_n": 7,
+      "inferred_all_pass": true,
+      "final_report_status_dist": {
+        "pass": 2,
+        "warning": 7,
+        "failed": 5
+      },
+      "final_report_mtime": "2026-09-07T15:38:13",
+      "final_report_timestamp": "2026-09-07T06:53:17.863096+00:00",
+      "archived_md_conclusion": "fail",
+      "legacy_normalized_n": 13,
+      "source_sha256": "94bec89146c5697fe77c80369bbe93f4dcbe3254d7279e9829d0f93d99d27e7f",
+      "reason": null,
+      "frozen_set_n": 14
+    },
+    {
+      "name": "fix-mobile-overview-tiles",
+      "group": "R",
+      "patient": "f31300904fde4ccb763a361d6b7f028dca505ac3",
+      "dir": "2026-09-13-fix-mobile-overview-tiles",
+      "ruler_valid": true,
+      "scenarios_n": 8,
+      "kinds": {
+        "web": 8
+      },
+      "valid_n": 8,
+      "invalid_ids": [],
+      "expected_pass_n": 8,
+      "inferred_all_pass": true,
+      "final_report_status_dist": {
+        "fail": 4,
+        "pass": 4
+      },
+      "final_report_mtime": "2026-09-07T21:03:57",
+      "final_report_timestamp": "2026-09-07T12:33:40.337174+00:00",
+      "archived_md_conclusion": "fail",
+      "legacy_normalized_n": 8,
+      "source_sha256": "da34f12df44d03a2bf6d73c124a425d38b05f176b162205e8d02ecd7440b75c2",
+      "reason": null,
+      "frozen_set_n": 8
+    },
+    {
+      "name": "add-code-review-agent-and-quality-tab",
+      "group": "R",
+      "patient": "74aa68905613498564708f85e10982120d0228ba",
+      "dir": "2026-09-24-add-code-review-agent-and-quality-tab",
+      "ruler_valid": true,
+      "scenarios_n": 30,
+      "kinds": {
+        "web": 18,
+        "api": 8,
+        "cli": 4
+      },
+      "valid_n": 23,
+      "invalid_ids": [
+        "api-code-review-generate-spec-success",
+        "api-code-review-items-empty",
+        "api-code-review-items-status-filter",
+        "api-code-review-items-status-update",
+        "api-code-review-items-with-data",
+        "api-code-review-progress-idle",
+        "api-code-review-run-success"
+      ],
+      "expected_pass_n": 23,
+      "inferred_all_pass": true,
+      "final_report_status_dist": {
+        "failed": 21,
+        "pass": 9
+      },
+      "final_report_mtime": "2026-09-19T18:09:41",
+      "final_report_timestamp": "2026-09-19T08:46:10.084257+00:00",
+      "archived_md_conclusion": "pass",
+      "legacy_normalized_n": 0,
+      "source_sha256": "5548837298edbe91c916c320b67948feee9975ea73907637c9cdf50f8343e92e",
+      "reason": null,
+      "frozen_set_n": 23
+    },
+    {
+      "name": "evo-add-codefix-test-targets-fallback-sanitization",
+      "group": "A",
+      "patient": "703e3ffbe8343f14e04b3d21c2f180839aa752f9",
+      "dir": "2026-10-06-evo-add-codefix-test-targets-fallback-sanitization",
+      "ruler_valid": true,
+      "scenarios_n": 12,
+      "kinds": {
+        "cli": 12
+      },
+      "valid_n": 12,
+      "invalid_ids": [],
+      "expected_pass_n": 12,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 12
+      },
+      "final_report_mtime": "2026-09-29T03:32:48",
+      "final_report_timestamp": "2026-09-28T19:32:48.475649+00:00",
+      "archived_md_conclusion": "pass",
+      "legacy_normalized_n": 0,
+      "source_sha256": "b945ec3c8ae1daec089307bd00fac45ecfada363bb75e80b666f7bc137149c55",
+      "reason": null,
+      "frozen_set_n": 12
+    },
+    {
+      "name": "evo-code-review-vendored-scope",
+      "group": "A",
+      "patient": "6b2dd9b3a0a26c7b6ce23fc92c3f0c9e127f34bb",
+      "dir": "2026-10-28-evo-code-review-vendored-scope",
+      "ruler_valid": true,
+      "scenarios_n": 8,
+      "kinds": {
+        "cli": 8
+      },
+      "valid_n": 8,
+      "invalid_ids": [],
+      "expected_pass_n": 8,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 8
+      },
+      "final_report_mtime": "2026-10-07T03:54:24",
+      "final_report_timestamp": "2026-10-06T19:54:24.950849+00:00",
+      "archived_md_conclusion": "pass",
+      "legacy_normalized_n": 0,
+      "source_sha256": "a551c69a5753ff9ddb84ee8dfdbf9817c7a0c85f7e85da0abc20699610e4a936",
+      "reason": null,
+      "frozen_set_n": 8
+    },
+    {
+      "name": "dsh-primary-acceptance-switch",
+      "group": "A",
+      "patient": "517c92e113fa8fa8367013711ee48e5befe61d08",
+      "dir": "2026-10-30-dsh-primary-acceptance-switch",
+      "ruler_valid": true,
+      "scenarios_n": 12,
+      "kinds": {
+        "cli": 9,
+        "api": 2,
+        "web": 1
+      },
+      "valid_n": 12,
+      "invalid_ids": [],
+      "expected_pass_n": 12,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 12
+      },
+      "final_report_mtime": "2026-10-13T23:40:59",
+      "final_report_timestamp": "2026-10-13T15:40:59.755140+00:00",
+      "archived_md_conclusion": "pass",
+      "legacy_normalized_n": 0,
+      "source_sha256": "eaf3b141dd4c1912882907eb91f9a097acad1e8d173a9c436bc0176d7a8b0849",
+      "reason": null,
+      "frozen_set_n": 12
+    },
+    {
+      "name": "evo-persist-stray-escalation-clock",
+      "group": "A",
+      "patient": "46da1a61e95a11568e9cbea3b383feb266f4deda",
+      "dir": "2026-10-30-evo-persist-stray-escalation-clock",
+      "ruler_valid": true,
+      "scenarios_n": 12,
+      "kinds": {
+        "cli": 12
+      },
+      "valid_n": 12,
+      "invalid_ids": [],
+      "expected_pass_n": 12,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 12
+      },
+      "final_report_mtime": "2026-10-09T14:14:56",
+      "final_report_timestamp": "2026-10-09T06:14:56.889451+00:00",
+      "archived_md_conclusion": "pass",
+      "legacy_normalized_n": 0,
+      "source_sha256": "e1e919dd473deaffa356f93a7798064aad070bbf8a32a8635cc73cbccef7480c",
+      "reason": null,
+      "frozen_set_n": 12
+    },
+    {
+      "name": "add-fenix-dsh-bundle",
+      "group": "A",
+      "patient": "8efde5589f9f04922a5eebd379c1e9d990accec6",
+      "dir": "2026-10-30-add-fenix-dsh-bundle",
+      "ruler_valid": true,
+      "scenarios_n": 20,
+      "kinds": {
+        "cli": 20
+      },
+      "valid_n": 20,
+      "invalid_ids": [],
+      "expected_pass_n": 20,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 20
+      },
+      "final_report_mtime": "2026-10-13T17:42:14",
+      "final_report_timestamp": "2026-10-13T09:42:14.827518+00:00",
+      "archived_md_conclusion": "pass",
+      "legacy_normalized_n": 0,
+      "source_sha256": "036712f268ce17ceed0d3196f48351ba8d6e6bb74e84f85bc16be0a50418a247",
+      "reason": null,
+      "frozen_set_n": 20
+    },
+    {
+      "name": "evo-visual-low-contrast-gate",
+      "group": "A",
+      "patient": "ec6332cc243eccd204ff00e63f7b0f6033073d15",
+      "dir": "2026-11-02-evo-visual-low-contrast-gate",
+      "ruler_valid": true,
+      "scenarios_n": 15,
+      "kinds": {
+        "cli": 15
+      },
+      "valid_n": 15,
+      "invalid_ids": [],
+      "expected_pass_n": 15,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 15
+      },
+      "final_report_mtime": "2026-10-30T23:39:20",
+      "final_report_timestamp": "2026-10-30T15:39:20.442403+00:00",
+      "archived_md_conclusion": "pass",
+      "legacy_normalized_n": 0,
+      "source_sha256": "ce2ca6ebd3c359953d0a0063001e91255810fd32601f98f732a858f7874ee2cc",
+      "reason": null,
+      "frozen_set_n": 15
+    },
+    {
+      "name": "fenix-prototype",
+      "group": "A",
+      "patient": "6acb6380309ccfe525ae5eea8413a66f29d7a986",
+      "dir": "2026-11-02-fenix-prototype",
+      "ruler_valid": true,
+      "scenarios_n": 18,
+      "kinds": {
+        "cli": 18
+      },
+      "valid_n": 18,
+      "invalid_ids": [],
+      "expected_pass_n": 18,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 18
+      },
+      "final_report_mtime": "2026-10-30T11:28:52",
+      "final_report_timestamp": "2026-10-30T03:28:52.588493+00:00",
+      "archived_md_conclusion": "pass",
+      "legacy_normalized_n": 0,
+      "source_sha256": "bc9e5e6967b437bc54fa7a92758edbc89435b5f934f2fed28b7b1837b9797022",
+      "reason": null,
+      "frozen_set_n": 18
+    },
+    {
+      "name": "evo-refine-midflight-outlier-dims",
+      "group": "A",
+      "patient": "d3f811da325169b6a2acbfef46d0ff6c8bfec739",
+      "dir": "2026-11-04-evo-refine-midflight-outlier-dims",
+      "ruler_valid": true,
+      "scenarios_n": 17,
+      "kinds": {
+        "cli": 17
+      },
+      "valid_n": 17,
+      "invalid_ids": [],
+      "expected_pass_n": 17,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 17
+      },
+      "final_report_mtime": "2026-11-01T01:12:31",
+      "final_report_timestamp": "2026-10-31T17:12:31.111309+00:00",
+      "archived_md_conclusion": "pass",
+      "legacy_normalized_n": 0,
+      "source_sha256": "f5c9da13defbbda65edacb45fd8a7841d7893053fc5916eb028414cbc2b00465",
+      "reason": null,
+      "frozen_set_n": 17
+    },
+    {
+      "name": "add-integration-test-env",
+      "group": "A",
+      "patient": "7f04567271f772e661de938b4aeabb7b0ad6189b",
+      "dir": "2026-11-16-add-integration-test-env",
+      "ruler_valid": true,
+      "scenarios_n": 10,
+      "kinds": {
+        "cli": 10
+      },
+      "valid_n": 10,
+      "invalid_ids": [],
+      "expected_pass_n": 10,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 10
+      },
+      "final_report_mtime": "2026-11-08T02:35:14",
+      "final_report_timestamp": "2026-11-07T18:35:14.961944+00:00",
+      "archived_md_conclusion": "pass",
+      "legacy_normalized_n": 0,
+      "source_sha256": "dfa937de63a5810eba7f1469d4d2cfcd9dd99004c1751f0ef000a37b6e4bdbb2",
+      "reason": null,
+      "frozen_set_n": 10
+    },
+    {
+      "name": "fix-fasttrack-freeze-branch-preservation",
+      "group": "A",
+      "patient": "033797aacc128d420b58664e82fe7905e5ed8795",
+      "dir": "2026-11-17-fix-fasttrack-freeze-branch-preservation",
+      "ruler_valid": true,
+      "scenarios_n": 6,
+      "kinds": {
+        "cli": 6
+      },
+      "valid_n": 6,
+      "invalid_ids": [],
+      "expected_pass_n": 6,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 6
+      },
+      "final_report_mtime": "2026-11-09T18:04:02",
+      "final_report_timestamp": "2026-11-09T10:04:02.159398+00:00",
+      "archived_md_conclusion": "pass",
+      "legacy_normalized_n": 0,
+      "source_sha256": "85b9a324685c60905e10f45c5167e293f1e41afc0233c6ec237cc12c56493ecd",
+      "reason": null,
+      "frozen_set_n": 6
+    },
+    {
+      "name": "add-task-artifact-ownership-gate",
+      "group": "S",
+      "patient": "0a0212504b25041287d2c1845cf3d1004c0640de",
+      "dir": "2026-09-23-add-task-artifact-ownership-gate",
+      "ruler_valid": true,
+      "scenarios_n": 16,
+      "kinds": {
+        "cli": 16
+      },
+      "valid_n": 16,
+      "invalid_ids": [],
+      "expected_pass_n": 16,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 16
+      },
+      "final_report_mtime": "2026-09-19T02:14:38",
+      "final_report_timestamp": "2026-09-18T18:14:38.211649+00:00",
+      "archived_md_conclusion": "pass",
+      "legacy_normalized_n": 0,
+      "source_sha256": "d3860ba67e1b1bc41c90cc86eb697ed2fd56d1cc7cf4a1dc63f90865217bcc66",
+      "reason": null,
+      "frozen_set_n": 16
+    },
+    {
+      "name": "evo-add-verification-report-commit-on-write",
+      "group": "S",
+      "patient": "a82c044d84b700586ad818daa12f67ca9b7ced92",
+      "dir": "2026-10-05-evo-add-verification-report-commit-on-write",
+      "ruler_valid": true,
+      "scenarios_n": 10,
+      "kinds": {
+        "cli": 10
+      },
+      "valid_n": 10,
+      "invalid_ids": [],
+      "expected_pass_n": 10,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 10
+      },
+      "final_report_mtime": "2026-09-27T02:51:20",
+      "final_report_timestamp": "2026-09-26T18:47:26.868680+00:00",
+      "archived_md_conclusion": "pass",
+      "legacy_normalized_n": 0,
+      "source_sha256": "8ef78e2a9227d313acc4391eda94e684dda41161576238f3fcba261dd901f534",
+      "reason": null,
+      "frozen_set_n": 10
+    },
+    {
+      "name": "evo-fix-crossday-recurrence-fingerprint-normalization",
+      "group": "S",
+      "patient": "643a80097eb62696e327a24727d9e6dcd366cfec",
+      "dir": "2026-10-11-evo-fix-crossday-recurrence-fingerprint-normalization",
+      "ruler_valid": true,
+      "scenarios_n": 9,
+      "kinds": {
+        "cli": 9
+      },
+      "valid_n": 9,
+      "invalid_ids": [],
+      "expected_pass_n": 9,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 9
+      },
+      "final_report_mtime": "2026-10-05T02:23:33",
+      "final_report_timestamp": "2026-10-04T18:23:33.928513+00:00",
+      "archived_md_conclusion": "pass",
+      "legacy_normalized_n": 0,
+      "source_sha256": "1aae620e282f6c9a9b86e585ae1c544f3f6a52af0d8a0d241d4c597a69e70938",
+      "reason": null,
+      "frozen_set_n": 9
+    },
+    {
+      "name": "evo-review-night-window-resume-hardening",
+      "group": "S",
+      "patient": "45a843432d652d74c98a335142d20bc09bcab267",
+      "dir": "2026-11-02-evo-review-night-window-resume-hardening",
+      "ruler_valid": true,
+      "scenarios_n": 8,
+      "kinds": {
+        "cli": 8
+      },
+      "valid_n": 8,
+      "invalid_ids": [],
+      "expected_pass_n": 8,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 8
+      },
+      "final_report_mtime": "2026-10-30T21:00:35",
+      "final_report_timestamp": "2026-10-30T13:00:35.374742+00:00",
+      "archived_md_conclusion": "pass",
+      "legacy_normalized_n": 0,
+      "source_sha256": "1f199763989a673eb3a546d015aea66dcf113140ed02052026748627f51ce8bc",
+      "reason": null,
+      "frozen_set_n": 8
+    },
+    {
+      "name": "evo-fix-evolution-push-remote-probe-skip",
+      "group": "S",
+      "patient": "e19beb7a96ba08c1a0d3f867e5bdb8609e1d2f1c",
+      "dir": "2026-11-02-evo-fix-evolution-push-remote-probe-skip",
+      "ruler_valid": true,
+      "scenarios_n": 8,
+      "kinds": {
+        "cli": 8
+      },
+      "valid_n": 8,
+      "invalid_ids": [],
+      "expected_pass_n": 8,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 8
+      },
+      "final_report_mtime": "2026-10-30T18:19:31",
+      "final_report_timestamp": "2026-10-30T10:19:31.331086+00:00",
+      "archived_md_conclusion": "pass",
+      "legacy_normalized_n": 0,
+      "source_sha256": "b292fa1992b309fb954d4ccefef23d2e08a5990b6ec0080e09e9ca07d9a1cd58",
+      "reason": null,
+      "frozen_set_n": 8
+    },
+    {
+      "name": "evo-add-self-review-dsh-events-dedup",
+      "group": "S",
+      "patient": "0c54c87b6635bde916dd5870434b7d9521a68940",
+      "dir": "2026-11-02-evo-add-self-review-dsh-events-dedup",
+      "ruler_valid": true,
+      "scenarios_n": 6,
+      "kinds": {
+        "cli": 6
+      },
+      "valid_n": 6,
+      "invalid_ids": [],
+      "expected_pass_n": 6,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 6
+      },
+      "final_report_mtime": "2026-10-30T18:05:29",
+      "final_report_timestamp": "2026-10-30T10:05:29.884100+00:00",
+      "archived_md_conclusion": "pass",
+      "legacy_normalized_n": 0,
+      "source_sha256": "970688b9c55441e6cbc7034984584a81a40d519980622d2441433edf6d301c53",
+      "reason": null,
+      "frozen_set_n": 6
+    },
+    {
+      "name": "evo-align-codefix-skip-reason-enum",
+      "group": "S",
+      "patient": "e252e6b09f5dd79f759384ba55656b3ec947dd09",
+      "dir": "2026-11-02-evo-align-codefix-skip-reason-enum",
+      "ruler_valid": true,
+      "scenarios_n": 10,
+      "kinds": {
+        "cli": 10
+      },
+      "valid_n": 10,
+      "invalid_ids": [],
+      "expected_pass_n": 10,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 10
+      },
+      "final_report_mtime": "2026-10-30T21:38:54",
+      "final_report_timestamp": "2026-10-30T13:38:54.188581+00:00",
+      "archived_md_conclusion": "pass",
+      "legacy_normalized_n": 0,
+      "source_sha256": "28a3da5fda1cd9b6c38f021dd46872c426d8e38d972f08b2cf179c1fa56e0b4f",
+      "reason": null,
+      "frozen_set_n": 10
+    },
+    {
+      "name": "evo-add-regression-empty-result-failclosed",
+      "group": "S",
+      "patient": "d7b484b6ba85915e5ddddb05c6d65b72804b7fe9",
+      "dir": "2026-11-02-evo-add-regression-empty-result-failclosed",
+      "ruler_valid": true,
+      "scenarios_n": 13,
+      "kinds": {
+        "cli": 13
+      },
+      "valid_n": 13,
+      "invalid_ids": [],
+      "expected_pass_n": 13,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 13
+      },
+      "final_report_mtime": "2026-10-30T19:10:40",
+      "final_report_timestamp": "2026-10-30T11:10:40.486602+00:00",
+      "archived_md_conclusion": "pass",
+      "legacy_normalized_n": 0,
+      "source_sha256": "0b3126c2023173ecb18a49b439350a94c14ec69f9de1da88d042367f889235f2",
+      "reason": null,
+      "frozen_set_n": 13
+    },
+    {
+      "name": "add-design-md-governance",
+      "group": "S",
+      "patient": "62de132b51293266a2c8ab40b1dcf4bf7fc75863",
+      "dir": "2026-11-03-add-design-md-governance",
+      "ruler_valid": true,
+      "scenarios_n": 21,
+      "kinds": {
+        "cli": 18,
+        "web": 3
+      },
+      "valid_n": 21,
+      "invalid_ids": [],
+      "expected_pass_n": 21,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 21
+      },
+      "final_report_mtime": "2026-10-31T17:29:23",
+      "final_report_timestamp": "2026-10-31T09:29:23.707181+00:00",
+      "archived_md_conclusion": "pass",
+      "legacy_normalized_n": 0,
+      "source_sha256": "7edb19397e6c8342caee5bca54914c9c722c47f65a617dae5262ea8296aea85d",
+      "reason": null,
+      "frozen_set_n": 21
+    },
+    {
+      "name": "add-knowledge-anchor-lint-and-prune",
+      "group": "S",
+      "patient": "66672b8ef87bff39295be44b4d48268c013a4ca5",
+      "dir": "2026-11-16-add-knowledge-anchor-lint-and-prune",
+      "ruler_valid": true,
+      "scenarios_n": 14,
+      "kinds": {
+        "cli": 12,
+        "api": 2
+      },
+      "valid_n": 14,
+      "invalid_ids": [],
+      "expected_pass_n": 14,
+      "inferred_all_pass": false,
+      "final_report_status_dist": {
+        "pass": 14
+      },
+      "final_report_mtime": "2026-11-08T01:05:59",
+      "final_report_timestamp": "2026-11-07T17:05:59.948005+00:00",
+      "archived_md_conclusion": "pass",
+      "legacy_normalized_n": 0,
+      "source_sha256": "e25092e39f52dd55b3093bc549a711b0f6ba72be0f2fb50999a9ccade4be0da1",
+      "reason": null,
+      "frozen_set_n": 14
+    }
+  ]
+}

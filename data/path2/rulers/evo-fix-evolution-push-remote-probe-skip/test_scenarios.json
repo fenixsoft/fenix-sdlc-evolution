@@ -1,0 +1,246 @@
+[
+  {
+    "id": "push-probe-contract-suite",
+    "kind": "cli",
+    "description": "契约测试套件全过：tests/test_evolution_push_remote_probe.py 8 用例覆盖零 remote 双车道跳过、同仓连续失败聚合、有 remote 单次失败文案钉（tasks 3.1/3.2/3.3）。出处 core/evolution.py:1014-1212、core/self_review.py:2662-2758",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_evolution_push_remote_probe.py -v --tb=short",
+        "description": "跑 SPEC 新增契约测试套件（8 用例）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "tests/test_evolution_push_remote_probe.py::TestZeroRemoteSkip::test_evolution_lane_skips_push PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "tests/test_evolution_push_remote_probe.py::TestZeroRemoteSkip::test_self_review_lane_skips_push PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "tests/test_evolution_push_remote_probe.py::TestConsecutiveFailureAggregation::test_two_failures_single_warning PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "tests/test_evolution_push_remote_probe.py::TestConsecutiveFailureAggregation::test_alert_flag_resets_next_day_counter_kept PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "tests/test_evolution_push_remote_probe.py::TestConsecutiveFailureAggregation::test_success_resets_counter_no_new_warning_same_day PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "tests/test_evolution_push_remote_probe.py::TestSinglePushFailureWarning::test_evolution_lane_warning_has_repo_path_and_stderr PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "tests/test_evolution_push_remote_probe.py::TestSinglePushFailureWarning::test_self_review_lane_warning_has_repo_path PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "tests/test_evolution_push_remote_probe.py::TestSinglePushFailureWarning::test_self_review_lane_no_aggregation PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "8 passed"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "push-probe-zero-remote-evolution-lane",
+    "kind": "cli",
+    "description": "evolution 车道零 remote 仓回写静默跳过：真实 git 仓（tracked .fenix/todo.md、无 remote）调 _commit_todo_marker——push 子进程零调用、commit 照常产生、DEBUG 日志含项目根路径、全程无 WARNING（spec Requirement 零 remote 仓回写跳过 push）。出处 core/evolution.py:1194-1196",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\n\"\"\"探针1：evolution 车道零 remote 仓回写静默跳过 push（独立取证，不依赖 shipped 测试文件）。\"\"\"\nimport logging\nimport os\nimport subprocess\nimport sys\nimport tempfile\nfrom pathlib import Path\n\nsys.path.insert(0, os.getcwd())\nimport core.evolution as evo\n\nevo._push_aggr_state.clear()\n\n\nclass Cap(logging.Handler):\n    def __init__(self):\n        super().__init__()\n        self.records = []\n\n    def emit(self, r):\n        self.records.append(r)\n\n\nlg = logging.getLogger(\"fenixd.evolution\")\ncap = Cap()\nlg.addHandler(cap)\nlg.setLevel(logging.DEBUG)\n\npush_calls = []\n_real_run = subprocess.run\n\n\ndef _wrap(cmd, *a, **k):\n    if isinstance(cmd, (list, tuple)) and \"push\" in cmd:\n        push_calls.append(list(cmd))\n    return _real_run(cmd, *a, **k)\n\n\nsubprocess.run = _wrap\n\ntmp = Path(tempfile.mkdtemp(prefix=\"fenixv-zero-remote-evo-\"))\nrepo = tmp / \"proj\"\n(repo / \".fenix\").mkdir(parents=True)\ntodo = repo / \".fenix\" / \"todo.md\"\ntodo.write_text(\"## 2026-09-13\\n\\n### 浪费\\n- **问题甲**\\n\", encoding=\"utf-8\")\n\n\ndef git(*args):\n    return _real_run(\n        [\"git\", \"-C\", str(repo), *args], capture_output=True, text=True, timeout=30\n    )\n\n\nassert git(\"init\", \"-q\").returncode == 0\ngit(\"config\", \"user.name\", \"Fenix Verify Probe\")\ngit(\"config\", \"user.email\", \"probe@fenix.local\")\ngit(\"add\", \"--\", \".fenix/todo.md\")\nassert git(\"commit\", \"-q\", \"-m\", \"init\").returncode == 0\n\n\ndef ccount():\n    out = git(\"rev-list\", \"--count\", \"HEAD\", \"--\", \".fenix/todo.md\").stdout.strip()\n    return int(out) if out.isdigit() else 0\n\n\ntodo.write_text(\n    todo.read_text(encoding=\"utf-8\") + \"\\n- 追加标记\\n\", encoding=\"utf-8\"\n)\nbase = ccount()\nok = evo._commit_todo_marker(repo)\nassert ok is True, f\"_commit_todo_marker 返回 {ok!r}，期望 True（commit 已产生仍报成功）\"\nassert push_calls == [], f\"零 remote 仓仍发起了 push 子进程: {push_calls!r}\"\nassert ccount() == base + 1, f\"commit 未产生：todo.md 提交数 {ccount()} != {base}+1\"\ndebugs = [r.getMessage() for r in cap.records if r.levelname == \"DEBUG\"]\nwarns = [r.getMessage() for r in cap.records if r.levelname == \"WARNING\"]\nassert any(\n    \"零 remote\" in m and str(repo) in m for m in debugs\n), f\"DEBUG 日志缺零 remote 跳过记录或不含仓路径: {debugs!r}\"\nassert warns == [], f\"零 remote 仓产生了 WARNING: {warns!r}\"\nprint(\n    \"PROBE-ZERO-REMOTE-EVO-OK: push skipped, commit produced, \"\n    \"DEBUG has repo path, no WARNING\"\n)\n\nPYEOF",
+        "description": "零 remote 仓 evolution 车道独立行为探针（真实 git）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "PROBE-ZERO-REMOTE-EVO-OK"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "push-probe-zero-remote-self-review-lane",
+    "kind": "cli",
+    "description": "self_review 车道零 remote 仓同款跳过：_commit_todo 经共用探测助手 _git_has_remote——push 子进程零调用、commit 照常产生、注入 logger DEBUG 含项目根路径、无 WARNING（独立于中央 sink 取证，MERGE-NOTES 验证纪律）。出处 core/self_review.py:2726-2736",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\n\"\"\"探针2：self_review 车道零 remote 仓同款跳过（注入 logger 取证，独立于中央 sink）。\"\"\"\nimport os\nimport subprocess\nimport sys\nimport tempfile\nfrom pathlib import Path\n\nsys.path.insert(0, os.getcwd())\nimport core.evolution as evo\nfrom core.self_review import SelfReviewScheduler\n\nevo._push_aggr_state.clear()\n\n\nclass Rec:\n    \"\"\"两参形态（component, message）记录 logger。\"\"\"\n\n    def __init__(self):\n        self.records = []\n\n    def _r(self, level, msg, *a, **k):\n        self.records.append((level, str(msg)))\n\n    def debug(self, comp, msg, *a, **k):\n        self._r(\"DEBUG\", msg, *a, **k)\n\n    def info(self, comp, msg, *a, **k):\n        self._r(\"INFO\", msg, *a, **k)\n\n    def warning(self, comp, msg, *a, **k):\n        self._r(\"WARNING\", msg, *a, **k)\n\n    def error(self, comp, msg, *a, **k):\n        self._r(\"ERROR\", msg, *a, **k)\n\n    def of(self, level):\n        return [m for lv, m in self.records if lv == level]\n\n\nclass FakeSM:\n    def read_all(self):\n        return {}\n\n\npush_calls = []\n_real_run = subprocess.run\n\n\ndef _wrap(cmd, *a, **k):\n    if isinstance(cmd, (list, tuple)) and \"push\" in cmd:\n        push_calls.append(list(cmd))\n    return _real_run(cmd, *a, **k)\n\n\nsubprocess.run = _wrap\n\ntmp = Path(tempfile.mkdtemp(prefix=\"fenixv-zero-remote-sr-\"))\nrepo = tmp / \"proj\"\n(repo / \".fenix\").mkdir(parents=True)\ntodo = repo / \".fenix\" / \"todo.md\"\ntodo.write_text(\"## 2026-09-13\\n\\n### 浪费\\n- **问题甲**\\n\", encoding=\"utf-8\")\n\n\ndef git(*args):\n    return _real_run(\n        [\"git\", \"-C\", str(repo), *args], capture_output=True, text=True, timeout=30\n    )\n\n\nassert git(\"init\", \"-q\").returncode == 0\ngit(\"config\", \"user.name\", \"Fenix Verify Probe\")\ngit(\"config\", \"user.email\", \"probe@fenix.local\")\ngit(\"add\", \"--\", \".fenix/todo.md\")\nassert git(\"commit\", \"-q\", \"-m\", \"init\").returncode == 0\n\n\ndef ccount():\n    out = git(\"rev-list\", \"--count\", \"HEAD\", \"--\", \".fenix/todo.md\").stdout.strip()\n    return int(out) if out.isdigit() else 0\n\n\ntodo.write_text(\n    todo.read_text(encoding=\"utf-8\") + \"\\n- 追加标记\\n\", encoding=\"utf-8\"\n)\nbase = ccount()\nlogger = Rec()\nconfig = {\n    \"admin\": {\n        \"self_review\": {\"enabled\": True, \"run_at\": \"22:00\", \"read_todo\": False}\n    }\n}\nsched = SelfReviewScheduler(config, repo, logger, FakeSM())\nok = sched._commit_todo(\"2026-10-30\")\nassert ok is True, f\"_commit_todo 返回 {ok!r}，期望 True\"\nassert push_calls == [], f\"零 remote 仓仍发起了 push 子进程: {push_calls!r}\"\nassert ccount() == base + 1, f\"commit 未产生：todo.md 提交数 {ccount()} != {base}+1\"\ndebugs = logger.of(\"DEBUG\")\nwarns = logger.of(\"WARNING\")\nassert any(\n    \"零 remote\" in m and str(repo) in m for m in debugs\n), f\"DEBUG 日志缺零 remote 跳过记录或不含仓路径: {debugs!r}\"\nassert warns == [], f\"零 remote 仓产生了 WARNING: {warns!r}\"\nprint(\n    \"PROBE-ZERO-REMOTE-SR-OK: push skipped, commit produced, \"\n    \"DEBUG has repo path, no WARNING\"\n)\n\nPYEOF",
+        "description": "零 remote 仓 self_review 车道独立行为探针（注入 logger 取证）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "PROBE-ZERO-REMOTE-SR-OK"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "push-probe-consecutive-failure-aggregation",
+    "kind": "cli",
+    "description": "同仓同日连续两次 push 失败收敛不刷屏：首败发一条聚合 WARNING（含仓路径、连续第 1 次失败计数、stderr 尾部 fatal 行），次败仅递增计数降级 DEBUG（连续失败计数 2）、不新增 WARNING（spec Requirement push 恒失败聚合告警）。出处 core/evolution.py:1053-1084",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\n\"\"\"探针3：同仓同日连续两次 push 失败——聚合告警收敛（首败 1 条 WARNING，次败 DEBUG）。\"\"\"\nimport logging\nimport os\nimport subprocess\nimport sys\nimport tempfile\nfrom pathlib import Path\n\nsys.path.insert(0, os.getcwd())\nimport core.evolution as evo\n\nevo._push_aggr_state.clear()\n\n\nclass Cap(logging.Handler):\n    def __init__(self):\n        super().__init__()\n        self.records = []\n\n    def emit(self, r):\n        self.records.append(r)\n\n\nlg = logging.getLogger(\"fenixd.evolution\")\ncap = Cap()\nlg.addHandler(cap)\nlg.setLevel(logging.DEBUG)\n\npush_calls = []\n_real_run = subprocess.run\n\n\ndef _wrap(cmd, *a, **k):\n    if isinstance(cmd, (list, tuple)) and \"push\" in cmd:\n        push_calls.append(list(cmd))\n    return _real_run(cmd, *a, **k)\n\n\nsubprocess.run = _wrap\n\ntmp = Path(tempfile.mkdtemp(prefix=\"fenixv-aggr-\"))\nbare = tmp / \"backup.git\"\nassert _real_run(\n    [\"git\", \"init\", \"-q\", \"--bare\", str(bare)], capture_output=True, text=True\n).returncode == 0\nrepo = tmp / \"proj\"\n(repo / \".fenix\").mkdir(parents=True)\ntodo = repo / \".fenix\" / \"todo.md\"\ntodo.write_text(\"## 2026-09-13\\n\\n### 浪费\\n- **问题甲**\\n\", encoding=\"utf-8\")\n\n\ndef git(*args):\n    return _real_run(\n        [\"git\", \"-C\", str(repo), *args], capture_output=True, text=True, timeout=30\n    )\n\n\nassert git(\"init\", \"-q\").returncode == 0\ngit(\"config\", \"user.name\", \"Fenix Verify Probe\")\ngit(\"config\", \"user.email\", \"probe@fenix.local\")\ngit(\"add\", \"--\", \".fenix/todo.md\")\nassert git(\"commit\", \"-q\", \"-m\", \"init\").returncode == 0\ngit(\"remote\", \"add\", \"origin\", str(bare))\n# 生产链路裸 git push 依赖已设上游：setup 期先对真实 bare 仓 push -u 成功一次\nassert git(\"push\", \"-u\", \"origin\", \"HEAD\").returncode == 0\n# 置为不存在的远端路径：有 remote 配置但远端接触必败（探测不拦截，push 真实执行）\nbroken = str(tmp / \"nowhere.git\")\nassert git(\"remote\", \"set-url\", \"origin\", broken).returncode == 0\n\n\ndef bump():\n    todo.write_text(\n        todo.read_text(encoding=\"utf-8\") + \"\\n- 追加标记\\n\", encoding=\"utf-8\"\n    )\n\n\nbump()\nassert evo._commit_todo_marker(repo) is True  # 首败\nbump()\nassert evo._commit_todo_marker(repo) is True  # 次败\n\nassert len(push_calls) == 2, f\"有 remote 时两次都应真实执行 push 子进程: {push_calls!r}\"\nwarns = [r.getMessage() for r in cap.records if r.levelname == \"WARNING\"]\ndebugs = [r.getMessage() for r in cap.records if r.levelname == \"DEBUG\"]\nassert len(warns) == 1, f\"同仓同日两次失败应仅 1 条 WARNING，实际 {len(warns)} 条: {warns!r}\"\nassert str(repo) in warns[0], f\"聚合 WARNING 不含项目根路径: {warns[0]!r}\"\nassert \"连续第 1 次失败\" in warns[0], f\"聚合 WARNING 缺连续失败计数: {warns[0]!r}\"\nassert \"does not appear to be a git repository\" in warns[0], (\n    f\"聚合 WARNING 缺 stderr 尾部 fatal 行: {warns[0]!r}\"\n)\nassert any(\n    \"连续失败计数 2\" in m and str(repo) in m for m in debugs\n), f\"次败未降级 DEBUG 且递增计数到 2: {[m for m in debugs if '失败' in m]!r}\"\nprint(\n    \"PROBE-AGGR-CONSECUTIVE-OK: 2 failures -> exactly 1 WARNING with repo path, \"\n    \"count=1 and stderr tail; 2nd failure DEBUG counter=2\"\n)\n\nPYEOF",
+        "description": "同仓连续两次 push 失败聚合探针（真实 broken remote）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "PROBE-AGGR-CONSECUTIVE-OK"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "push-probe-cross-day-reset-and-success-clear",
+    "kind": "cli",
+    "description": "聚合状态边界双钉：当日已告警标记跨日重置而连续失败计数不清零（次日首败再发含最新计数「连续第 3 次失败」的一条聚合）；push 成功清零连续计数（当日已告警标记不动——同日再失败不新告警、DEBUG 计数自 1 重计）。出处 core/evolution.py:1042-1050、1066-1069",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\n\"\"\"探针4：聚合状态边界——跨日重置当日已告警标记（计数不清零）＋push 成功清零计数。\"\"\"\nimport logging\nimport os\nimport subprocess\nimport sys\nimport tempfile\nfrom datetime import datetime\nfrom pathlib import Path\n\nsys.path.insert(0, os.getcwd())\nimport core.evolution as evo\nimport core.timelib as timelib_mod\n\nevo._push_aggr_state.clear()\n\n\nclass Cap(logging.Handler):\n    def __init__(self):\n        super().__init__()\n        self.records = []\n\n    def emit(self, r):\n        self.records.append(r)\n\n\nlg = logging.getLogger(\"fenixd.evolution\")\ncap = Cap()\nlg.addHandler(cap)\nlg.setLevel(logging.DEBUG)\n\n_real_run = subprocess.run\n\n\ndef git_at(repo, *args):\n    return _real_run(\n        [\"git\", \"-C\", str(repo), *args], capture_output=True, text=True, timeout=30\n    )\n\n\ndef make_repo_with_upstream(root, name):\n    bare = root / f\"{name}.git\"\n    assert _real_run(\n        [\"git\", \"init\", \"-q\", \"--bare\", str(bare)], capture_output=True, text=True\n    ).returncode == 0\n    repo = root / name\n    (repo / \".fenix\").mkdir(parents=True)\n    todo = repo / \".fenix\" / \"todo.md\"\n    todo.write_text(\"## 2026-09-13\\n\\n### 浪费\\n- **问题甲**\\n\", encoding=\"utf-8\")\n    assert git_at(repo, \"init\", \"-q\").returncode == 0\n    git_at(repo, \"config\", \"user.name\", \"Fenix Verify Probe\")\n    git_at(repo, \"config\", \"user.email\", \"probe@fenix.local\")\n    git_at(repo, \"add\", \"--\", \".fenix/todo.md\")\n    assert git_at(repo, \"commit\", \"-q\", \"-m\", \"init\").returncode == 0\n    git_at(repo, \"remote\", \"add\", \"origin\", str(bare))\n    assert git_at(repo, \"push\", \"-u\", \"origin\", \"HEAD\").returncode == 0\n    return repo, bare, todo\n\n\ndef bump(todo):\n    todo.write_text(\n        todo.read_text(encoding=\"utf-8\") + \"\\n- 追加标记\\n\", encoding=\"utf-8\"\n    )\n\n\ndef break_remote(repo, root):\n    broken = str(root / \"nowhere.git\")\n    r = git_at(repo, \"remote\", \"set-url\", \"origin\", broken)\n    assert r.returncode == 0\n    return broken\n\n\n# ── 钉A：跨日重置当日已告警标记，连续失败计数不清零 ──\ntmp = Path(tempfile.mkdtemp(prefix=\"fenixv-crossday-\"))\nrepo_a, _bare_a, todo_a = make_repo_with_upstream(tmp, \"projA\")\nbreak_remote(repo_a, tmp)\n\ntimelib_mod.now_local = lambda: datetime(2026, 10, 29, 23, 50)\nbump(todo_a)\nassert evo._commit_todo_marker(repo_a) is True  # day1 首败 WARNING 计数1\nbump(todo_a)\nassert evo._commit_todo_marker(repo_a) is True  # day1 次败 DEBUG 计数2\n\ntimelib_mod.now_local = lambda: datetime(2026, 10, 30, 0, 10)\nbump(todo_a)\nassert evo._commit_todo_marker(repo_a) is True  # day2 首败 WARNING 计数3\n\nst = evo._push_aggr_state[str(repo_a)]\nassert st[\"consecutive\"] == 3, f\"跨日后连续失败计数应累计到 3: {st!r}\"\n\n\ndef warns_for(repo):\n    return [\n        r.getMessage()\n        for r in cap.records\n        if r.levelname == \"WARNING\" and str(repo) in r.getMessage()\n    ]\n\n\ndef debugs_for(repo):\n    return [\n        r.getMessage()\n        for r in cap.records\n        if r.levelname == \"DEBUG\" and str(repo) in r.getMessage()\n    ]\n\n\nwa = warns_for(repo_a)\nassert len(wa) == 2, f\"repoA 应共 2 条聚合 WARNING（day1 首败＋day2 首败）: {wa!r}\"\nassert \"连续第 1 次失败\" in wa[0], f\"day1 首败计数文案缺失: {wa[0]!r}\"\nassert \"连续第 3 次失败\" in wa[1], (\n    f\"跨日后首败应再发含最新计数（3）的聚合 WARNING: {wa[1]!r}\"\n)\nprint(\n    \"PROBE-CROSSDAY-RESET-OK: day2 first failure re-warns with kept counter \"\n    \"(consecutive #3), same-day flag reset only\"\n)\n\n# ── 钉B：push 成功清零连续计数，当日已告警标记不动（同日再失败不新告警）──\ntmp_b = Path(tempfile.mkdtemp(prefix=\"fenixv-success-clear-\"))\nrepo_b, bare_b, todo_b = make_repo_with_upstream(tmp_b, \"projB\")\nbreak_remote(repo_b, tmp_b)\n\ntimelib_mod.now_local = lambda: datetime(2026, 10, 30, 9, 0)\nbump(todo_b)\nassert evo._commit_todo_marker(repo_b) is True  # 失败 WARNING 计数1\nassert git_at(repo_b, \"remote\", \"set-url\", \"origin\", str(bare_b)).returncode == 0\nbump(todo_b)\nassert evo._commit_todo_marker(repo_b) is True  # 成功 → 计数清零\nassert evo._push_aggr_state[str(repo_b)][\"consecutive\"] == 0, (\n    f\"成功后连续失败计数应清零: {evo._push_aggr_state[str(repo_b)]!r}\"\n)\nbreak_remote(repo_b, tmp_b)\nbump(todo_b)\nassert evo._commit_todo_marker(repo_b) is True  # 再失败：同日已告警，仅 DEBUG\n\nwb = warns_for(repo_b)\ndb = debugs_for(repo_b)\nassert len(wb) == 1, (\n    f\"成功清零后同日再失败不应新发聚合 WARNING（共 {len(wb)} 条）: {wb!r}\"\n)\nassert any(\n    \"连续失败计数 1\" in m for m in db\n), f\"再失败应以重计后的计数 1 降级 DEBUG: {[m for m in db if '计数' in m]!r}\"\n\nprint(\n    \"PROBE-SUCCESS-CLEAR-OK: success resets consecutive counter to 0, \"\n    \"same-day re-failure adds no new WARNING (DEBUG counter restarts at 1)\"\n)\n\nPYEOF",
+        "description": "跨日重置＋成功清零边界探针（timelib 注入跨日）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "PROBE-CROSSDAY-RESET-OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "PROBE-SUCCESS-CLEAR-OK"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "push-probe-warning-copy-repo-path-stderr-tail",
+    "kind": "cli",
+    "description": "有 remote 单次 push 失败记常规 WARNING 且文案可归仓：含项目根路径＋stderr 尾部（超长 remote URL 下尾部切片 [-200:] 保留最终 fatal 行 does not appear to be a git repository——旧 [:200] 头部切片必丢）；commit 仍产生不回滚（task 1.3）。出处 core/evolution.py:1070-1076、1208-1211",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\n\"\"\"探针5：有 remote 单次 push 失败——常规 WARNING 文案含仓路径＋stderr 尾部（[-200:] 尾部切片保留最终 fatal 行）。\"\"\"\nimport logging\nimport os\nimport subprocess\nimport sys\nimport tempfile\nfrom pathlib import Path\n\nsys.path.insert(0, os.getcwd())\nimport core.evolution as evo\n\nevo._push_aggr_state.clear()\n\n\nclass Cap(logging.Handler):\n    def __init__(self):\n        super().__init__()\n        self.records = []\n\n    def emit(self, r):\n        self.records.append(r)\n\n\nlg = logging.getLogger(\"fenixd.evolution\")\ncap = Cap()\nlg.addHandler(cap)\nlg.setLevel(logging.DEBUG)\n\n_real_run = subprocess.run\n\ntmp = Path(tempfile.mkdtemp(prefix=\"fenixv-tail-\"))\nbare = tmp / \"backup.git\"\nassert _real_run(\n    [\"git\", \"init\", \"-q\", \"--bare\", str(bare)], capture_output=True, text=True\n).returncode == 0\nrepo = tmp / \"proj\"\n(repo / \".fenix\").mkdir(parents=True)\ntodo = repo / \".fenix\" / \"todo.md\"\ntodo.write_text(\"## 2026-09-13\\n\\n### 浪费\\n- **问题甲**\\n\", encoding=\"utf-8\")\n\n\ndef git(*args):\n    return _real_run(\n        [\"git\", \"-C\", str(repo), *args], capture_output=True, text=True, timeout=30\n    )\n\n\nassert git(\"init\", \"-q\").returncode == 0\ngit(\"config\", \"user.name\", \"Fenix Verify Probe\")\ngit(\"config\", \"user.email\", \"probe@fenix.local\")\ngit(\"add\", \"--\", \".fenix/todo.md\")\nassert git(\"commit\", \"-q\", \"-m\", \"init\").returncode == 0\ngit(\"remote\", \"add\", \"origin\", str(bare))\nassert git(\"push\", \"-u\", \"origin\", \"HEAD\").returncode == 0\n\n\ndef ccount():\n    out = git(\"rev-list\", \"--count\", \"HEAD\", \"--\", \".fenix/todo.md\").stdout.strip()\n    return int(out) if out.isdigit() else 0\n\n\n# 超长 remote URL：stderr 头部 200 字符被 URL 占满——旧 [:200] 头部切片必丢\n# 最终 fatal 行，新 [-200:] 尾部切片必保留（确定性区分两种切片方向）\nlong_broken = str(tmp / (\"n\" * 300)) + \".git\"\nassert git(\"remote\", \"set-url\", \"origin\", long_broken).returncode == 0\n\ntodo.write_text(\n    todo.read_text(encoding=\"utf-8\") + \"\\n- 追加标记\\n\", encoding=\"utf-8\"\n)\nbase = ccount()\nassert evo._commit_todo_marker(repo) is True\n\nwarns = [r.getMessage() for r in cap.records if r.levelname == \"WARNING\"]\nassert len(warns) == 1, f\"单次失败应恰 1 条常规 WARNING: {warns!r}\"\nassert str(repo) in warns[0], f\"WARNING 文案不含项目根路径（task 1.3 归仓口径）: {warns[0]!r}\"\nassert \"does not appear to be a git repository\" in warns[0], (\n    \"stderr 尾部切片未保留最终 fatal 行（疑似退回 [:200] 头部切片）: \"\n    f\"{warns[0]!r}\"\n)\nassert ccount() == base + 1, f\"push 失败不应回滚提交：提交数 {ccount()} != {base}+1\"\nassert evo._push_aggr_state[str(repo)][\"consecutive\"] == 1\nprint(\n    \"PROBE-WARNING-COPY-TAIL-OK: single failure -> 1 WARNING with repo path \"\n    \"and stderr tail fatal line preserved; commit kept\"\n)\n\nPYEOF",
+        "description": "单次 push 失败 WARNING 文案探针（超长 URL 区分切片方向）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "PROBE-WARNING-COPY-TAIL-OK"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "push-probe-self-review-failure-no-aggregation",
+    "kind": "cli",
+    "description": "self_review 车道 push 失败记常规 WARNING 且不聚合（design 分界：每日至多一次 push 无刷屏面）：连续两次失败各自记 WARNING（共两条，均含仓路径与 stderr 尾部），commit 均产生，且不触碰 evolution 车道聚合状态。出处 core/self_review.py:2745-2757",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\n\"\"\"探针6：self_review 车道 push 失败——常规 WARNING（含仓路径＋stderr 尾部）且不聚合（连续两次失败两条 WARNING）。\"\"\"\nimport os\nimport subprocess\nimport sys\nimport tempfile\nfrom pathlib import Path\n\nsys.path.insert(0, os.getcwd())\nimport core.evolution as evo\nfrom core.self_review import SelfReviewScheduler\n\nevo._push_aggr_state.clear()\n\n\nclass Rec:\n    def __init__(self):\n        self.records = []\n\n    def _r(self, level, msg, *a, **k):\n        self.records.append((level, str(msg)))\n\n    def debug(self, comp, msg, *a, **k):\n        self._r(\"DEBUG\", msg, *a, **k)\n\n    def info(self, comp, msg, *a, **k):\n        self._r(\"INFO\", msg, *a, **k)\n\n    def warning(self, comp, msg, *a, **k):\n        self._r(\"WARNING\", msg, *a, **k)\n\n    def error(self, comp, msg, *a, **k):\n        self._r(\"ERROR\", msg, *a, **k)\n\n    def of(self, level):\n        return [m for lv, m in self.records if lv == level]\n\n\nclass FakeSM:\n    def read_all(self):\n        return {}\n\n\n_real_run = subprocess.run\n\ntmp = Path(tempfile.mkdtemp(prefix=\"fenixv-sr-fail-\"))\nbare = tmp / \"backup.git\"\nassert _real_run(\n    [\"git\", \"init\", \"-q\", \"--bare\", str(bare)], capture_output=True, text=True\n).returncode == 0\nrepo = tmp / \"proj\"\n(repo / \".fenix\").mkdir(parents=True)\ntodo = repo / \".fenix\" / \"todo.md\"\ntodo.write_text(\"## 2026-09-13\\n\\n### 浪费\\n- **问题甲**\\n\", encoding=\"utf-8\")\n\n\ndef git(*args):\n    return _real_run(\n        [\"git\", \"-C\", str(repo), *args], capture_output=True, text=True, timeout=30\n    )\n\n\nassert git(\"init\", \"-q\").returncode == 0\ngit(\"config\", \"user.name\", \"Fenix Verify Probe\")\ngit(\"config\", \"user.email\", \"probe@fenix.local\")\ngit(\"add\", \"--\", \".fenix/todo.md\")\nassert git(\"commit\", \"-q\", \"-m\", \"init\").returncode == 0\ngit(\"remote\", \"add\", \"origin\", str(bare))\nassert git(\"push\", \"-u\", \"origin\", \"HEAD\").returncode == 0\n\n\ndef ccount():\n    out = git(\"rev-list\", \"--count\", \"HEAD\", \"--\", \".fenix/todo.md\").stdout.strip()\n    return int(out) if out.isdigit() else 0\n\n\nbroken = str(tmp / \"nowhere.git\")\nassert git(\"remote\", \"set-url\", \"origin\", broken).returncode == 0\n\n\ndef bump():\n    todo.write_text(\n        todo.read_text(encoding=\"utf-8\") + \"\\n- 追加标记\\n\", encoding=\"utf-8\"\n    )\n\n\nlogger = Rec()\nconfig = {\n    \"admin\": {\n        \"self_review\": {\"enabled\": True, \"run_at\": \"22:00\", \"read_todo\": False}\n    }\n}\nsched = SelfReviewScheduler(config, repo, logger, FakeSM())\nbase = ccount()\n\nbump()\nassert sched._commit_todo(\"2026-10-30\") is True\nbump()\nassert sched._commit_todo(\"2026-10-30\") is True\n\nassert ccount() == base + 2, f\"两次提交都应产生: {ccount()} != {base}+2\"\nwarns = logger.of(\"WARNING\")\nassert len(warns) == 2, (\n    f\"self_review 车道不聚合：连续两次失败应各记一条常规 WARNING（共 {len(warns)} 条）: {warns!r}\"\n)\nfor m in warns:\n    assert str(repo) in m, f\"WARNING 文案不含项目根路径: {m!r}\"\n    assert \"nowhere.git\" in m, f\"WARNING 文案缺 stderr 尾部: {m!r}\"\nassert evo._push_aggr_state == {}, (\n    f\"self_review 车道不应触碰 evolution 聚合状态: {evo._push_aggr_state!r}\"\n)\nprint(\n    \"PROBE-SR-NO-AGGREGATION-OK: 2 consecutive self_review failures -> 2 regular \"\n    \"WARNINGs with repo path and stderr tail; commits kept\"\n)\n\nPYEOF",
+        "description": "self_review 车道失败不聚合分界探针"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "PROBE-SR-NO-AGGREGATION-OK"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "push-probe-shared-probe-wiring",
+    "kind": "cli",
+    "description": "收口与鲁棒性：两车道共用探测助手 _git_has_remote（self_review.py 延迟导入 core.evolution 单点收口，无实现漂移）；knowledge_backfill 第三链路（append/upsert 写后就地提交）经共享 _commit_todo_marker 自动获得跳过语义（本 SPEC 不改 knowledge_backfill.py，自定义 subject 复用形态实跳验证）；探测函数三态——零 remote False、有 remote True、探测故障（非 git 目录返回非零）保守按有 remote 处理。出处 core/evolution.py:1014-1039、core/self_review.py:2730、core/knowledge_backfill.py:331-333",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\n\"\"\"探针7：共享收口＋探测三态＋knowledge_backfill 第三链路自动获得跳过语义。\"\"\"\nimport os\nimport subprocess\nimport sys\nimport tempfile\nfrom pathlib import Path\n\nsys.path.insert(0, os.getcwd())\nimport core.evolution as evo\n\nevo._push_aggr_state.clear()\nROOT = Path.cwd()\n_real_run = subprocess.run\n\n# ── 1. 源码收口取证：两车道共用探测助手，无第二实现 ──\nsr_src = (ROOT / \"core\" / \"self_review.py\").read_text(encoding=\"utf-8\")\nassert \"from core.evolution import _git_has_remote\" in sr_src, (\n    \"self_review.py 未延迟导入共用探测助手 _git_has_remote（实现漂移）\"\n)\nkb_src = (ROOT / \"core\" / \"knowledge_backfill.py\").read_text(encoding=\"utf-8\")\nassert \"from core.evolution import _commit_todo_marker\" in kb_src, (\n    \"knowledge_backfill.py 未复用共享 _commit_todo_marker（第三链路未收口）\"\n)\nprint(\n    \"PROBE-WIRING-SRC-OK: self_review imports shared _git_has_remote from \"\n    \"core.evolution; knowledge_backfill reuses shared _commit_todo_marker\"\n)\n\n# ── 2. 探测函数三态 ──\n\n\ndef git_at(repo, *args):\n    return _real_run(\n        [\"git\", \"-C\", str(repo), *args], capture_output=True, text=True, timeout=30\n    )\n\n\ntmp = Path(tempfile.mkdtemp(prefix=\"fenixv-wiring-\"))\n\nzero = tmp / \"zero\"\n(zero / \".fenix\").mkdir(parents=True)\n(zero / \".fenix\" / \"todo.md\").write_text(\"x\\n\", encoding=\"utf-8\")\nassert git_at(zero, \"init\", \"-q\").returncode == 0\nassert evo._git_has_remote([\"git\", \"-C\", str(zero)]) is False, (\n    \"零 remote 仓探测应返回 False\"\n)\n\nwithremote = tmp / \"withremote\"\n(withremote / \".fenix\").mkdir(parents=True)\n(withremote / \".fenix\" / \"todo.md\").write_text(\"x\\n\", encoding=\"utf-8\")\nassert git_at(withremote, \"init\", \"-q\").returncode == 0\nassert git_at(withremote, \"remote\", \"add\", \"origin\", str(tmp / \"backup.git\")).returncode == 0\nassert evo._git_has_remote([\"git\", \"-C\", str(withremote)]) is True, (\n    \"有 remote 仓探测应返回 True\"\n)\n\nnongit = tmp / \"nongit\"\nnongit.mkdir(parents=True)\nassert evo._git_has_remote([\"git\", \"-C\", str(nongit)]) is True, (\n    \"探测故障（非 git 目录，git remote 非零退出）应保守按有 remote 处理返回 True\"\n)\nprint(\n    \"PROBE-TRISTATE-OK: zero-remote -> False, has-remote -> True, \"\n    \"probe failure (non-git dir) -> conservative True\"\n)\n\n# ── 3. knowledge_backfill 复用形态：自定义 subject 的 _commit_todo_marker\n#    零 remote 仓跳过 push、commit 产生且主题行为自定义 subject ──\nrepo = tmp / \"kblane\"\n(repo / \".fenix\").mkdir(parents=True)\ntodo = repo / \".fenix\" / \"todo.md\"\ntodo.write_text(\"## 2026-09-13\\n\\n### 浪费\\n- **问题甲**\\n\", encoding=\"utf-8\")\nassert git_at(repo, \"init\", \"-q\").returncode == 0\ngit_at(repo, \"config\", \"user.name\", \"Fenix Verify Probe\")\ngit_at(repo, \"config\", \"user.email\", \"probe@fenix.local\")\ngit_at(repo, \"add\", \"--\", \".fenix/todo.md\")\nassert git_at(repo, \"commit\", \"-q\", \"-m\", \"init\").returncode == 0\n\npush_calls = []\n\n\ndef _wrap(cmd, *a, **k):\n    if isinstance(cmd, (list, tuple)) and \"push\" in cmd:\n        push_calls.append(list(cmd))\n    return _real_run(cmd, *a, **k)\n\n\nsubprocess.run = _wrap\n\ntodo.write_text(\n    todo.read_text(encoding=\"utf-8\") + \"\\n- 追加标记\\n\", encoding=\"utf-8\"\n)\nassert evo._commit_todo_marker(repo, subject=\"[fenix] knowledge backfill probe\") is True\nassert push_calls == [], f\"第三链路（自定义 subject）零 remote 仍发起 push: {push_calls!r}\"\nsubject = git_at(repo, \"log\", \"-1\", \"--format=%s\").stdout.strip()\nassert subject == \"[fenix] knowledge backfill probe\", (\n    f\"commit 主题行应替换为自定义 subject: {subject!r}\"\n)\n\nprint(\n    \"PROBE-KB-REUSE-SKIP-OK: knowledge_backfill reuse form \"\n    \"(_commit_todo_marker with custom subject) skips push on zero-remote \"\n    \"and still commits with the custom subject line\"\n)\n\nPYEOF",
+        "description": "共享收口＋探测三态＋第三链路复用形态探针"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "PROBE-WIRING-SRC-OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "PROBE-TRISTATE-OK"
+      },
+      {
+        "type": "output_match",
+        "expected": "PROBE-KB-REUSE-SKIP-OK"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  }
+]

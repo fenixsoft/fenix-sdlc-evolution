@@ -59,6 +59,8 @@ REPO_ROOT = EVAL_ROOT.parent
 ARMS_YAML = EVAL_ROOT / "arms" / "arms.yaml"
 RUNS_DIR = EVAL_ROOT / "runs"
 SANDBOX_BASE = EVAL_ROOT / "sandboxes"
+# 冻结尺（协议 v2.1）：data/path2/freeze_rulers.py 产出
+RULERS_DIR = REPO_ROOT / "data" / "path2" / "rulers"
 DEFAULT_FENIXD_ROOT = Path("/root/fenixd")
 
 # fenixd 终态（判定可做的状态）
@@ -515,46 +517,100 @@ def parse_scenario_table(report_path: Path) -> dict:
     return rows
 
 
+def load_ruler(spec: str) -> dict | None:
+    """冻结尺（协议 v2.1）：data/path2/rulers/<spec>/expected.json。缺失返回 None。"""
+    exp_path = RULERS_DIR / spec / "expected.json"
+    if not exp_path.is_file():
+        return None
+    try:
+        return json.loads(exp_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def parse_engine_report(report_path: Path) -> dict:
+    """沙箱引擎 report.json → {scenario_id: status}（stage2 末由引擎落盘，机器可读）。"""
+    if not report_path.is_file():
+        return {}
+    try:
+        rep = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    out = {}
+    for s in rep.get("scenarios", []) if isinstance(rep, dict) else []:
+        sid = s.get("scenario_id") or s.get("id")
+        if sid and s.get("status"):
+            out[sid] = str(s["status"]).lower()
+    return out
+
+
 def judge(sandbox: Path, spec: str, archive_dir: Path) -> dict:
-    """冻结场景判定：冻结 pass 场景在重放同名且同 pass 才判过。"""
-    frozen = parse_scenario_table(archive_dir / "verification-report.md")
-    if not frozen:
+    """冻结尺判定（协议 v2.1）：期望 pass 集（rulers/<spec>/expected.json）在重放全部保持 pass 才判过。
+
+    重放状态来源优先级：沙箱引擎 report.json（机器可读）→ 沙箱 verification-report.md
+    场景表（渲染器同构兜底）→ 都缺 = 未达验证段 = fail。
+    可判定性前置：
+    - 冻结尺缺失 → framework-error（基架未就绪）；
+    - ruler_valid=false → ruler-invalid（期望 pass 集为空，verdict 不计算）；
+    - 重放执行的场景 ID 与冻结集零交集（引擎未消费冻结集、重新出题或执行了别的集）
+      → ruler-mismatch（名级比对无意义，verdict 不计算，按基架信号 rc=1 排查）。
+    """
+    ruler = load_ruler(spec)
+    if ruler is None:
         return {"verdict": "framework-error",
-                "reason": f"冻结尺无法解析: {archive_dir}/verification-report.md"}
-    replay = parse_scenario_table(
-        sandbox / "spec" / "changes" / spec / "verification-report.md"
-    )
+                "reason": f"冻结尺缺失: {RULERS_DIR / spec / 'expected.json'}（先跑 data/path2/freeze_rulers.py）"}
+    if not ruler.get("ruler_valid") or not ruler.get("expected_pass"):
+        return {"verdict": "ruler-invalid", "scenario_results": [],
+                "reason": "冻结尺无效（期望 pass 集为空），verdict 不计算"}
+    expected_pass = list(ruler["expected_pass"])
+    frozen_ids = set(ruler.get("valid_ids") or expected_pass)
+    replay = parse_engine_report(sandbox / ".fenix" / "verify-progress" / spec / "report.json")
+    status_source = "engine_report.json"
+    if not replay:
+        replay = parse_scenario_table(
+            sandbox / "spec" / "changes" / spec / "verification-report.md"
+        )
+        status_source = "verification-report.md"
     if not replay:
         # 重放未产出验证报告 = 重放没走到验证段 = 判定不过（场景全 miss）
         return {"verdict": "fail",
-                "reason": "重放未产出 verification-report.md（未达验证段）",
-                "scenario_results": []}
+                "reason": "重放未产出验证报告（未达验证段）",
+                "scenario_results": [], "frozen_pass_n": len(expected_pass),
+                "replay_pass_n": 0, "regressed_scenarios": expected_pass,
+                "ruler": {"inferred_all_pass": ruler.get("inferred_all_pass"),
+                          "frozen_set_n": len(frozen_ids), "executed_n": 0,
+                          "consumed_n": 0, "status_source": None}}
+    executed_ids = set(replay.keys())
+    consumed = executed_ids & frozen_ids
+    if executed_ids and not consumed:
+        return {"verdict": "ruler-mismatch", "scenario_results": [],
+                "reason": (f"重放执行的场景 ID 与冻结集零交集（执行 {len(executed_ids)} / "
+                           f"冻结 {len(frozen_ids)}）——引擎未消费冻结集（重新出题或集被弃），"
+                           f"名级比对无意义"),
+                "ruler": {"inferred_all_pass": ruler.get("inferred_all_pass"),
+                          "frozen_set_n": len(frozen_ids), "executed_n": len(executed_ids),
+                          "consumed_n": 0, "status_source": status_source},
+                "executed_ids_sample": sorted(executed_ids)[:8]}
     results = []
-    for name, f_status in frozen.items():
-        r_status = replay.get(name)
+    for sid in frozen_ids:
+        r_status = replay.get(sid)
         results.append({
-            "scenario": name,
-            "frozen": f_status,
+            "scenario": sid,
+            "frozen": "pass" if sid in set(expected_pass) else "not-required",
             "replay": r_status,
-            "match": (r_status == f_status),
+            "match": (r_status == "pass") if sid in set(expected_pass) else True,
         })
-    # 判过 = 冻结 pass 集在重放全部保持 pass（冻结 fail 场景转 pass 视为改善，
-    # 不惩罚——重放保真度的核心不变量是「已验证能力不回退」）
-    frozen_pass = [n for n, s in frozen.items() if s == "pass"]
-    if not frozen_pass:
-        # 冻结尺状态无一为 pass（状态值词汇异常/格式漂移等）：failed_keep 恒空
-        # → verdict 无条件 pass，回归检测静默失效。告警提示核查冻结尺，
-        # 不改判定语义（全 fail 冻结尺按不变量本就无保持义务）。
-        print(f"警告: 冻结尺无 pass 场景（状态取值: "
-              f"{sorted(set(frozen.values()))[:5]}）→ 回归检测失效，"
-              f"请核查冻结尺格式: {archive_dir}", file=sys.stderr)
-    failed_keep = [n for n in frozen_pass if replay.get(n) != "pass"]
+    # 判过 = 冻结期望 pass 集在重放全部保持 pass（冻结集外的重放场景不惩罚）
+    failed_keep = [n for n in expected_pass if replay.get(n) != "pass"]
     return {
         "verdict": "pass" if not failed_keep else "fail",
         "scenario_results": results,
-        "frozen_pass_n": len(frozen_pass),
+        "frozen_pass_n": len(expected_pass),
         "replay_pass_n": sum(1 for s in replay.values() if s == "pass"),
         "regressed_scenarios": failed_keep,
+        "ruler": {"inferred_all_pass": ruler.get("inferred_all_pass"),
+                  "frozen_set_n": len(frozen_ids), "executed_n": len(executed_ids),
+                  "consumed_n": len(consumed), "status_source": status_source},
     }
 
 
@@ -748,6 +804,8 @@ def _build_record(*, run_id, arm_name, spec, entry, surgeon, daemon_log,
         "frozen_pass_n": judgment.get("frozen_pass_n"),
         "replay_pass_n": judgment.get("replay_pass_n"),
         "regressed_scenarios": judgment.get("regressed_scenarios", []),
+        # 冻结尺元数据（协议 v2.1）：推断全 pass 标记 / 冻结集与执行集规模 / 消费数 / 状态来源
+        "ruler": judgment.get("ruler"),
         "reason": judgment.get("reason"),
         "daemon_log": str(daemon_log),
         "recorded_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -911,7 +969,7 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
         return 0
     if record["verdict"] == "fail":
         return 3
-    return 1  # framework-error：判定器无法产出 = 基架失败
+    return 1  # framework-error / ruler-invalid / ruler-mismatch：判定器无法产出有效 verdict = 基架信号
 
 
 def cmd_rejudge(run_record_path: str, fenixd_root: Path) -> int:
@@ -967,6 +1025,7 @@ def cmd_rejudge(run_record_path: str, fenixd_root: Path) -> int:
         "frozen_pass_n": judgment.get("frozen_pass_n"),
         "replay_pass_n": judgment.get("replay_pass_n"),
         "regressed_scenarios": judgment.get("regressed_scenarios", []),
+        "ruler": judgment.get("ruler"),
         "rejudged_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
     out_path = src.with_name(f"{run_id}.rejudge.json")

@@ -1,0 +1,302 @@
+[
+  {
+    "id": "stray-clock-restart-elapsed-continuous-escalate",
+    "kind": "cli",
+    "description": "重启后滞留计时连续：6 个 untracked 散件（越阈值 5）建档落盘后，以全新 sweeper 实例模拟 daemon 重启（内存清零、盘点时载入持久化注册表）；向持久化条目注入 25 小时前合成 first_seen 再盘点，断言 maintree_untracked_stray_escalated 升级命中、status=escalated、elapsed_minutes≥1440（若重启清零计时则 elapsed≈0 升级永不命中）、同轮 info 一次性告警各 1 条。出处：spec.md Requirement 1 Scenario 1 + Requirement 4 Scenario 1；stray_wip.py:202（纯内存现状）、:55（24h 阈值）、:618（双档标记）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF' 2>&1\n\nimport sys, os, json, time, tempfile, subprocess\nsys.path.insert(0, os.getcwd())\nfrom pathlib import Path\nfrom threading import Lock\nfrom core.worktree_manager.stray_wip import MainTreeStrayWipSweeper\nfrom core.admin_store import AdminStore, SIGNAL\n\nBASE = Path(os.getcwd()) / \".history\" / \"tmp\"; BASE.mkdir(parents=True, exist_ok=True)\nREPO = Path(tempfile.mkdtemp(prefix=\"sc-\", dir=str(BASE))) / \"proj\"; REPO.mkdir(parents=True)\n\ndef _git(*a):\n    subprocess.run([\"git\", \"-c\", \"user.email=t@t\", \"-c\", \"user.name=t\", *a],\n                   cwd=str(REPO), check=True, capture_output=True, text=True)\n\n_git(\"init\", \"-q\")\n(REPO / \"a.tsx\").write_text(\"base\", encoding=\"utf-8\")\n(REPO / \".gitignore\").write_text(\".fenix/*\\n!.fenix/verify.yaml\\n\", encoding=\"utf-8\")\n_git(\"add\", \"-A\"); _git(\"commit\", \"-qm\", \"init\")\n\nclass _Wm:\n    \"\"\"worktree_manager 最小桩：sweeper 仅用锁与 tracked 清单（tracked 干净即空）。\"\"\"\n    def __init__(self, root):\n        self.project_root = Path(root)\n        self._main_tree_lock = Lock()\n    def _list_dirty_tracked_files(self, status_stdout=None):\n        return []\n\nclass _LoggerProbe:\n    def __init__(self):\n        self.warnings = []\n    def warning(self, tag, msg):\n        self.warnings.append((tag, msg))\n    def info(self, tag, msg):\n        pass\n\ndef _cfg(grace=30.0, threshold=5, size_bytes=None):\n    c = {\"admin\": {\"maintree_stray_wip_grace_minutes\": grace,\n                   \"maintree_untracked_stray_threshold\": threshold}}\n    if size_bytes is not None:\n        c[\"admin\"][\"maintree_untracked_stray_size_threshold_bytes\"] = size_bytes\n    return c\n\ndef _sweeper(cfg, logger=None):\n    return MainTreeStrayWipSweeper(REPO, _Wm(REPO), config=cfg, logger=logger)\n\ndef _write_strays(n=6, size=32):\n    for i in range(n):\n        (REPO / (\"evidence_%d.log\" % i)).write_text(\"p\" * size, encoding=\"utf-8\")\n\ndef _sig_recs(stype):\n    return [r for r in AdminStore(REPO).read_all()\n            if r.get(\"kind\") == SIGNAL and r.get(\"signal_type\") == stype]\n\ndef _is_fp(k):\n    return isinstance(k, str) and len(k) == 64 and all(c in \"0123456789abcdef\" for c in k.lower())\n\ndef _has_fp_entries(node):\n    if isinstance(node, dict):\n        for k, v in node.items():\n            if _is_fp(k) and isinstance(v, dict) and \"first_seen\" in v:\n                return True\n            if _has_fp_entries(v):\n                return True\n    elif isinstance(node, list):\n        for v in node:\n            if _has_fp_entries(v):\n                return True\n    return False\n\ndef _loads_any(path):\n    txt = path.read_text(encoding=\"utf-8\", errors=\"replace\")\n    try:\n        return json.loads(txt)\n    except Exception:\n        rows = []\n        for line in txt.splitlines():\n            line = line.strip()\n            if line:\n                rows.append(json.loads(line))\n        return rows\n\ndef _state_files():\n    \"\"\"定位 .fenix/ 下含指纹条目的持久化状态文件（文件名/嵌套层级无关）。\"\"\"\n    out = []\n    fx = REPO / \".fenix\"\n    if not fx.exists():\n        return out\n    for p in sorted(fx.rglob(\"*\")):\n        if not p.is_file():\n            continue\n        try:\n            data = _loads_any(p)\n        except Exception:\n            continue\n        if _has_fp_entries(data):\n            out.append(p)\n    return out\n\ndef _patch_first_seen(delta_seconds):\n    \"\"\"向持久化注册表条目注入合成旧 first_seen（spec Requirement 4 驱动方式）。\"\"\"\n    patched = 0\n    counter = {\"n\": 0}\n    for p in _state_files():\n        data = _loads_any(p)\n        def _walk(n):\n            if isinstance(n, dict):\n                for k, v in list(n.items()):\n                    if isinstance(v, dict) and \"first_seen\" in v:\n                        v[\"first_seen\"] = time.time() - delta_seconds\n                        v[\"first_seen_iso\"] = time.strftime(\n                            \"%Y-%m-%dT%H:%M:%SZ\", time.gmtime(v[\"first_seen\"]))\n                        counter[\"n\"] += 1\n                    else:\n                        _walk(v)\n            elif isinstance(n, list):\n                for v in n:\n                    _walk(v)\n        _walk(data)\n        p.write_text(json.dumps(data, ensure_ascii=False), encoding=\"utf-8\")\n    return counter[\"n\"]\n\n_write_strays(6, 32)\ncfg = _cfg(grace=30.0, threshold=5)\nr1 = _sweeper(cfg).sweep()\nassert r1 and \"untracked\" in r1, r1\nassert r1[\"untracked\"][\"count\"] == 6, r1[\"untracked\"]\nassert not _sig_recs(\"maintree_untracked_stray_escalated\"), \"escalation fired before synthetic clock\"\nassert not _sig_recs(\"maintree_untracked_stray_stale\"), \"info alert fired within grace\"\n\npatched = _patch_first_seen(25 * 3600)\nassert patched >= 1, \"no persisted registry entry found to inject synthetic old first_seen\"\n\nr2 = _sweeper(cfg).sweep()\nu2 = r2[\"untracked\"]\nassert u2[\"elapsed_minutes\"] >= 1440.0, u2\nassert u2[\"status\"] == \"escalated\", u2\nassert u2.get(\"escalated_signal\") is True, u2\nsig = _sig_recs(\"maintree_untracked_stray_escalated\")\ninfo = _sig_recs(\"maintree_untracked_stray_stale\")\nassert len(sig) == 1, sig\nassert len(info) == 1, info\nprint(\"RESTORED_ELAPSED_MIN=%s\" % u2[\"elapsed_minutes\"])\nprint(\"SCENE1_PASS\")\n\nPYEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "RESTORED_ELAPSED_MIN="
+      },
+      {
+        "type": "output_match",
+        "expected": "SCENE1_PASS"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "stray-clock-escalated-marker-no-refire-restart",
+    "kind": "cli",
+    "description": "已升级集合跨重启不重复升级：以可配体积阈值（maintree_untracked_stray_size_threshold_bytes=10 字节、散件 32 字节）驱动体积升级当轮命中，重启模拟（新实例）后再盘点——体积条件仍满足但 escalated_signal_at 标记随注册表恢复保持置位，major 升级信号不重复产生（库中仍 1 条、status 不再 escalated）。出处：spec.md Requirement 4 Scenario 2；tasks.md 1.2；stray_wip.py:618（双档标记门控）、:59（DEFAULT_UNTRACKED_ESCALATION_BYTES）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF' 2>&1\n\nimport sys, os, json, time, tempfile, subprocess\nsys.path.insert(0, os.getcwd())\nfrom pathlib import Path\nfrom threading import Lock\nfrom core.worktree_manager.stray_wip import MainTreeStrayWipSweeper\nfrom core.admin_store import AdminStore, SIGNAL\n\nBASE = Path(os.getcwd()) / \".history\" / \"tmp\"; BASE.mkdir(parents=True, exist_ok=True)\nREPO = Path(tempfile.mkdtemp(prefix=\"sc-\", dir=str(BASE))) / \"proj\"; REPO.mkdir(parents=True)\n\ndef _git(*a):\n    subprocess.run([\"git\", \"-c\", \"user.email=t@t\", \"-c\", \"user.name=t\", *a],\n                   cwd=str(REPO), check=True, capture_output=True, text=True)\n\n_git(\"init\", \"-q\")\n(REPO / \"a.tsx\").write_text(\"base\", encoding=\"utf-8\")\n(REPO / \".gitignore\").write_text(\".fenix/*\\n!.fenix/verify.yaml\\n\", encoding=\"utf-8\")\n_git(\"add\", \"-A\"); _git(\"commit\", \"-qm\", \"init\")\n\nclass _Wm:\n    \"\"\"worktree_manager 最小桩：sweeper 仅用锁与 tracked 清单（tracked 干净即空）。\"\"\"\n    def __init__(self, root):\n        self.project_root = Path(root)\n        self._main_tree_lock = Lock()\n    def _list_dirty_tracked_files(self, status_stdout=None):\n        return []\n\nclass _LoggerProbe:\n    def __init__(self):\n        self.warnings = []\n    def warning(self, tag, msg):\n        self.warnings.append((tag, msg))\n    def info(self, tag, msg):\n        pass\n\ndef _cfg(grace=30.0, threshold=5, size_bytes=None):\n    c = {\"admin\": {\"maintree_stray_wip_grace_minutes\": grace,\n                   \"maintree_untracked_stray_threshold\": threshold}}\n    if size_bytes is not None:\n        c[\"admin\"][\"maintree_untracked_stray_size_threshold_bytes\"] = size_bytes\n    return c\n\ndef _sweeper(cfg, logger=None):\n    return MainTreeStrayWipSweeper(REPO, _Wm(REPO), config=cfg, logger=logger)\n\ndef _write_strays(n=6, size=32):\n    for i in range(n):\n        (REPO / (\"evidence_%d.log\" % i)).write_text(\"p\" * size, encoding=\"utf-8\")\n\ndef _sig_recs(stype):\n    return [r for r in AdminStore(REPO).read_all()\n            if r.get(\"kind\") == SIGNAL and r.get(\"signal_type\") == stype]\n\ndef _is_fp(k):\n    return isinstance(k, str) and len(k) == 64 and all(c in \"0123456789abcdef\" for c in k.lower())\n\ndef _has_fp_entries(node):\n    if isinstance(node, dict):\n        for k, v in node.items():\n            if _is_fp(k) and isinstance(v, dict) and \"first_seen\" in v:\n                return True\n            if _has_fp_entries(v):\n                return True\n    elif isinstance(node, list):\n        for v in node:\n            if _has_fp_entries(v):\n                return True\n    return False\n\ndef _loads_any(path):\n    txt = path.read_text(encoding=\"utf-8\", errors=\"replace\")\n    try:\n        return json.loads(txt)\n    except Exception:\n        rows = []\n        for line in txt.splitlines():\n            line = line.strip()\n            if line:\n                rows.append(json.loads(line))\n        return rows\n\ndef _state_files():\n    \"\"\"定位 .fenix/ 下含指纹条目的持久化状态文件（文件名/嵌套层级无关）。\"\"\"\n    out = []\n    fx = REPO / \".fenix\"\n    if not fx.exists():\n        return out\n    for p in sorted(fx.rglob(\"*\")):\n        if not p.is_file():\n            continue\n        try:\n            data = _loads_any(p)\n        except Exception:\n            continue\n        if _has_fp_entries(data):\n            out.append(p)\n    return out\n\ndef _patch_first_seen(delta_seconds):\n    \"\"\"向持久化注册表条目注入合成旧 first_seen（spec Requirement 4 驱动方式）。\"\"\"\n    patched = 0\n    counter = {\"n\": 0}\n    for p in _state_files():\n        data = _loads_any(p)\n        def _walk(n):\n            if isinstance(n, dict):\n                for k, v in list(n.items()):\n                    if isinstance(v, dict) and \"first_seen\" in v:\n                        v[\"first_seen\"] = time.time() - delta_seconds\n                        v[\"first_seen_iso\"] = time.strftime(\n                            \"%Y-%m-%dT%H:%M:%SZ\", time.gmtime(v[\"first_seen\"]))\n                        counter[\"n\"] += 1\n                    else:\n                        _walk(v)\n            elif isinstance(n, list):\n                for v in n:\n                    _walk(v)\n        _walk(data)\n        p.write_text(json.dumps(data, ensure_ascii=False), encoding=\"utf-8\")\n    return counter[\"n\"]\n\n_write_strays(6, 32)\ncfg = _cfg(grace=30.0, threshold=5, size_bytes=10)\nr1 = _sweeper(cfg).sweep()\nu1 = r1[\"untracked\"]\nassert u1[\"status\"] == \"escalated\", u1\nassert u1.get(\"escalated_signal\") is True, u1\nassert len(_sig_recs(\"maintree_untracked_stray_escalated\")) == 1\n\nr2 = _sweeper(cfg).sweep()\nu2 = r2[\"untracked\"]\nassert u2[\"status\"] != \"escalated\", u2\nassert u2.get(\"escalated_signal\") is True, u2\nassert len(_sig_recs(\"maintree_untracked_stray_escalated\")) == 1, \"escalation re-fired after restart\"\nprint(\"SCENE2_PASS\")\n\nPYEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "SCENE2_PASS"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "stray-clock-info-alert-dedup-restart",
+    "kind": "cli",
+    "description": "同指纹 info 一次性告警跨重启去重：grace=0（合法配置=耗尽即升级）使 maintree_untracked_stray_stale（info）首轮即发且 escalated_at 落盘，重启模拟（新实例）后同集合再盘点——不产生第二条 info 新告警（仍 1 条）、status 回落 timed 而非再次 alerted；体积不触 500MB 缺省阈值、无升级信号误发。出处：spec.md Requirement 2；tasks.md 1.2；stray_wip.py:47（UNTRACKED_SIGNAL_TYPE）、:607（escalated_at 一次性门控）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF' 2>&1\n\nimport sys, os, json, time, tempfile, subprocess\nsys.path.insert(0, os.getcwd())\nfrom pathlib import Path\nfrom threading import Lock\nfrom core.worktree_manager.stray_wip import MainTreeStrayWipSweeper\nfrom core.admin_store import AdminStore, SIGNAL\n\nBASE = Path(os.getcwd()) / \".history\" / \"tmp\"; BASE.mkdir(parents=True, exist_ok=True)\nREPO = Path(tempfile.mkdtemp(prefix=\"sc-\", dir=str(BASE))) / \"proj\"; REPO.mkdir(parents=True)\n\ndef _git(*a):\n    subprocess.run([\"git\", \"-c\", \"user.email=t@t\", \"-c\", \"user.name=t\", *a],\n                   cwd=str(REPO), check=True, capture_output=True, text=True)\n\n_git(\"init\", \"-q\")\n(REPO / \"a.tsx\").write_text(\"base\", encoding=\"utf-8\")\n(REPO / \".gitignore\").write_text(\".fenix/*\\n!.fenix/verify.yaml\\n\", encoding=\"utf-8\")\n_git(\"add\", \"-A\"); _git(\"commit\", \"-qm\", \"init\")\n\nclass _Wm:\n    \"\"\"worktree_manager 最小桩：sweeper 仅用锁与 tracked 清单（tracked 干净即空）。\"\"\"\n    def __init__(self, root):\n        self.project_root = Path(root)\n        self._main_tree_lock = Lock()\n    def _list_dirty_tracked_files(self, status_stdout=None):\n        return []\n\nclass _LoggerProbe:\n    def __init__(self):\n        self.warnings = []\n    def warning(self, tag, msg):\n        self.warnings.append((tag, msg))\n    def info(self, tag, msg):\n        pass\n\ndef _cfg(grace=30.0, threshold=5, size_bytes=None):\n    c = {\"admin\": {\"maintree_stray_wip_grace_minutes\": grace,\n                   \"maintree_untracked_stray_threshold\": threshold}}\n    if size_bytes is not None:\n        c[\"admin\"][\"maintree_untracked_stray_size_threshold_bytes\"] = size_bytes\n    return c\n\ndef _sweeper(cfg, logger=None):\n    return MainTreeStrayWipSweeper(REPO, _Wm(REPO), config=cfg, logger=logger)\n\ndef _write_strays(n=6, size=32):\n    for i in range(n):\n        (REPO / (\"evidence_%d.log\" % i)).write_text(\"p\" * size, encoding=\"utf-8\")\n\ndef _sig_recs(stype):\n    return [r for r in AdminStore(REPO).read_all()\n            if r.get(\"kind\") == SIGNAL and r.get(\"signal_type\") == stype]\n\ndef _is_fp(k):\n    return isinstance(k, str) and len(k) == 64 and all(c in \"0123456789abcdef\" for c in k.lower())\n\ndef _has_fp_entries(node):\n    if isinstance(node, dict):\n        for k, v in node.items():\n            if _is_fp(k) and isinstance(v, dict) and \"first_seen\" in v:\n                return True\n            if _has_fp_entries(v):\n                return True\n    elif isinstance(node, list):\n        for v in node:\n            if _has_fp_entries(v):\n                return True\n    return False\n\ndef _loads_any(path):\n    txt = path.read_text(encoding=\"utf-8\", errors=\"replace\")\n    try:\n        return json.loads(txt)\n    except Exception:\n        rows = []\n        for line in txt.splitlines():\n            line = line.strip()\n            if line:\n                rows.append(json.loads(line))\n        return rows\n\ndef _state_files():\n    \"\"\"定位 .fenix/ 下含指纹条目的持久化状态文件（文件名/嵌套层级无关）。\"\"\"\n    out = []\n    fx = REPO / \".fenix\"\n    if not fx.exists():\n        return out\n    for p in sorted(fx.rglob(\"*\")):\n        if not p.is_file():\n            continue\n        try:\n            data = _loads_any(p)\n        except Exception:\n            continue\n        if _has_fp_entries(data):\n            out.append(p)\n    return out\n\ndef _patch_first_seen(delta_seconds):\n    \"\"\"向持久化注册表条目注入合成旧 first_seen（spec Requirement 4 驱动方式）。\"\"\"\n    patched = 0\n    counter = {\"n\": 0}\n    for p in _state_files():\n        data = _loads_any(p)\n        def _walk(n):\n            if isinstance(n, dict):\n                for k, v in list(n.items()):\n                    if isinstance(v, dict) and \"first_seen\" in v:\n                        v[\"first_seen\"] = time.time() - delta_seconds\n                        v[\"first_seen_iso\"] = time.strftime(\n                            \"%Y-%m-%dT%H:%M:%SZ\", time.gmtime(v[\"first_seen\"]))\n                        counter[\"n\"] += 1\n                    else:\n                        _walk(v)\n            elif isinstance(n, list):\n                for v in n:\n                    _walk(v)\n        _walk(data)\n        p.write_text(json.dumps(data, ensure_ascii=False), encoding=\"utf-8\")\n    return counter[\"n\"]\n\n_write_strays(6, 32)\ncfg = _cfg(grace=0.0, threshold=5)\nr1 = _sweeper(cfg).sweep()\nu1 = r1[\"untracked\"]\nassert u1[\"status\"] == \"alerted\", u1\nassert len(_sig_recs(\"maintree_untracked_stray_stale\")) == 1\nassert not _sig_recs(\"maintree_untracked_stray_escalated\"), \"unexpected escalation with 500MB default size gate\"\n\nr2 = _sweeper(cfg).sweep()\nu2 = r2[\"untracked\"]\nassert u2[\"status\"] == \"timed\", u2\nassert len(_sig_recs(\"maintree_untracked_stray_stale\")) == 1, \"info alert re-fired after restart\"\nassert not _sig_recs(\"maintree_untracked_stray_escalated\")\nprint(\"SCENE3_PASS\")\n\nPYEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "SCENE3_PASS"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "stray-clock-corrupt-state-fallback",
+    "kind": "cli",
+    "description": "持久化损坏降级（fail-open）：建档落盘后将状态文件写坏为无效 UTF-8 字节序列（半截写入/磁盘错误的典型损坏形态——不仅 JSON 语法错，读码层即非法），新实例盘点回退空表重新宽限（elapsed_minutes<30 证明 first_seen 重置）、留一条降级告警（logger warning 或 AdminStore 新增记录任一通道在场）、主盘点不阻断（返回含 untracked 子 dict）；状态文件缺失路径同样盘点不阻断（缺失属正常形态）。损坏容错须覆盖字节层（UnicodeDecodeError）与 JSON 层（ValueError/TypeError）两类。出处：spec.md Requirement 1 Scenario 2；tasks.md 1.1（文件缺失或损坏回退空表并留一条告警、不阻断主盘点）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF' 2>&1\n\nimport sys, os, json, time, tempfile, subprocess\nsys.path.insert(0, os.getcwd())\nfrom pathlib import Path\nfrom threading import Lock\nfrom core.worktree_manager.stray_wip import MainTreeStrayWipSweeper\nfrom core.admin_store import AdminStore, SIGNAL\n\nBASE = Path(os.getcwd()) / \".history\" / \"tmp\"; BASE.mkdir(parents=True, exist_ok=True)\nREPO = Path(tempfile.mkdtemp(prefix=\"sc-\", dir=str(BASE))) / \"proj\"; REPO.mkdir(parents=True)\n\ndef _git(*a):\n    subprocess.run([\"git\", \"-c\", \"user.email=t@t\", \"-c\", \"user.name=t\", *a],\n                   cwd=str(REPO), check=True, capture_output=True, text=True)\n\n_git(\"init\", \"-q\")\n(REPO / \"a.tsx\").write_text(\"base\", encoding=\"utf-8\")\n(REPO / \".gitignore\").write_text(\".fenix/*\\n!.fenix/verify.yaml\\n\", encoding=\"utf-8\")\n_git(\"add\", \"-A\"); _git(\"commit\", \"-qm\", \"init\")\n\nclass _Wm:\n    \"\"\"worktree_manager 最小桩：sweeper 仅用锁与 tracked 清单（tracked 干净即空）。\"\"\"\n    def __init__(self, root):\n        self.project_root = Path(root)\n        self._main_tree_lock = Lock()\n    def _list_dirty_tracked_files(self, status_stdout=None):\n        return []\n\nclass _LoggerProbe:\n    def __init__(self):\n        self.warnings = []\n    def warning(self, tag, msg):\n        self.warnings.append((tag, msg))\n    def info(self, tag, msg):\n        pass\n\ndef _cfg(grace=30.0, threshold=5, size_bytes=None):\n    c = {\"admin\": {\"maintree_stray_wip_grace_minutes\": grace,\n                   \"maintree_untracked_stray_threshold\": threshold}}\n    if size_bytes is not None:\n        c[\"admin\"][\"maintree_untracked_stray_size_threshold_bytes\"] = size_bytes\n    return c\n\ndef _sweeper(cfg, logger=None):\n    return MainTreeStrayWipSweeper(REPO, _Wm(REPO), config=cfg, logger=logger)\n\ndef _write_strays(n=6, size=32):\n    for i in range(n):\n        (REPO / (\"evidence_%d.log\" % i)).write_text(\"p\" * size, encoding=\"utf-8\")\n\ndef _sig_recs(stype):\n    return [r for r in AdminStore(REPO).read_all()\n            if r.get(\"kind\") == SIGNAL and r.get(\"signal_type\") == stype]\n\ndef _is_fp(k):\n    return isinstance(k, str) and len(k) == 64 and all(c in \"0123456789abcdef\" for c in k.lower())\n\ndef _has_fp_entries(node):\n    if isinstance(node, dict):\n        for k, v in node.items():\n            if _is_fp(k) and isinstance(v, dict) and \"first_seen\" in v:\n                return True\n            if _has_fp_entries(v):\n                return True\n    elif isinstance(node, list):\n        for v in node:\n            if _has_fp_entries(v):\n                return True\n    return False\n\ndef _loads_any(path):\n    txt = path.read_text(encoding=\"utf-8\", errors=\"replace\")\n    try:\n        return json.loads(txt)\n    except Exception:\n        rows = []\n        for line in txt.splitlines():\n            line = line.strip()\n            if line:\n                rows.append(json.loads(line))\n        return rows\n\ndef _state_files():\n    \"\"\"定位 .fenix/ 下含指纹条目的持久化状态文件（文件名/嵌套层级无关）。\"\"\"\n    out = []\n    fx = REPO / \".fenix\"\n    if not fx.exists():\n        return out\n    for p in sorted(fx.rglob(\"*\")):\n        if not p.is_file():\n            continue\n        try:\n            data = _loads_any(p)\n        except Exception:\n            continue\n        if _has_fp_entries(data):\n            out.append(p)\n    return out\n\ndef _patch_first_seen(delta_seconds):\n    \"\"\"向持久化注册表条目注入合成旧 first_seen（spec Requirement 4 驱动方式）。\"\"\"\n    patched = 0\n    counter = {\"n\": 0}\n    for p in _state_files():\n        data = _loads_any(p)\n        def _walk(n):\n            if isinstance(n, dict):\n                for k, v in list(n.items()):\n                    if isinstance(v, dict) and \"first_seen\" in v:\n                        v[\"first_seen\"] = time.time() - delta_seconds\n                        v[\"first_seen_iso\"] = time.strftime(\n                            \"%Y-%m-%dT%H:%M:%SZ\", time.gmtime(v[\"first_seen\"]))\n                        counter[\"n\"] += 1\n                    else:\n                        _walk(v)\n            elif isinstance(n, list):\n                for v in n:\n                    _walk(v)\n        _walk(data)\n        p.write_text(json.dumps(data, ensure_ascii=False), encoding=\"utf-8\")\n    return counter[\"n\"]\n\n_write_strays(6, 32)\ncfg = _cfg(grace=30.0, threshold=5)\nr1 = _sweeper(cfg).sweep()\nassert r1 and \"untracked\" in r1, r1\nfiles = _state_files()\nassert files, \"no persisted state file created\"\nstore_before = len(AdminStore(REPO).read_all())\n\nvictim = files[0]\nvictim.write_bytes(b\"\\x00\\xff\\xfe not-json {{{\")\nlp = _LoggerProbe()\nr2 = _sweeper(cfg, logger=lp).sweep()\nassert r2 is not None and \"untracked\" in r2, r2\nu2 = r2[\"untracked\"]\nassert u2[\"elapsed_minutes\"] < 30.0, u2\nstore_after = AdminStore(REPO).read_all()\ndegraded = bool(lp.warnings) or len(store_after) > store_before\nassert degraded, (lp.warnings, len(store_after))\n\nfor p in _state_files():\n    p.unlink()\nr3 = _sweeper(cfg).sweep()\nassert r3 is not None and \"untracked\" in r3, r3\nprint(\"WARNINGS=%d\" % len(lp.warnings))\nprint(\"SCENE4_PASS\")\n\nPYEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "SCENE4_PASS"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "stray-clock-stale-path-lazy-cleanup",
+    "kind": "cli",
+    "description": "失效路径惰性清理后不复燃：建档落盘后删除盘上全部散件，下一轮盘点集合为空（返回无 untracked 键形态）、持久化状态不再含任何指纹条目（空指纹整条删除）；重建同名散件后新实例盘点 first_seen 从零起算（elapsed_minutes<5 不继承历史时钟）、无任何告警复燃。出处：spec.md Requirement 3；design.md 风险条目（注册表与盘上实态漂移靠惰性清理每轮收敛）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF' 2>&1\n\nimport sys, os, json, time, tempfile, subprocess\nsys.path.insert(0, os.getcwd())\nfrom pathlib import Path\nfrom threading import Lock\nfrom core.worktree_manager.stray_wip import MainTreeStrayWipSweeper\nfrom core.admin_store import AdminStore, SIGNAL\n\nBASE = Path(os.getcwd()) / \".history\" / \"tmp\"; BASE.mkdir(parents=True, exist_ok=True)\nREPO = Path(tempfile.mkdtemp(prefix=\"sc-\", dir=str(BASE))) / \"proj\"; REPO.mkdir(parents=True)\n\ndef _git(*a):\n    subprocess.run([\"git\", \"-c\", \"user.email=t@t\", \"-c\", \"user.name=t\", *a],\n                   cwd=str(REPO), check=True, capture_output=True, text=True)\n\n_git(\"init\", \"-q\")\n(REPO / \"a.tsx\").write_text(\"base\", encoding=\"utf-8\")\n(REPO / \".gitignore\").write_text(\".fenix/*\\n!.fenix/verify.yaml\\n\", encoding=\"utf-8\")\n_git(\"add\", \"-A\"); _git(\"commit\", \"-qm\", \"init\")\n\nclass _Wm:\n    \"\"\"worktree_manager 最小桩：sweeper 仅用锁与 tracked 清单（tracked 干净即空）。\"\"\"\n    def __init__(self, root):\n        self.project_root = Path(root)\n        self._main_tree_lock = Lock()\n    def _list_dirty_tracked_files(self, status_stdout=None):\n        return []\n\nclass _LoggerProbe:\n    def __init__(self):\n        self.warnings = []\n    def warning(self, tag, msg):\n        self.warnings.append((tag, msg))\n    def info(self, tag, msg):\n        pass\n\ndef _cfg(grace=30.0, threshold=5, size_bytes=None):\n    c = {\"admin\": {\"maintree_stray_wip_grace_minutes\": grace,\n                   \"maintree_untracked_stray_threshold\": threshold}}\n    if size_bytes is not None:\n        c[\"admin\"][\"maintree_untracked_stray_size_threshold_bytes\"] = size_bytes\n    return c\n\ndef _sweeper(cfg, logger=None):\n    return MainTreeStrayWipSweeper(REPO, _Wm(REPO), config=cfg, logger=logger)\n\ndef _write_strays(n=6, size=32):\n    for i in range(n):\n        (REPO / (\"evidence_%d.log\" % i)).write_text(\"p\" * size, encoding=\"utf-8\")\n\ndef _sig_recs(stype):\n    return [r for r in AdminStore(REPO).read_all()\n            if r.get(\"kind\") == SIGNAL and r.get(\"signal_type\") == stype]\n\ndef _is_fp(k):\n    return isinstance(k, str) and len(k) == 64 and all(c in \"0123456789abcdef\" for c in k.lower())\n\ndef _has_fp_entries(node):\n    if isinstance(node, dict):\n        for k, v in node.items():\n            if _is_fp(k) and isinstance(v, dict) and \"first_seen\" in v:\n                return True\n            if _has_fp_entries(v):\n                return True\n    elif isinstance(node, list):\n        for v in node:\n            if _has_fp_entries(v):\n                return True\n    return False\n\ndef _loads_any(path):\n    txt = path.read_text(encoding=\"utf-8\", errors=\"replace\")\n    try:\n        return json.loads(txt)\n    except Exception:\n        rows = []\n        for line in txt.splitlines():\n            line = line.strip()\n            if line:\n                rows.append(json.loads(line))\n        return rows\n\ndef _state_files():\n    \"\"\"定位 .fenix/ 下含指纹条目的持久化状态文件（文件名/嵌套层级无关）。\"\"\"\n    out = []\n    fx = REPO / \".fenix\"\n    if not fx.exists():\n        return out\n    for p in sorted(fx.rglob(\"*\")):\n        if not p.is_file():\n            continue\n        try:\n            data = _loads_any(p)\n        except Exception:\n            continue\n        if _has_fp_entries(data):\n            out.append(p)\n    return out\n\ndef _patch_first_seen(delta_seconds):\n    \"\"\"向持久化注册表条目注入合成旧 first_seen（spec Requirement 4 驱动方式）。\"\"\"\n    patched = 0\n    counter = {\"n\": 0}\n    for p in _state_files():\n        data = _loads_any(p)\n        def _walk(n):\n            if isinstance(n, dict):\n                for k, v in list(n.items()):\n                    if isinstance(v, dict) and \"first_seen\" in v:\n                        v[\"first_seen\"] = time.time() - delta_seconds\n                        v[\"first_seen_iso\"] = time.strftime(\n                            \"%Y-%m-%dT%H:%M:%SZ\", time.gmtime(v[\"first_seen\"]))\n                        counter[\"n\"] += 1\n                    else:\n                        _walk(v)\n            elif isinstance(n, list):\n                for v in n:\n                    _walk(v)\n        _walk(data)\n        p.write_text(json.dumps(data, ensure_ascii=False), encoding=\"utf-8\")\n    return counter[\"n\"]\n\nnames = [\"evidence_%d.log\" % i for i in range(6)]\n_write_strays(6, 32)\ncfg = _cfg(grace=30.0, threshold=5)\nr1 = _sweeper(cfg).sweep()\nassert r1 and \"untracked\" in r1, r1\nassert _state_files(), \"no persisted state after first sweep\"\n\nfor n in names:\n    (REPO / n).unlink()\nr2 = _sweeper(cfg).sweep()\nassert r2 is not None, r2\nassert \"untracked\" not in r2, r2\nassert not _state_files(), \"stale fingerprints survived lazy cleanup\"\n\nfor n in names:\n    (REPO / n).write_text(\"recreated\", encoding=\"utf-8\")\nr3 = _sweeper(cfg).sweep()\nu3 = r3[\"untracked\"]\nassert u3[\"elapsed_minutes\"] < 5.0, u3\nassert not _sig_recs(\"maintree_untracked_stray_stale\")\nassert not _sig_recs(\"maintree_untracked_stray_escalated\")\nprint(\"REBORN_ELAPSED_MIN=%s\" % u3[\"elapsed_minutes\"])\nprint(\"SCENE5_PASS\")\n\nPYEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "REBORN_ELAPSED_MIN="
+      },
+      {
+        "type": "output_match",
+        "expected": "SCENE5_PASS"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "stray-clock-state-file-location-atomic-schema",
+    "kind": "cli",
+    "description": "持久化落位与条目同构：建档落盘后状态文件位于项目 .fenix/ 运行时状态区（与 restart_history.jsonl 同区、被 .gitignore .fenix/* 吸收不产生散件噪声）、JSON 可解析、条目与现行内存条目同构（含 first_seen/first_seen_iso/files/escalated_at/escalated_signal_at——升级标记 MUST 随注册表持久化）且不含每轮现采的 sizes_bytes/total_bytes、files 与散件集合同构（6 项）；原子写以源码 os.replace 证据 + 落盘后无 .tmp/.part 等临时残留佐证，追加两轮盘点后状态文件仍持续可解析。出处：tasks.md 1.1；design.md 方案 1（落位/写时机/条目字段）；stray_wip.py:193-201（现行内存条目形态）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF' 2>&1\n\nimport sys, os, json, time, tempfile, subprocess\nsys.path.insert(0, os.getcwd())\nfrom pathlib import Path\nfrom threading import Lock\nfrom core.worktree_manager.stray_wip import MainTreeStrayWipSweeper\nfrom core.admin_store import AdminStore, SIGNAL\n\nBASE = Path(os.getcwd()) / \".history\" / \"tmp\"; BASE.mkdir(parents=True, exist_ok=True)\nREPO = Path(tempfile.mkdtemp(prefix=\"sc-\", dir=str(BASE))) / \"proj\"; REPO.mkdir(parents=True)\n\ndef _git(*a):\n    subprocess.run([\"git\", \"-c\", \"user.email=t@t\", \"-c\", \"user.name=t\", *a],\n                   cwd=str(REPO), check=True, capture_output=True, text=True)\n\n_git(\"init\", \"-q\")\n(REPO / \"a.tsx\").write_text(\"base\", encoding=\"utf-8\")\n(REPO / \".gitignore\").write_text(\".fenix/*\\n!.fenix/verify.yaml\\n\", encoding=\"utf-8\")\n_git(\"add\", \"-A\"); _git(\"commit\", \"-qm\", \"init\")\n\nclass _Wm:\n    \"\"\"worktree_manager 最小桩：sweeper 仅用锁与 tracked 清单（tracked 干净即空）。\"\"\"\n    def __init__(self, root):\n        self.project_root = Path(root)\n        self._main_tree_lock = Lock()\n    def _list_dirty_tracked_files(self, status_stdout=None):\n        return []\n\nclass _LoggerProbe:\n    def __init__(self):\n        self.warnings = []\n    def warning(self, tag, msg):\n        self.warnings.append((tag, msg))\n    def info(self, tag, msg):\n        pass\n\ndef _cfg(grace=30.0, threshold=5, size_bytes=None):\n    c = {\"admin\": {\"maintree_stray_wip_grace_minutes\": grace,\n                   \"maintree_untracked_stray_threshold\": threshold}}\n    if size_bytes is not None:\n        c[\"admin\"][\"maintree_untracked_stray_size_threshold_bytes\"] = size_bytes\n    return c\n\ndef _sweeper(cfg, logger=None):\n    return MainTreeStrayWipSweeper(REPO, _Wm(REPO), config=cfg, logger=logger)\n\ndef _write_strays(n=6, size=32):\n    for i in range(n):\n        (REPO / (\"evidence_%d.log\" % i)).write_text(\"p\" * size, encoding=\"utf-8\")\n\ndef _sig_recs(stype):\n    return [r for r in AdminStore(REPO).read_all()\n            if r.get(\"kind\") == SIGNAL and r.get(\"signal_type\") == stype]\n\ndef _is_fp(k):\n    return isinstance(k, str) and len(k) == 64 and all(c in \"0123456789abcdef\" for c in k.lower())\n\ndef _has_fp_entries(node):\n    if isinstance(node, dict):\n        for k, v in node.items():\n            if _is_fp(k) and isinstance(v, dict) and \"first_seen\" in v:\n                return True\n            if _has_fp_entries(v):\n                return True\n    elif isinstance(node, list):\n        for v in node:\n            if _has_fp_entries(v):\n                return True\n    return False\n\ndef _loads_any(path):\n    txt = path.read_text(encoding=\"utf-8\", errors=\"replace\")\n    try:\n        return json.loads(txt)\n    except Exception:\n        rows = []\n        for line in txt.splitlines():\n            line = line.strip()\n            if line:\n                rows.append(json.loads(line))\n        return rows\n\ndef _state_files():\n    \"\"\"定位 .fenix/ 下含指纹条目的持久化状态文件（文件名/嵌套层级无关）。\"\"\"\n    out = []\n    fx = REPO / \".fenix\"\n    if not fx.exists():\n        return out\n    for p in sorted(fx.rglob(\"*\")):\n        if not p.is_file():\n            continue\n        try:\n            data = _loads_any(p)\n        except Exception:\n            continue\n        if _has_fp_entries(data):\n            out.append(p)\n    return out\n\ndef _patch_first_seen(delta_seconds):\n    \"\"\"向持久化注册表条目注入合成旧 first_seen（spec Requirement 4 驱动方式）。\"\"\"\n    patched = 0\n    counter = {\"n\": 0}\n    for p in _state_files():\n        data = _loads_any(p)\n        def _walk(n):\n            if isinstance(n, dict):\n                for k, v in list(n.items()):\n                    if isinstance(v, dict) and \"first_seen\" in v:\n                        v[\"first_seen\"] = time.time() - delta_seconds\n                        v[\"first_seen_iso\"] = time.strftime(\n                            \"%Y-%m-%dT%H:%M:%SZ\", time.gmtime(v[\"first_seen\"]))\n                        counter[\"n\"] += 1\n                    else:\n                        _walk(v)\n            elif isinstance(n, list):\n                for v in n:\n                    _walk(v)\n        _walk(data)\n        p.write_text(json.dumps(data, ensure_ascii=False), encoding=\"utf-8\")\n    return counter[\"n\"]\n\n_write_strays(6, 32)\ncfg = _cfg(grace=30.0, threshold=5)\nr1 = _sweeper(cfg).sweep()\nassert r1 and \"untracked\" in r1, r1\nfiles = _state_files()\nassert files, \"no state file under .fenix/\"\nfor p in files:\n    assert \".fenix\" in p.parts, p\n    data = _loads_any(p)\n    found = []\n    def _collect(n):\n        if isinstance(n, dict):\n            for k, v in n.items():\n                if _is_fp(k) and isinstance(v, dict) and \"first_seen\" in v:\n                    found.append((k, v))\n                else:\n                    _collect(v)\n        elif isinstance(n, list):\n            for v in n:\n                _collect(v)\n    _collect(data)\n    assert found, p\n    for fp, e in found:\n        for k in (\"first_seen\", \"first_seen_iso\", \"files\", \"escalated_at\", \"escalated_signal_at\"):\n            assert k in e, (fp, k, sorted(e.keys()))\n        assert \"sizes_bytes\" not in e and \"total_bytes\" not in e, (fp, sorted(e.keys()))\n        assert isinstance(e.get(\"files\"), list) and len(e[\"files\"]) == 6, e.get(\"files\")\n\nsrc_path = Path(os.getcwd()) / \"core\" / \"worktree_manager\" / \"stray_wip.py\"\nsrc = src_path.read_text(encoding=\"utf-8\")\nassert \"os.replace\" in src, \"atomic write (tmp + os.replace) not found in stray_wip.py\"\nleftovers = [q.name for q in (REPO / \".fenix\").rglob(\"*\")\n             if q.is_file() and q.suffix in (\".tmp\", \".part\", \".bak\", \".swp\")]\nassert not leftovers, leftovers\n\n_sweeper(cfg).sweep()\n_sweeper(cfg).sweep()\nfor p in _state_files():\n    _loads_any(p)\nprint(\"SCENE6_PASS\")\n\nPYEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "SCENE6_PASS"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "stray-clock-d5-docstring-superseded",
+    "kind": "cli",
+    "description": "模块 docstring D5 注记同步改写：core/worktree_manager/stray_wip.py 模块 docstring 的 D5 段不再维持「不引入新的持久化状态文件」旧决策原样在场——要么移除旧句、要么显式注明对 untracked 注册表被本 SPEC 持久化取代；tracked 流维持内存态的语义仍在场（内存态/内存字样）。出处：tasks.md 1.1 末句；stray_wip.py:22-23（D5 现状注记）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF' 2>&1\n\nimport sys, os, json, time, tempfile, subprocess\nsys.path.insert(0, os.getcwd())\nfrom pathlib import Path\nfrom threading import Lock\nfrom core.worktree_manager.stray_wip import MainTreeStrayWipSweeper\nfrom core.admin_store import AdminStore, SIGNAL\n\nBASE = Path(os.getcwd()) / \".history\" / \"tmp\"; BASE.mkdir(parents=True, exist_ok=True)\nREPO = Path(tempfile.mkdtemp(prefix=\"sc-\", dir=str(BASE))) / \"proj\"; REPO.mkdir(parents=True)\n\ndef _git(*a):\n    subprocess.run([\"git\", \"-c\", \"user.email=t@t\", \"-c\", \"user.name=t\", *a],\n                   cwd=str(REPO), check=True, capture_output=True, text=True)\n\n_git(\"init\", \"-q\")\n(REPO / \"a.tsx\").write_text(\"base\", encoding=\"utf-8\")\n(REPO / \".gitignore\").write_text(\".fenix/*\\n!.fenix/verify.yaml\\n\", encoding=\"utf-8\")\n_git(\"add\", \"-A\"); _git(\"commit\", \"-qm\", \"init\")\n\nclass _Wm:\n    \"\"\"worktree_manager 最小桩：sweeper 仅用锁与 tracked 清单（tracked 干净即空）。\"\"\"\n    def __init__(self, root):\n        self.project_root = Path(root)\n        self._main_tree_lock = Lock()\n    def _list_dirty_tracked_files(self, status_stdout=None):\n        return []\n\nclass _LoggerProbe:\n    def __init__(self):\n        self.warnings = []\n    def warning(self, tag, msg):\n        self.warnings.append((tag, msg))\n    def info(self, tag, msg):\n        pass\n\ndef _cfg(grace=30.0, threshold=5, size_bytes=None):\n    c = {\"admin\": {\"maintree_stray_wip_grace_minutes\": grace,\n                   \"maintree_untracked_stray_threshold\": threshold}}\n    if size_bytes is not None:\n        c[\"admin\"][\"maintree_untracked_stray_size_threshold_bytes\"] = size_bytes\n    return c\n\ndef _sweeper(cfg, logger=None):\n    return MainTreeStrayWipSweeper(REPO, _Wm(REPO), config=cfg, logger=logger)\n\ndef _write_strays(n=6, size=32):\n    for i in range(n):\n        (REPO / (\"evidence_%d.log\" % i)).write_text(\"p\" * size, encoding=\"utf-8\")\n\ndef _sig_recs(stype):\n    return [r for r in AdminStore(REPO).read_all()\n            if r.get(\"kind\") == SIGNAL and r.get(\"signal_type\") == stype]\n\ndef _is_fp(k):\n    return isinstance(k, str) and len(k) == 64 and all(c in \"0123456789abcdef\" for c in k.lower())\n\ndef _has_fp_entries(node):\n    if isinstance(node, dict):\n        for k, v in node.items():\n            if _is_fp(k) and isinstance(v, dict) and \"first_seen\" in v:\n                return True\n            if _has_fp_entries(v):\n                return True\n    elif isinstance(node, list):\n        for v in node:\n            if _has_fp_entries(v):\n                return True\n    return False\n\ndef _loads_any(path):\n    txt = path.read_text(encoding=\"utf-8\", errors=\"replace\")\n    try:\n        return json.loads(txt)\n    except Exception:\n        rows = []\n        for line in txt.splitlines():\n            line = line.strip()\n            if line:\n                rows.append(json.loads(line))\n        return rows\n\ndef _state_files():\n    \"\"\"定位 .fenix/ 下含指纹条目的持久化状态文件（文件名/嵌套层级无关）。\"\"\"\n    out = []\n    fx = REPO / \".fenix\"\n    if not fx.exists():\n        return out\n    for p in sorted(fx.rglob(\"*\")):\n        if not p.is_file():\n            continue\n        try:\n            data = _loads_any(p)\n        except Exception:\n            continue\n        if _has_fp_entries(data):\n            out.append(p)\n    return out\n\ndef _patch_first_seen(delta_seconds):\n    \"\"\"向持久化注册表条目注入合成旧 first_seen（spec Requirement 4 驱动方式）。\"\"\"\n    patched = 0\n    counter = {\"n\": 0}\n    for p in _state_files():\n        data = _loads_any(p)\n        def _walk(n):\n            if isinstance(n, dict):\n                for k, v in list(n.items()):\n                    if isinstance(v, dict) and \"first_seen\" in v:\n                        v[\"first_seen\"] = time.time() - delta_seconds\n                        v[\"first_seen_iso\"] = time.strftime(\n                            \"%Y-%m-%dT%H:%M:%SZ\", time.gmtime(v[\"first_seen\"]))\n                        counter[\"n\"] += 1\n                    else:\n                        _walk(v)\n            elif isinstance(n, list):\n                for v in n:\n                    _walk(v)\n        _walk(data)\n        p.write_text(json.dumps(data, ensure_ascii=False), encoding=\"utf-8\")\n    return counter[\"n\"]\n\nimport core.worktree_manager.stray_wip as m\ndoc = m.__doc__ or \"\"\nassert \"D5\" in doc, \"D5 note missing from module docstring\"\nold = \"不引入新的持久化状态文件\"\nsuperseded = (old not in doc) or (\"untracked\" in doc and \"持久化\" in doc)\nassert superseded, doc\ntracked_mem = (\"内存态\" in doc) or (\"tracked\" in doc and \"内存\" in doc)\nassert tracked_mem, doc\nprint(\"SCENE7_PASS\")\n\nPYEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "SCENE7_PASS"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "stray-clock-existing-suite-regression",
+    "kind": "cli",
+    "description": "既有测试套件回归 + 新覆盖在场：tests/test_verify_evidence_placement.py 全量通过（30 分钟宽限、5 条阈值、500MB 体积阈值、指纹规则、negation/ignore 豁免等既有语义不被持久化改造破坏），且文件新增本 SPEC 要求的覆盖用例（restart/persist/reload/corrupt/lazy/escalat 词表命中任一 test 函数名）。出处：tasks.md 1.1（阈值语义不变）+ 2.1；pytest 仅用 -v 不并列 -q（-q 抑制 PASSED 行致断言全灭）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_verify_evidence_placement.py -v --tb=short && python3 -c \"import re,sys,pathlib; s=pathlib.Path('tests/test_verify_evidence_placement.py').read_text(encoding='utf-8'); names=' '.join(re.findall(r'def (test_\\w+)', s)); m=re.search('restart|persist|reload|corrupt|lazy|escalat', names, re.I); print('NEW_COVERAGE_PRESENT' if m else 'NEW_COVERAGE_MISSING'); sys.exit(0 if m else 1)\""
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": " passed"
+      },
+      {
+        "type": "output_match",
+        "expected": "NEW_COVERAGE_PRESENT"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "potplayer-verify-yaml-retention-wired",
+    "kind": "cli",
+    "description": "项目侧接线（一次性运维）：/root/potplayer-base/.fenix/verify.yaml 显式声明 evidence_retention（dict 且含正整数 max_binary_bytes），YAML 语法合法可解析（safe_load 通过）。出处：tasks.md 3.1；core/verify_contract_template.yaml:155-156（声明语法参照）；stray_wip.py:121-144（已上线分级留存字段）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -c \"import yaml; d=yaml.safe_load(open('/root/potplayer-base/.fenix/verify.yaml', encoding='utf-8')); r=d.get('evidence_retention'); assert isinstance(r,dict) and int(r.get('max_binary_bytes',0))>0, r; print('RETENTION_WIRED max_binary_bytes=%s' % r['max_binary_bytes'])\""
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "RETENTION_WIRED"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "potplayer-tasks-md-paths-rewritten",
+    "kind": "cli",
+    "description": "活跃 spec tasks.md 落位路径改写：/root/potplayer-base 的 neutralize-pack-static-fingerprints 与 pack2-official-encoder 两个 tasks.md 中，所有 verify-evidence/ 引用均带 .fenix/ 前缀（裸根路径残留 0 处、改写形态≥7 处——tasks 3.2 点名的 7 处行号 10/12/169/199/56/58/65 已实测全部为改写后形态）。出处：tasks.md 3.2",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF' 2>&1\nimport pathlib\nfiles = [\n    \"/root/potplayer-base/spec/changes/neutralize-pack-static-fingerprints/tasks.md\",\n    \"/root/potplayer-base/spec/changes/pack2-official-encoder/tasks.md\",\n]\nresidual = []\nrewritten = 0\nfor f in files:\n    for i, line in enumerate(pathlib.Path(f).read_text(encoding=\"utf-8\").splitlines(), 1):\n        if \"verify-evidence/\" not in line:\n            continue\n        if \".fenix/verify-evidence/\" in line:\n            rewritten += 1\n        else:\n            residual.append(\"%s:%d\" % (f, i))\nprint(\"RESIDUAL=%d\" % len(residual))\nprint(\"REWRITTEN=%d\" % rewritten)\nfor r in residual:\n    print(\"RESIDUAL_AT\", r)\nassert not residual, residual\nassert rewritten >= 7, rewritten\nprint(\"SCENE10_PASS\")\nPYEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "RESIDUAL=0"
+      },
+      {
+        "type": "output_match",
+        "expected": "REWRITTEN="
+      },
+      {
+        "type": "output_match",
+        "expected": "SCENE10_PASS"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "potplayer-stray-debt-below-gates",
+    "kind": "cli",
+    "description": "存量散件清债达标（一次性运维）：以框架 sweeper 同款只读口径（_untracked_stray_entries：porcelain -uall + check-ignore 豁免，零触碰）盘点 /root/potplayer-base 主树，真散件数低于 info 告警阈值 5、集合体积低于 500MB 升级阈值——存量 485MB/92 项散件经裁决执行器清债后不再构成任一告警/升级条件（实测余 1 个特殊字符名夹具 bin，33MB 级）。出处：tasks.md 3.3；stray_wip.py:63（DEFAULT_UNTRACKED_THRESHOLD）、:59（DEFAULT_UNTRACKED_ESCALATION_BYTES）、:449（只读口径）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF' 2>&1\nimport sys, os\nsys.path.insert(0, os.getcwd())\nfrom core.worktree_manager.stray_wip import MainTreeStrayWipSweeper\nsw = MainTreeStrayWipSweeper(\"/root/potplayer-base\", None, config=None, logger=None)\nentries = sw._untracked_stray_entries()\nassert entries is not None, \"git inventory unavailable\"\nsizes = sw._untracked_entry_sizes(entries)\ntotal = sum(sizes.values())\nprint(\"STRAY_COUNT=%d\" % len(entries))\nprint(\"STRAY_TOTAL_BYTES=%d\" % total)\nfor e in entries:\n    print(\"STRAY_ENTRY\", e)\nassert len(entries) < 5, entries\nassert total < 524288000, total\nprint(\"SCENE11_PASS\")\nPYEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "STRAY_COUNT="
+      },
+      {
+        "type": "output_match",
+        "expected": "SCENE11_PASS"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "escalated-signal-consumable-by-adjudicator",
+    "kind": "cli",
+    "description": "升级信号可被裁决执行器消费：临时仓以体积路径产生真实 maintree_untracked_stray_escalated 记录后——choices_for 注册含 archive/ignore/delete 三裁决选项；parse_stray_wip_manifest 从该记录 evidence「文件清单(N):」段回读清单与造的散件集一致（段级口径单源）；_exec_archive_untracked_stray 真实消费该信号完成归档移动（evidence_0.log 移入 .fenix/stray-archive/、error 为空）。出处：spec.md Requirement 4 AND 子句；core/dashboard/data/adjudication_choices.py:354-358、core/dashboard/data/admin_actions.py:2666（manifest 解析）/3229（归档执行器）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF' 2>&1\n\nimport sys, os, json, time, tempfile, subprocess\nsys.path.insert(0, os.getcwd())\nfrom pathlib import Path\nfrom threading import Lock\nfrom core.worktree_manager.stray_wip import MainTreeStrayWipSweeper\nfrom core.admin_store import AdminStore, SIGNAL\n\nBASE = Path(os.getcwd()) / \".history\" / \"tmp\"; BASE.mkdir(parents=True, exist_ok=True)\nREPO = Path(tempfile.mkdtemp(prefix=\"sc-\", dir=str(BASE))) / \"proj\"; REPO.mkdir(parents=True)\n\ndef _git(*a):\n    subprocess.run([\"git\", \"-c\", \"user.email=t@t\", \"-c\", \"user.name=t\", *a],\n                   cwd=str(REPO), check=True, capture_output=True, text=True)\n\n_git(\"init\", \"-q\")\n(REPO / \"a.tsx\").write_text(\"base\", encoding=\"utf-8\")\n(REPO / \".gitignore\").write_text(\".fenix/*\\n!.fenix/verify.yaml\\n\", encoding=\"utf-8\")\n_git(\"add\", \"-A\"); _git(\"commit\", \"-qm\", \"init\")\n\nclass _Wm:\n    \"\"\"worktree_manager 最小桩：sweeper 仅用锁与 tracked 清单（tracked 干净即空）。\"\"\"\n    def __init__(self, root):\n        self.project_root = Path(root)\n        self._main_tree_lock = Lock()\n    def _list_dirty_tracked_files(self, status_stdout=None):\n        return []\n\nclass _LoggerProbe:\n    def __init__(self):\n        self.warnings = []\n    def warning(self, tag, msg):\n        self.warnings.append((tag, msg))\n    def info(self, tag, msg):\n        pass\n\ndef _cfg(grace=30.0, threshold=5, size_bytes=None):\n    c = {\"admin\": {\"maintree_stray_wip_grace_minutes\": grace,\n                   \"maintree_untracked_stray_threshold\": threshold}}\n    if size_bytes is not None:\n        c[\"admin\"][\"maintree_untracked_stray_size_threshold_bytes\"] = size_bytes\n    return c\n\ndef _sweeper(cfg, logger=None):\n    return MainTreeStrayWipSweeper(REPO, _Wm(REPO), config=cfg, logger=logger)\n\ndef _write_strays(n=6, size=32):\n    for i in range(n):\n        (REPO / (\"evidence_%d.log\" % i)).write_text(\"p\" * size, encoding=\"utf-8\")\n\ndef _sig_recs(stype):\n    return [r for r in AdminStore(REPO).read_all()\n            if r.get(\"kind\") == SIGNAL and r.get(\"signal_type\") == stype]\n\ndef _is_fp(k):\n    return isinstance(k, str) and len(k) == 64 and all(c in \"0123456789abcdef\" for c in k.lower())\n\ndef _has_fp_entries(node):\n    if isinstance(node, dict):\n        for k, v in node.items():\n            if _is_fp(k) and isinstance(v, dict) and \"first_seen\" in v:\n                return True\n            if _has_fp_entries(v):\n                return True\n    elif isinstance(node, list):\n        for v in node:\n            if _has_fp_entries(v):\n                return True\n    return False\n\ndef _loads_any(path):\n    txt = path.read_text(encoding=\"utf-8\", errors=\"replace\")\n    try:\n        return json.loads(txt)\n    except Exception:\n        rows = []\n        for line in txt.splitlines():\n            line = line.strip()\n            if line:\n                rows.append(json.loads(line))\n        return rows\n\ndef _state_files():\n    \"\"\"定位 .fenix/ 下含指纹条目的持久化状态文件（文件名/嵌套层级无关）。\"\"\"\n    out = []\n    fx = REPO / \".fenix\"\n    if not fx.exists():\n        return out\n    for p in sorted(fx.rglob(\"*\")):\n        if not p.is_file():\n            continue\n        try:\n            data = _loads_any(p)\n        except Exception:\n            continue\n        if _has_fp_entries(data):\n            out.append(p)\n    return out\n\ndef _patch_first_seen(delta_seconds):\n    \"\"\"向持久化注册表条目注入合成旧 first_seen（spec Requirement 4 驱动方式）。\"\"\"\n    patched = 0\n    counter = {\"n\": 0}\n    for p in _state_files():\n        data = _loads_any(p)\n        def _walk(n):\n            if isinstance(n, dict):\n                for k, v in list(n.items()):\n                    if isinstance(v, dict) and \"first_seen\" in v:\n                        v[\"first_seen\"] = time.time() - delta_seconds\n                        v[\"first_seen_iso\"] = time.strftime(\n                            \"%Y-%m-%dT%H:%M:%SZ\", time.gmtime(v[\"first_seen\"]))\n                        counter[\"n\"] += 1\n                    else:\n                        _walk(v)\n            elif isinstance(n, list):\n                for v in n:\n                    _walk(v)\n        _walk(data)\n        p.write_text(json.dumps(data, ensure_ascii=False), encoding=\"utf-8\")\n    return counter[\"n\"]\n\nimport os as _os\nfor k, v in ((\"GIT_AUTHOR_NAME\", \"t\"), (\"GIT_AUTHOR_EMAIL\", \"t@t\"),\n             (\"GIT_COMMITTER_NAME\", \"t\"), (\"GIT_COMMITTER_EMAIL\", \"t@t\")):\n    _os.environ.setdefault(k, v)\n_write_strays(6, 32)\ncfg = _cfg(grace=30.0, threshold=5, size_bytes=10)\nr1 = _sweeper(cfg).sweep()\nassert r1[\"untracked\"][\"status\"] == \"escalated\", r1[\"untracked\"]\nrecs = _sig_recs(\"maintree_untracked_stray_escalated\")\nassert len(recs) == 1\nevidence = recs[0].get(\"evidence\") or \"\"\n\nimport json as _json\nfrom core.dashboard.data.adjudication_choices import choices_for\nfrom core.dashboard.data.admin_actions import (\n    _exec_archive_untracked_stray,\n    parse_stray_wip_manifest,\n)\n\nblob = _json.dumps([dict(c) for c in choices_for(\"maintree_untracked_stray_escalated\")], ensure_ascii=False)\nfor action in (\"archive_untracked_stray\", \"ignore_untracked_stray\", \"delete_untracked_stray\"):\n    assert action in blob, action\n\nmanifest = parse_stray_wip_manifest(evidence)\nexpected = set(\"evidence_%d.log\" % i for i in range(6))\nassert expected <= set(manifest), manifest\n\nres = _exec_archive_untracked_stray(str(REPO), note=\"verify scene 12\",\n                                    signal_type=\"maintree_untracked_stray_escalated\")\nassert not res.get(\"error\"), res\nassert not (REPO / \"evidence_0.log\").exists(), \"archived file still in place\"\narchived = list((REPO / \".fenix\" / \"stray-archive\").rglob(\"evidence_0.log\"))\nassert archived, (res, sorted(str(q) for q in (REPO / \".fenix\").rglob(\"*\")))\nprint(\"SCENE12_PASS\")\n\nPYEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "SCENE12_PASS"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  }
+]

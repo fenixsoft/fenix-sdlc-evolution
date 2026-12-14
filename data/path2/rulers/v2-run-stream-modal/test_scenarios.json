@@ -1,0 +1,1639 @@
+[
+  {
+    "id": "run-mode-open-dialog-tail-and-live",
+    "description": "run 模式正向主路径：点击时间轴节点打开弹窗，GET tail=300 渲染尾部事件，running 状态自动 POST watch 订阅（状态栏出现「· 实时」即证明 watch 已发出）。源码 run-stream.js bootRun（先快照后订阅）+ spec-detail.json:123 Dialog 接入。",
+    "depends_on": [],
+    "external_net_errors_ok": true,
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs/rs-stream-demo-spec?project=fenixd",
+        "value": "{\"name\": \"rs-stream-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"timeline\": [{\"time\": \"2026-08-30T10:00:00Z\", \"kind\": \"run\", \"run_id\": \"rs-run-demo-1\", \"agent_type\": \"implementer\", \"status\": \"running\", \"spec\": \"rs-stream-demo-spec\", \"duration_seconds\": 10}], \"tasks\": [], \"scenarios\": [], \"bugs\": [], \"runs\": [], \"screenshots\": [], \"verdict\": {\"exists\": false, \"status_detail\": \"无验证数据\"}, \"verify_progress\": {\"exists\": false, \"total\": 0, \"done\": 0, \"current\": \"\"}}",
+        "description": "mock SPEC 详情（裸对象，spec-detail service adaptor 直收 payload），含 run 时间轴节点（出处 core/dashboard/static/v2/pages/spec-detail.json:107-137（timeline onEvent.click → run-stream Dialog）；core/dashboard/static/v2/app.js:72（路由 #/spec/:project/:name））"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/runs/**",
+        "value": "{\"run_id\": \"rs-run-demo-1\", \"exists\": true, \"status\": \"running\", \"events\": [{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"尾部快照事件一\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"尾部快照事件二\"}]}}, {\"type\": \"tool_use\", \"name\": \"bash\", \"input\": {\"command\": \"echo hi\"}}], \"total_events\": 3}",
+        "description": "mock run 事件流 GET/POST/DELETE（run-stream.js bootRun: GET /api/runs/<id>?tail=300 → render → POST watch）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:8787/v2/index.html#/spec/fenixd/rs-stream-demo-spec",
+        "description": "进入 SPEC 详情页（路由出处 core/dashboard/static/v2/app.js:72；入口 /v2/index.html 出处 index.html:1，dashboard 默认端口 8787 见 skills/fenix-dashboard/SKILL.md）"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待 service 拉取与时间轴渲染"
+      },
+      {
+        "action": "click",
+        "target": ".dark-Tabs-link:has-text('时间轴')",
+        "description": "激活时间轴 Tab（spec-detail.json tabs[0]）"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待 timeline 组件渲染节点"
+      },
+      {
+        "action": "click",
+        "target": ".dark-TimelineItem",
+        "description": "点击时间轴节点 → 打开 run 模式弹窗（spec-detail.json:123 actionType dialog）"
+      },
+      {
+        "action": "wait",
+        "value": "1600",
+        "description": "等待 bootRun 拉尾部 + watch 订阅 + 事件渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".dark-Modal",
+        "label": "运行记录弹窗可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".dark-Modal .rs-event",
+        "label": "事件流节点已渲染"
+      },
+      {
+        "type": "text_match",
+        "selector": ".dark-Modal .rs-status",
+        "expected": "实时",
+        "mode": "contains",
+        "label": "状态栏显示实时订阅中（watch POST 已发出）"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".dark-Modal .rs-total",
+        "text": "共 3 条事件",
+        "label": "事件总数正确"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".dark-Modal .rs-stream",
+        "text": "尾部快照事件二",
+        "label": "尾部快照内容已渲染"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".dark-Modal-close",
+        "label": "弹窗内关闭按钮可点击（弹窗为最上层）"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "run-mode-open-dialog-tail-and-live_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "run-mode-event-forms-rendering",
+    "description": "run 模式事件形态渲染：assistant 文本/user tool_result/tool_use/tool_result/result/error/stderr/system 八种事件各按 behavior.md §3 形态渲染（含 is_error 前缀「（错误）」、exit_code、turns 标注）。源码 run-stream.js renderEvent 各 case 分支。",
+    "depends_on": [],
+    "external_net_errors_ok": true,
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs/rs-stream-demo-spec?project=fenixd",
+        "value": "{\"name\": \"rs-stream-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"timeline\": [{\"time\": \"2026-08-30T10:00:00Z\", \"kind\": \"run\", \"run_id\": \"rs-run-demo-1\", \"agent_type\": \"implementer\", \"status\": \"running\", \"spec\": \"rs-stream-demo-spec\", \"duration_seconds\": 10}], \"tasks\": [], \"scenarios\": [], \"bugs\": [], \"runs\": [], \"screenshots\": [], \"verdict\": {\"exists\": false, \"status_detail\": \"无验证数据\"}, \"verify_progress\": {\"exists\": false, \"total\": 0, \"done\": 0, \"current\": \"\"}}",
+        "description": "mock SPEC 详情（裸对象，spec-detail service adaptor 直收 payload），含 run 时间轴节点（出处 core/dashboard/static/v2/pages/spec-detail.json:107-137（timeline onEvent.click → run-stream Dialog）；core/dashboard/static/v2/app.js:72（路由 #/spec/:project/:name））"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/runs/**",
+        "value": "{\"run_id\": \"rs-run-demo-1\", \"exists\": true, \"status\": \"running\", \"events\": [{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"助手文本事件\"}]}}, {\"type\": \"user\", \"message\": {\"content\": [{\"type\": \"tool_result\", \"is_error\": true, \"content\": \"命令执行失败\"}]}}, {\"type\": \"tool_use\", \"name\": \"bash\", \"input\": {\"command\": \"ls\"}}, {\"type\": \"tool_result\", \"is_error\": false, \"content\": \"done\"}, {\"type\": \"result\", \"result\": \"任务完成\", \"num_turns\": 5}, {\"type\": \"error\", \"error\": \"文件未找到\", \"exit_code\": 1}, {\"type\": \"stderr\", \"line\": \"警告输出行\"}, {\"type\": \"system\", \"subtype\": \"compactboundary\", \"text\": \"系统事件\"}], \"total_events\": 8}",
+        "description": "mock run 事件流 GET/POST/DELETE（run-stream.js bootRun: GET /api/runs/<id>?tail=300 → render → POST watch）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:8787/v2/index.html#/spec/fenixd/rs-stream-demo-spec",
+        "description": "进入 SPEC 详情页（路由出处 core/dashboard/static/v2/app.js:72；入口 /v2/index.html 出处 index.html:1，dashboard 默认端口 8787 见 skills/fenix-dashboard/SKILL.md）"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待 service 拉取与时间轴渲染"
+      },
+      {
+        "action": "click",
+        "target": ".dark-Tabs-link:has-text('时间轴')",
+        "description": "激活时间轴 Tab（spec-detail.json tabs[0]）"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待 timeline 组件渲染节点"
+      },
+      {
+        "action": "click",
+        "target": ".dark-TimelineItem",
+        "description": "点击时间轴节点 → 打开 run 模式弹窗（spec-detail.json:123 actionType dialog）"
+      },
+      {
+        "action": "wait",
+        "value": "1600",
+        "description": "等待 bootRun 拉尾部 + watch 订阅 + 事件渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_count",
+        "selector": ".dark-Modal .rs-event",
+        "count": 8,
+        "label": "8 个事件节点全部渲染"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".dark-Modal .rs-ev-assistant",
+        "label": "assistant 节点"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".dark-Modal .rs-ev-user",
+        "label": "user(tool_result) 节点"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".dark-Modal .rs-ev-tool",
+        "label": "tool_use 节点"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".dark-Modal .rs-ev-tool-result",
+        "label": "tool_result 节点"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".dark-Modal .rs-ev-result",
+        "label": "result 节点"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".dark-Modal .rs-ev-error",
+        "label": "error 节点"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".dark-Modal .rs-ev-stderr",
+        "label": "stderr 节点"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".dark-Modal .rs-ev-system",
+        "label": "system 节点"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".dark-Modal .rs-stream",
+        "text": "（错误）命令执行失败",
+        "label": "is_error 的 tool_result 带错误前缀"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".dark-Modal .rs-stream",
+        "text": "（exit_code: 1）",
+        "label": "error 事件标注 exit_code"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".dark-Modal .rs-stream",
+        "text": "（turns: 5）",
+        "label": "result 事件标注 turns"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".dark-Modal-close",
+        "label": "关闭按钮未被遮挡"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "run-mode-event-forms-rendering_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "run-mode-markdown-rendering",
+    "description": "run 模式 Markdown 渲染管线：标题 h1、粗体 strong、行内 code、围栏代码 pre.rs-code、http 链接 a（仅放行 http/https）。源码 run-stream.js mdRender/inline。",
+    "depends_on": [],
+    "external_net_errors_ok": true,
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs/rs-stream-demo-spec?project=fenixd",
+        "value": "{\"name\": \"rs-stream-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"timeline\": [{\"time\": \"2026-08-30T10:00:00Z\", \"kind\": \"run\", \"run_id\": \"rs-run-demo-1\", \"agent_type\": \"implementer\", \"status\": \"running\", \"spec\": \"rs-stream-demo-spec\", \"duration_seconds\": 10}], \"tasks\": [], \"scenarios\": [], \"bugs\": [], \"runs\": [], \"screenshots\": [], \"verdict\": {\"exists\": false, \"status_detail\": \"无验证数据\"}, \"verify_progress\": {\"exists\": false, \"total\": 0, \"done\": 0, \"current\": \"\"}}",
+        "description": "mock SPEC 详情（裸对象，spec-detail service adaptor 直收 payload），含 run 时间轴节点（出处 core/dashboard/static/v2/pages/spec-detail.json:107-137（timeline onEvent.click → run-stream Dialog）；core/dashboard/static/v2/app.js:72（路由 #/spec/:project/:name））"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/runs/**",
+        "value": "{\"run_id\": \"rs-run-demo-1\", \"exists\": true, \"status\": \"done\", \"events\": [{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"# 标题一\\n\\n段落 **加粗** 与 `code` 与 [链接](https://example.com)\\n\\n```python\\nprint(1)\\n```\\n\\n- 项目一\\n- 项目二\"}]}}], \"total_events\": 1}",
+        "description": "mock run 事件流 GET/POST/DELETE（run-stream.js bootRun: GET /api/runs/<id>?tail=300 → render → POST watch）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:8787/v2/index.html#/spec/fenixd/rs-stream-demo-spec",
+        "description": "进入 SPEC 详情页（路由出处 core/dashboard/static/v2/app.js:72；入口 /v2/index.html 出处 index.html:1，dashboard 默认端口 8787 见 skills/fenix-dashboard/SKILL.md）"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待 service 拉取与时间轴渲染"
+      },
+      {
+        "action": "click",
+        "target": ".dark-Tabs-link:has-text('时间轴')",
+        "description": "激活时间轴 Tab（spec-detail.json tabs[0]）"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待 timeline 组件渲染节点"
+      },
+      {
+        "action": "click",
+        "target": ".dark-TimelineItem",
+        "description": "点击时间轴节点 → 打开 run 模式弹窗（spec-detail.json:123 actionType dialog）"
+      },
+      {
+        "action": "wait",
+        "value": "1600",
+        "description": "等待 bootRun 拉尾部 + watch 订阅 + 事件渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "dom_structure",
+        "selector": ".dark-Modal .rs-stream",
+        "parent": ".dark-Modal .rs-stream",
+        "child": "h1",
+        "relation": "contains",
+        "label": "标题渲染为 h1"
+      },
+      {
+        "type": "text_match",
+        "selector": ".dark-Modal .rs-stream h1",
+        "expected": "标题一",
+        "mode": "exact",
+        "label": "标题文本正确"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".dark-Modal .rs-stream strong",
+        "label": "粗体渲染为 strong"
+      },
+      {
+        "type": "dom_structure",
+        "selector": ".dark-Modal .rs-stream",
+        "parent": ".dark-Modal .rs-stream",
+        "child": "pre.rs-code",
+        "relation": "contains",
+        "label": "围栏代码渲染为 pre.rs-code"
+      },
+      {
+        "type": "attribute_match",
+        "selector": ".dark-Modal .rs-stream a",
+        "attribute": "href",
+        "expected": "https://example.com",
+        "label": "链接 href 正确"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".dark-Modal-close",
+        "label": "关闭按钮未被遮挡"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "run-mode-markdown-rendering_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "run-mode-html-escape-prevention",
+    "description": "run 模式 HTML 转义防注入：assistant 文本中的 <img onerror> 与 <script> 必须被转义为纯文本，不得生成真实元素（behavior.md §3 html 渲染器一律转义）。源码 run-stream.js esc()。",
+    "depends_on": [],
+    "external_net_errors_ok": true,
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs/rs-stream-demo-spec?project=fenixd",
+        "value": "{\"name\": \"rs-stream-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"timeline\": [{\"time\": \"2026-08-30T10:00:00Z\", \"kind\": \"run\", \"run_id\": \"rs-run-demo-1\", \"agent_type\": \"implementer\", \"status\": \"running\", \"spec\": \"rs-stream-demo-spec\", \"duration_seconds\": 10}], \"tasks\": [], \"scenarios\": [], \"bugs\": [], \"runs\": [], \"screenshots\": [], \"verdict\": {\"exists\": false, \"status_detail\": \"无验证数据\"}, \"verify_progress\": {\"exists\": false, \"total\": 0, \"done\": 0, \"current\": \"\"}}",
+        "description": "mock SPEC 详情（裸对象，spec-detail service adaptor 直收 payload），含 run 时间轴节点（出处 core/dashboard/static/v2/pages/spec-detail.json:107-137（timeline onEvent.click → run-stream Dialog）；core/dashboard/static/v2/app.js:72（路由 #/spec/:project/:name））"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/runs/**",
+        "value": "{\"run_id\": \"rs-run-demo-1\", \"exists\": true, \"status\": \"done\", \"events\": [{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"<img src=x onerror=\\\"window.__xss=1\\\">注入片段<script>alert(1)</script>后的正常文本\"}]}}], \"total_events\": 1}",
+        "description": "mock run 事件流 GET/POST/DELETE（run-stream.js bootRun: GET /api/runs/<id>?tail=300 → render → POST watch）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:8787/v2/index.html#/spec/fenixd/rs-stream-demo-spec",
+        "description": "进入 SPEC 详情页（路由出处 core/dashboard/static/v2/app.js:72；入口 /v2/index.html 出处 index.html:1，dashboard 默认端口 8787 见 skills/fenix-dashboard/SKILL.md）"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待 service 拉取与时间轴渲染"
+      },
+      {
+        "action": "click",
+        "target": ".dark-Tabs-link:has-text('时间轴')",
+        "description": "激活时间轴 Tab（spec-detail.json tabs[0]）"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待 timeline 组件渲染节点"
+      },
+      {
+        "action": "click",
+        "target": ".dark-TimelineItem",
+        "description": "点击时间轴节点 → 打开 run 模式弹窗（spec-detail.json:123 actionType dialog）"
+      },
+      {
+        "action": "wait",
+        "value": "1600",
+        "description": "等待 bootRun 拉尾部 + watch 订阅 + 事件渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_not_exist",
+        "selector": ".dark-Modal .rs-stream img",
+        "label": "img 标签未被作为 HTML 渲染"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": ".dark-Modal .rs-stream script",
+        "label": "script 标签未被作为 HTML 渲染"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".dark-Modal .rs-stream",
+        "text": "onerror",
+        "label": "注入片段以纯文本展示"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".dark-Modal .rs-stream",
+        "text": "后的正常文本",
+        "label": "转义不破坏后续文本"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".dark-Modal-close",
+        "label": "关闭按钮未被遮挡"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "run-mode-html-escape-prevention_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "run-mode-thinking-tokens-merge",
+    "description": "run 模式 thinking_tokens 合并：相邻 3 条 system/thinking_tokens 事件合并渲染为 1 条并标注「（合并 3 条）」。源码 run-stream.js collapseThinkingTokens。",
+    "depends_on": [],
+    "external_net_errors_ok": true,
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs/rs-stream-demo-spec?project=fenixd",
+        "value": "{\"name\": \"rs-stream-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"timeline\": [{\"time\": \"2026-08-30T10:00:00Z\", \"kind\": \"run\", \"run_id\": \"rs-run-demo-1\", \"agent_type\": \"implementer\", \"status\": \"running\", \"spec\": \"rs-stream-demo-spec\", \"duration_seconds\": 10}], \"tasks\": [], \"scenarios\": [], \"bugs\": [], \"runs\": [], \"screenshots\": [], \"verdict\": {\"exists\": false, \"status_detail\": \"无验证数据\"}, \"verify_progress\": {\"exists\": false, \"total\": 0, \"done\": 0, \"current\": \"\"}}",
+        "description": "mock SPEC 详情（裸对象，spec-detail service adaptor 直收 payload），含 run 时间轴节点（出处 core/dashboard/static/v2/pages/spec-detail.json:107-137（timeline onEvent.click → run-stream Dialog）；core/dashboard/static/v2/app.js:72（路由 #/spec/:project/:name））"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/runs/**",
+        "value": "{\"run_id\": \"rs-run-demo-1\", \"exists\": true, \"status\": \"running\", \"events\": [{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"开始\"}]}}, {\"type\": \"system\", \"subtype\": \"thinking_tokens\", \"text\": \"思考一\"}, {\"type\": \"system\", \"subtype\": \"thinking_tokens\", \"text\": \"思考二\"}, {\"type\": \"system\", \"subtype\": \"thinking_tokens\", \"text\": \"思考三\"}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"结束\"}]}}], \"total_events\": 5}",
+        "description": "mock run 事件流 GET/POST/DELETE（run-stream.js bootRun: GET /api/runs/<id>?tail=300 → render → POST watch）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:8787/v2/index.html#/spec/fenixd/rs-stream-demo-spec",
+        "description": "进入 SPEC 详情页（路由出处 core/dashboard/static/v2/app.js:72；入口 /v2/index.html 出处 index.html:1，dashboard 默认端口 8787 见 skills/fenix-dashboard/SKILL.md）"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待 service 拉取与时间轴渲染"
+      },
+      {
+        "action": "click",
+        "target": ".dark-Tabs-link:has-text('时间轴')",
+        "description": "激活时间轴 Tab（spec-detail.json tabs[0]）"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待 timeline 组件渲染节点"
+      },
+      {
+        "action": "click",
+        "target": ".dark-TimelineItem",
+        "description": "点击时间轴节点 → 打开 run 模式弹窗（spec-detail.json:123 actionType dialog）"
+      },
+      {
+        "action": "wait",
+        "value": "1600",
+        "description": "等待 bootRun 拉尾部 + watch 订阅 + 事件渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_count",
+        "selector": ".dark-Modal .rs-ev-system",
+        "count": 1,
+        "label": "3 条相邻 thinking_tokens 合并为 1 个节点"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".dark-Modal .rs-stream",
+        "text": "（合并 3 条）",
+        "label": "合并条数标注正确"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".dark-Modal .rs-stream",
+        "text": "thinking_tokens",
+        "label": "system 子类型可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".dark-Modal-close",
+        "label": "关闭按钮未被遮挡"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "run-mode-thinking-tokens-merge_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "run-mode-tail-300-clamp",
+    "description": "run 模式尾部截断：total_events=302 时只渲染最后 300 条（最早的 HEAD 标记被截掉，最新 TAIL 标记保留），总数仍显示 302。源码 run-stream.js render() slice(-300)。",
+    "depends_on": [],
+    "external_net_errors_ok": true,
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs/rs-stream-demo-spec?project=fenixd",
+        "value": "{\"name\": \"rs-stream-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"timeline\": [{\"time\": \"2026-08-30T10:00:00Z\", \"kind\": \"run\", \"run_id\": \"rs-run-demo-1\", \"agent_type\": \"implementer\", \"status\": \"running\", \"spec\": \"rs-stream-demo-spec\", \"duration_seconds\": 10}], \"tasks\": [], \"scenarios\": [], \"bugs\": [], \"runs\": [], \"screenshots\": [], \"verdict\": {\"exists\": false, \"status_detail\": \"无验证数据\"}, \"verify_progress\": {\"exists\": false, \"total\": 0, \"done\": 0, \"current\": \"\"}}",
+        "description": "mock SPEC 详情（裸对象，spec-detail service adaptor 直收 payload），含 run 时间轴节点（出处 core/dashboard/static/v2/pages/spec-detail.json:107-137（timeline onEvent.click → run-stream Dialog）；core/dashboard/static/v2/app.js:72（路由 #/spec/:project/:name））"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/runs/**",
+        "value": "{\"run_id\": \"rs-run-demo-1\", \"exists\": true, \"status\": \"done\", \"events\": [{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"截断标记HEAD\"}]}}, {\"type\": \"stderr\", \"line\": \"填充行0\"}, {\"type\": \"stderr\", \"line\": \"填充行1\"}, {\"type\": \"stderr\", \"line\": \"填充行2\"}, {\"type\": \"stderr\", \"line\": \"填充行3\"}, {\"type\": \"stderr\", \"line\": \"填充行4\"}, {\"type\": \"stderr\", \"line\": \"填充行5\"}, {\"type\": \"stderr\", \"line\": \"填充行6\"}, {\"type\": \"stderr\", \"line\": \"填充行7\"}, {\"type\": \"stderr\", \"line\": \"填充行8\"}, {\"type\": \"stderr\", \"line\": \"填充行9\"}, {\"type\": \"stderr\", \"line\": \"填充行10\"}, {\"type\": \"stderr\", \"line\": \"填充行11\"}, {\"type\": \"stderr\", \"line\": \"填充行12\"}, {\"type\": \"stderr\", \"line\": \"填充行13\"}, {\"type\": \"stderr\", \"line\": \"填充行14\"}, {\"type\": \"stderr\", \"line\": \"填充行15\"}, {\"type\": \"stderr\", \"line\": \"填充行16\"}, {\"type\": \"stderr\", \"line\": \"填充行17\"}, {\"type\": \"stderr\", \"line\": \"填充行18\"}, {\"type\": \"stderr\", \"line\": \"填充行19\"}, {\"type\": \"stderr\", \"line\": \"填充行20\"}, {\"type\": \"stderr\", \"line\": \"填充行21\"}, {\"type\": \"stderr\", \"line\": \"填充行22\"}, {\"type\": \"stderr\", \"line\": \"填充行23\"}, {\"type\": \"stderr\", \"line\": \"填充行24\"}, {\"type\": \"stderr\", \"line\": \"填充行25\"}, {\"type\": \"stderr\", \"line\": \"填充行26\"}, {\"type\": \"stderr\", \"line\": \"填充行27\"}, {\"type\": \"stderr\", \"line\": \"填充行28\"}, {\"type\": \"stderr\", \"line\": \"填充行29\"}, {\"type\": \"stderr\", \"line\": \"填充行30\"}, {\"type\": \"stderr\", \"line\": \"填充行31\"}, {\"type\": \"stderr\", \"line\": \"填充行32\"}, {\"type\": \"stderr\", \"line\": \"填充行33\"}, {\"type\": \"stderr\", \"line\": \"填充行34\"}, {\"type\": \"stderr\", \"line\": \"填充行35\"}, {\"type\": \"stderr\", \"line\": \"填充行36\"}, {\"type\": \"stderr\", \"line\": \"填充行37\"}, {\"type\": \"stderr\", \"line\": \"填充行38\"}, {\"type\": \"stderr\", \"line\": \"填充行39\"}, {\"type\": \"stderr\", \"line\": \"填充行40\"}, {\"type\": \"stderr\", \"line\": \"填充行41\"}, {\"type\": \"stderr\", \"line\": \"填充行42\"}, {\"type\": \"stderr\", \"line\": \"填充行43\"}, {\"type\": \"stderr\", \"line\": \"填充行44\"}, {\"type\": \"stderr\", \"line\": \"填充行45\"}, {\"type\": \"stderr\", \"line\": \"填充行46\"}, {\"type\": \"stderr\", \"line\": \"填充行47\"}, {\"type\": \"stderr\", \"line\": \"填充行48\"}, {\"type\": \"stderr\", \"line\": \"填充行49\"}, {\"type\": \"stderr\", \"line\": \"填充行50\"}, {\"type\": \"stderr\", \"line\": \"填充行51\"}, {\"type\": \"stderr\", \"line\": \"填充行52\"}, {\"type\": \"stderr\", \"line\": \"填充行53\"}, {\"type\": \"stderr\", \"line\": \"填充行54\"}, {\"type\": \"stderr\", \"line\": \"填充行55\"}, {\"type\": \"stderr\", \"line\": \"填充行56\"}, {\"type\": \"stderr\", \"line\": \"填充行57\"}, {\"type\": \"stderr\", \"line\": \"填充行58\"}, {\"type\": \"stderr\", \"line\": \"填充行59\"}, {\"type\": \"stderr\", \"line\": \"填充行60\"}, {\"type\": \"stderr\", \"line\": \"填充行61\"}, {\"type\": \"stderr\", \"line\": \"填充行62\"}, {\"type\": \"stderr\", \"line\": \"填充行63\"}, {\"type\": \"stderr\", \"line\": \"填充行64\"}, {\"type\": \"stderr\", \"line\": \"填充行65\"}, {\"type\": \"stderr\", \"line\": \"填充行66\"}, {\"type\": \"stderr\", \"line\": \"填充行67\"}, {\"type\": \"stderr\", \"line\": \"填充行68\"}, {\"type\": \"stderr\", \"line\": \"填充行69\"}, {\"type\": \"stderr\", \"line\": \"填充行70\"}, {\"type\": \"stderr\", \"line\": \"填充行71\"}, {\"type\": \"stderr\", \"line\": \"填充行72\"}, {\"type\": \"stderr\", \"line\": \"填充行73\"}, {\"type\": \"stderr\", \"line\": \"填充行74\"}, {\"type\": \"stderr\", \"line\": \"填充行75\"}, {\"type\": \"stderr\", \"line\": \"填充行76\"}, {\"type\": \"stderr\", \"line\": \"填充行77\"}, {\"type\": \"stderr\", \"line\": \"填充行78\"}, {\"type\": \"stderr\", \"line\": \"填充行79\"}, {\"type\": \"stderr\", \"line\": \"填充行80\"}, {\"type\": \"stderr\", \"line\": \"填充行81\"}, {\"type\": \"stderr\", \"line\": \"填充行82\"}, {\"type\": \"stderr\", \"line\": \"填充行83\"}, {\"type\": \"stderr\", \"line\": \"填充行84\"}, {\"type\": \"stderr\", \"line\": \"填充行85\"}, {\"type\": \"stderr\", \"line\": \"填充行86\"}, {\"type\": \"stderr\", \"line\": \"填充行87\"}, {\"type\": \"stderr\", \"line\": \"填充行88\"}, {\"type\": \"stderr\", \"line\": \"填充行89\"}, {\"type\": \"stderr\", \"line\": \"填充行90\"}, {\"type\": \"stderr\", \"line\": \"填充行91\"}, {\"type\": \"stderr\", \"line\": \"填充行92\"}, {\"type\": \"stderr\", \"line\": \"填充行93\"}, {\"type\": \"stderr\", \"line\": \"填充行94\"}, {\"type\": \"stderr\", \"line\": \"填充行95\"}, {\"type\": \"stderr\", \"line\": \"填充行96\"}, {\"type\": \"stderr\", \"line\": \"填充行97\"}, {\"type\": \"stderr\", \"line\": \"填充行98\"}, {\"type\": \"stderr\", \"line\": \"填充行99\"}, {\"type\": \"stderr\", \"line\": \"填充行100\"}, {\"type\": \"stderr\", \"line\": \"填充行101\"}, {\"type\": \"stderr\", \"line\": \"填充行102\"}, {\"type\": \"stderr\", \"line\": \"填充行103\"}, {\"type\": \"stderr\", \"line\": \"填充行104\"}, {\"type\": \"stderr\", \"line\": \"填充行105\"}, {\"type\": \"stderr\", \"line\": \"填充行106\"}, {\"type\": \"stderr\", \"line\": \"填充行107\"}, {\"type\": \"stderr\", \"line\": \"填充行108\"}, {\"type\": \"stderr\", \"line\": \"填充行109\"}, {\"type\": \"stderr\", \"line\": \"填充行110\"}, {\"type\": \"stderr\", \"line\": \"填充行111\"}, {\"type\": \"stderr\", \"line\": \"填充行112\"}, {\"type\": \"stderr\", \"line\": \"填充行113\"}, {\"type\": \"stderr\", \"line\": \"填充行114\"}, {\"type\": \"stderr\", \"line\": \"填充行115\"}, {\"type\": \"stderr\", \"line\": \"填充行116\"}, {\"type\": \"stderr\", \"line\": \"填充行117\"}, {\"type\": \"stderr\", \"line\": \"填充行118\"}, {\"type\": \"stderr\", \"line\": \"填充行119\"}, {\"type\": \"stderr\", \"line\": \"填充行120\"}, {\"type\": \"stderr\", \"line\": \"填充行121\"}, {\"type\": \"stderr\", \"line\": \"填充行122\"}, {\"type\": \"stderr\", \"line\": \"填充行123\"}, {\"type\": \"stderr\", \"line\": \"填充行124\"}, {\"type\": \"stderr\", \"line\": \"填充行125\"}, {\"type\": \"stderr\", \"line\": \"填充行126\"}, {\"type\": \"stderr\", \"line\": \"填充行127\"}, {\"type\": \"stderr\", \"line\": \"填充行128\"}, {\"type\": \"stderr\", \"line\": \"填充行129\"}, {\"type\": \"stderr\", \"line\": \"填充行130\"}, {\"type\": \"stderr\", \"line\": \"填充行131\"}, {\"type\": \"stderr\", \"line\": \"填充行132\"}, {\"type\": \"stderr\", \"line\": \"填充行133\"}, {\"type\": \"stderr\", \"line\": \"填充行134\"}, {\"type\": \"stderr\", \"line\": \"填充行135\"}, {\"type\": \"stderr\", \"line\": \"填充行136\"}, {\"type\": \"stderr\", \"line\": \"填充行137\"}, {\"type\": \"stderr\", \"line\": \"填充行138\"}, {\"type\": \"stderr\", \"line\": \"填充行139\"}, {\"type\": \"stderr\", \"line\": \"填充行140\"}, {\"type\": \"stderr\", \"line\": \"填充行141\"}, {\"type\": \"stderr\", \"line\": \"填充行142\"}, {\"type\": \"stderr\", \"line\": \"填充行143\"}, {\"type\": \"stderr\", \"line\": \"填充行144\"}, {\"type\": \"stderr\", \"line\": \"填充行145\"}, {\"type\": \"stderr\", \"line\": \"填充行146\"}, {\"type\": \"stderr\", \"line\": \"填充行147\"}, {\"type\": \"stderr\", \"line\": \"填充行148\"}, {\"type\": \"stderr\", \"line\": \"填充行149\"}, {\"type\": \"stderr\", \"line\": \"填充行150\"}, {\"type\": \"stderr\", \"line\": \"填充行151\"}, {\"type\": \"stderr\", \"line\": \"填充行152\"}, {\"type\": \"stderr\", \"line\": \"填充行153\"}, {\"type\": \"stderr\", \"line\": \"填充行154\"}, {\"type\": \"stderr\", \"line\": \"填充行155\"}, {\"type\": \"stderr\", \"line\": \"填充行156\"}, {\"type\": \"stderr\", \"line\": \"填充行157\"}, {\"type\": \"stderr\", \"line\": \"填充行158\"}, {\"type\": \"stderr\", \"line\": \"填充行159\"}, {\"type\": \"stderr\", \"line\": \"填充行160\"}, {\"type\": \"stderr\", \"line\": \"填充行161\"}, {\"type\": \"stderr\", \"line\": \"填充行162\"}, {\"type\": \"stderr\", \"line\": \"填充行163\"}, {\"type\": \"stderr\", \"line\": \"填充行164\"}, {\"type\": \"stderr\", \"line\": \"填充行165\"}, {\"type\": \"stderr\", \"line\": \"填充行166\"}, {\"type\": \"stderr\", \"line\": \"填充行167\"}, {\"type\": \"stderr\", \"line\": \"填充行168\"}, {\"type\": \"stderr\", \"line\": \"填充行169\"}, {\"type\": \"stderr\", \"line\": \"填充行170\"}, {\"type\": \"stderr\", \"line\": \"填充行171\"}, {\"type\": \"stderr\", \"line\": \"填充行172\"}, {\"type\": \"stderr\", \"line\": \"填充行173\"}, {\"type\": \"stderr\", \"line\": \"填充行174\"}, {\"type\": \"stderr\", \"line\": \"填充行175\"}, {\"type\": \"stderr\", \"line\": \"填充行176\"}, {\"type\": \"stderr\", \"line\": \"填充行177\"}, {\"type\": \"stderr\", \"line\": \"填充行178\"}, {\"type\": \"stderr\", \"line\": \"填充行179\"}, {\"type\": \"stderr\", \"line\": \"填充行180\"}, {\"type\": \"stderr\", \"line\": \"填充行181\"}, {\"type\": \"stderr\", \"line\": \"填充行182\"}, {\"type\": \"stderr\", \"line\": \"填充行183\"}, {\"type\": \"stderr\", \"line\": \"填充行184\"}, {\"type\": \"stderr\", \"line\": \"填充行185\"}, {\"type\": \"stderr\", \"line\": \"填充行186\"}, {\"type\": \"stderr\", \"line\": \"填充行187\"}, {\"type\": \"stderr\", \"line\": \"填充行188\"}, {\"type\": \"stderr\", \"line\": \"填充行189\"}, {\"type\": \"stderr\", \"line\": \"填充行190\"}, {\"type\": \"stderr\", \"line\": \"填充行191\"}, {\"type\": \"stderr\", \"line\": \"填充行192\"}, {\"type\": \"stderr\", \"line\": \"填充行193\"}, {\"type\": \"stderr\", \"line\": \"填充行194\"}, {\"type\": \"stderr\", \"line\": \"填充行195\"}, {\"type\": \"stderr\", \"line\": \"填充行196\"}, {\"type\": \"stderr\", \"line\": \"填充行197\"}, {\"type\": \"stderr\", \"line\": \"填充行198\"}, {\"type\": \"stderr\", \"line\": \"填充行199\"}, {\"type\": \"stderr\", \"line\": \"填充行200\"}, {\"type\": \"stderr\", \"line\": \"填充行201\"}, {\"type\": \"stderr\", \"line\": \"填充行202\"}, {\"type\": \"stderr\", \"line\": \"填充行203\"}, {\"type\": \"stderr\", \"line\": \"填充行204\"}, {\"type\": \"stderr\", \"line\": \"填充行205\"}, {\"type\": \"stderr\", \"line\": \"填充行206\"}, {\"type\": \"stderr\", \"line\": \"填充行207\"}, {\"type\": \"stderr\", \"line\": \"填充行208\"}, {\"type\": \"stderr\", \"line\": \"填充行209\"}, {\"type\": \"stderr\", \"line\": \"填充行210\"}, {\"type\": \"stderr\", \"line\": \"填充行211\"}, {\"type\": \"stderr\", \"line\": \"填充行212\"}, {\"type\": \"stderr\", \"line\": \"填充行213\"}, {\"type\": \"stderr\", \"line\": \"填充行214\"}, {\"type\": \"stderr\", \"line\": \"填充行215\"}, {\"type\": \"stderr\", \"line\": \"填充行216\"}, {\"type\": \"stderr\", \"line\": \"填充行217\"}, {\"type\": \"stderr\", \"line\": \"填充行218\"}, {\"type\": \"stderr\", \"line\": \"填充行219\"}, {\"type\": \"stderr\", \"line\": \"填充行220\"}, {\"type\": \"stderr\", \"line\": \"填充行221\"}, {\"type\": \"stderr\", \"line\": \"填充行222\"}, {\"type\": \"stderr\", \"line\": \"填充行223\"}, {\"type\": \"stderr\", \"line\": \"填充行224\"}, {\"type\": \"stderr\", \"line\": \"填充行225\"}, {\"type\": \"stderr\", \"line\": \"填充行226\"}, {\"type\": \"stderr\", \"line\": \"填充行227\"}, {\"type\": \"stderr\", \"line\": \"填充行228\"}, {\"type\": \"stderr\", \"line\": \"填充行229\"}, {\"type\": \"stderr\", \"line\": \"填充行230\"}, {\"type\": \"stderr\", \"line\": \"填充行231\"}, {\"type\": \"stderr\", \"line\": \"填充行232\"}, {\"type\": \"stderr\", \"line\": \"填充行233\"}, {\"type\": \"stderr\", \"line\": \"填充行234\"}, {\"type\": \"stderr\", \"line\": \"填充行235\"}, {\"type\": \"stderr\", \"line\": \"填充行236\"}, {\"type\": \"stderr\", \"line\": \"填充行237\"}, {\"type\": \"stderr\", \"line\": \"填充行238\"}, {\"type\": \"stderr\", \"line\": \"填充行239\"}, {\"type\": \"stderr\", \"line\": \"填充行240\"}, {\"type\": \"stderr\", \"line\": \"填充行241\"}, {\"type\": \"stderr\", \"line\": \"填充行242\"}, {\"type\": \"stderr\", \"line\": \"填充行243\"}, {\"type\": \"stderr\", \"line\": \"填充行244\"}, {\"type\": \"stderr\", \"line\": \"填充行245\"}, {\"type\": \"stderr\", \"line\": \"填充行246\"}, {\"type\": \"stderr\", \"line\": \"填充行247\"}, {\"type\": \"stderr\", \"line\": \"填充行248\"}, {\"type\": \"stderr\", \"line\": \"填充行249\"}, {\"type\": \"stderr\", \"line\": \"填充行250\"}, {\"type\": \"stderr\", \"line\": \"填充行251\"}, {\"type\": \"stderr\", \"line\": \"填充行252\"}, {\"type\": \"stderr\", \"line\": \"填充行253\"}, {\"type\": \"stderr\", \"line\": \"填充行254\"}, {\"type\": \"stderr\", \"line\": \"填充行255\"}, {\"type\": \"stderr\", \"line\": \"填充行256\"}, {\"type\": \"stderr\", \"line\": \"填充行257\"}, {\"type\": \"stderr\", \"line\": \"填充行258\"}, {\"type\": \"stderr\", \"line\": \"填充行259\"}, {\"type\": \"stderr\", \"line\": \"填充行260\"}, {\"type\": \"stderr\", \"line\": \"填充行261\"}, {\"type\": \"stderr\", \"line\": \"填充行262\"}, {\"type\": \"stderr\", \"line\": \"填充行263\"}, {\"type\": \"stderr\", \"line\": \"填充行264\"}, {\"type\": \"stderr\", \"line\": \"填充行265\"}, {\"type\": \"stderr\", \"line\": \"填充行266\"}, {\"type\": \"stderr\", \"line\": \"填充行267\"}, {\"type\": \"stderr\", \"line\": \"填充行268\"}, {\"type\": \"stderr\", \"line\": \"填充行269\"}, {\"type\": \"stderr\", \"line\": \"填充行270\"}, {\"type\": \"stderr\", \"line\": \"填充行271\"}, {\"type\": \"stderr\", \"line\": \"填充行272\"}, {\"type\": \"stderr\", \"line\": \"填充行273\"}, {\"type\": \"stderr\", \"line\": \"填充行274\"}, {\"type\": \"stderr\", \"line\": \"填充行275\"}, {\"type\": \"stderr\", \"line\": \"填充行276\"}, {\"type\": \"stderr\", \"line\": \"填充行277\"}, {\"type\": \"stderr\", \"line\": \"填充行278\"}, {\"type\": \"stderr\", \"line\": \"填充行279\"}, {\"type\": \"stderr\", \"line\": \"填充行280\"}, {\"type\": \"stderr\", \"line\": \"填充行281\"}, {\"type\": \"stderr\", \"line\": \"填充行282\"}, {\"type\": \"stderr\", \"line\": \"填充行283\"}, {\"type\": \"stderr\", \"line\": \"填充行284\"}, {\"type\": \"stderr\", \"line\": \"填充行285\"}, {\"type\": \"stderr\", \"line\": \"填充行286\"}, {\"type\": \"stderr\", \"line\": \"填充行287\"}, {\"type\": \"stderr\", \"line\": \"填充行288\"}, {\"type\": \"stderr\", \"line\": \"填充行289\"}, {\"type\": \"stderr\", \"line\": \"填充行290\"}, {\"type\": \"stderr\", \"line\": \"填充行291\"}, {\"type\": \"stderr\", \"line\": \"填充行292\"}, {\"type\": \"stderr\", \"line\": \"填充行293\"}, {\"type\": \"stderr\", \"line\": \"填充行294\"}, {\"type\": \"stderr\", \"line\": \"填充行295\"}, {\"type\": \"stderr\", \"line\": \"填充行296\"}, {\"type\": \"stderr\", \"line\": \"填充行297\"}, {\"type\": \"stderr\", \"line\": \"填充行298\"}, {\"type\": \"stderr\", \"line\": \"填充行299\"}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"截断标记TAIL\"}]}}], \"total_events\": 302}",
+        "description": "mock run 事件流 GET/POST/DELETE（run-stream.js bootRun: GET /api/runs/<id>?tail=300 → render → POST watch）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:8787/v2/index.html#/spec/fenixd/rs-stream-demo-spec",
+        "description": "进入 SPEC 详情页（路由出处 core/dashboard/static/v2/app.js:72；入口 /v2/index.html 出处 index.html:1，dashboard 默认端口 8787 见 skills/fenix-dashboard/SKILL.md）"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待 service 拉取与时间轴渲染"
+      },
+      {
+        "action": "click",
+        "target": ".dark-Tabs-link:has-text('时间轴')",
+        "description": "激活时间轴 Tab（spec-detail.json tabs[0]）"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待 timeline 组件渲染节点"
+      },
+      {
+        "action": "click",
+        "target": ".dark-TimelineItem",
+        "description": "点击时间轴节点 → 打开 run 模式弹窗（spec-detail.json:123 actionType dialog）"
+      },
+      {
+        "action": "wait",
+        "value": "1600",
+        "description": "等待 bootRun 拉尾部 + watch 订阅 + 事件渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_count",
+        "selector": ".dark-Modal .rs-event",
+        "count": 300,
+        "label": "仅渲染最后 300 条"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".dark-Modal .rs-total",
+        "text": "共 302 条事件",
+        "label": "总数显示真实总事件数"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": ".dark-Modal .rs-event:has-text('截断标记HEAD')",
+        "label": "最早的 HEAD 标记被截断"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".dark-Modal .rs-stream",
+        "text": "截断标记TAIL",
+        "label": "最新 TAIL 标记保留"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".dark-Modal-close",
+        "label": "关闭按钮未被遮挡"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "run-mode-tail-300-clamp_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "run-mode-empty-run-live",
+    "description": "空状态：run 无任何事件且 status=empty（视为 live）时，事件区为空但仍显示「共 0 条事件」并进入实时订阅（状态栏「· 实时」）。源码 run-stream.js isRunLive('empty')。",
+    "depends_on": [],
+    "external_net_errors_ok": true,
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs/rs-stream-demo-spec?project=fenixd",
+        "value": "{\"name\": \"rs-stream-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"timeline\": [{\"time\": \"2026-08-30T10:00:00Z\", \"kind\": \"run\", \"run_id\": \"rs-run-empty\", \"agent_type\": \"implementer\", \"status\": \"running\", \"spec\": \"rs-stream-demo-spec\", \"duration_seconds\": 10}], \"tasks\": [], \"scenarios\": [], \"bugs\": [], \"runs\": [], \"screenshots\": [], \"verdict\": {\"exists\": false, \"status_detail\": \"无验证数据\"}, \"verify_progress\": {\"exists\": false, \"total\": 0, \"done\": 0, \"current\": \"\"}}",
+        "description": "mock SPEC 详情（裸对象，spec-detail service adaptor 直收 payload），含 run 时间轴节点（出处 core/dashboard/static/v2/pages/spec-detail.json:107-137（timeline onEvent.click → run-stream Dialog）；core/dashboard/static/v2/app.js:72（路由 #/spec/:project/:name））"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/runs/**",
+        "value": "{\"run_id\": \"rs-run-empty\", \"exists\": true, \"status\": \"empty\", \"events\": [], \"total_events\": 0}",
+        "description": "mock run 事件流 GET/POST/DELETE（run-stream.js bootRun: GET /api/runs/<id>?tail=300 → render → POST watch）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:8787/v2/index.html#/spec/fenixd/rs-stream-demo-spec",
+        "description": "进入 SPEC 详情页（路由出处 core/dashboard/static/v2/app.js:72；入口 /v2/index.html 出处 index.html:1，dashboard 默认端口 8787 见 skills/fenix-dashboard/SKILL.md）"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待 service 拉取与时间轴渲染"
+      },
+      {
+        "action": "click",
+        "target": ".dark-Tabs-link:has-text('时间轴')",
+        "description": "激活时间轴 Tab（spec-detail.json tabs[0]）"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待 timeline 组件渲染节点"
+      },
+      {
+        "action": "click",
+        "target": ".dark-TimelineItem",
+        "description": "点击时间轴节点 → 打开 run 模式弹窗（spec-detail.json:123 actionType dialog）"
+      },
+      {
+        "action": "wait",
+        "value": "1600",
+        "description": "等待 bootRun 拉尾部 + watch 订阅 + 事件渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".dark-Modal",
+        "label": "弹窗可见"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": ".dark-Modal .rs-event",
+        "label": "空 run 无事件节点"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".dark-Modal .rs-total",
+        "text": "共 0 条事件",
+        "label": "空态总数为 0"
+      },
+      {
+        "type": "text_match",
+        "selector": ".dark-Modal .rs-status",
+        "expected": "实时",
+        "mode": "contains",
+        "label": "empty 视为 live 并已订阅"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".dark-Modal-close",
+        "label": "关闭按钮未被遮挡"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "run-mode-empty-run-live_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "run-mode-done-run-status",
+    "description": "终态 run：status=done 时正常渲染事件且状态栏显示「· 已完成」（非 live 不再保持实时订阅）。源码 run-stream.js isRunLive/setStatus。",
+    "depends_on": [],
+    "external_net_errors_ok": true,
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs/rs-stream-demo-spec?project=fenixd",
+        "value": "{\"name\": \"rs-stream-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"timeline\": [{\"time\": \"2026-08-30T10:00:00Z\", \"kind\": \"run\", \"run_id\": \"rs-run-demo-1\", \"agent_type\": \"implementer\", \"status\": \"running\", \"spec\": \"rs-stream-demo-spec\", \"duration_seconds\": 10}], \"tasks\": [], \"scenarios\": [], \"bugs\": [], \"runs\": [], \"screenshots\": [], \"verdict\": {\"exists\": false, \"status_detail\": \"无验证数据\"}, \"verify_progress\": {\"exists\": false, \"total\": 0, \"done\": 0, \"current\": \"\"}}",
+        "description": "mock SPEC 详情（裸对象，spec-detail service adaptor 直收 payload），含 run 时间轴节点（出处 core/dashboard/static/v2/pages/spec-detail.json:107-137（timeline onEvent.click → run-stream Dialog）；core/dashboard/static/v2/app.js:72（路由 #/spec/:project/:name））"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/runs/**",
+        "value": "{\"run_id\": \"rs-run-demo-1\", \"exists\": true, \"status\": \"done\", \"events\": [{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"已完成 run 的事件\"}]}}], \"total_events\": 1}",
+        "description": "mock run 事件流 GET/POST/DELETE（run-stream.js bootRun: GET /api/runs/<id>?tail=300 → render → POST watch）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:8787/v2/index.html#/spec/fenixd/rs-stream-demo-spec",
+        "description": "进入 SPEC 详情页（路由出处 core/dashboard/static/v2/app.js:72；入口 /v2/index.html 出处 index.html:1，dashboard 默认端口 8787 见 skills/fenix-dashboard/SKILL.md）"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待 service 拉取与时间轴渲染"
+      },
+      {
+        "action": "click",
+        "target": ".dark-Tabs-link:has-text('时间轴')",
+        "description": "激活时间轴 Tab（spec-detail.json tabs[0]）"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待 timeline 组件渲染节点"
+      },
+      {
+        "action": "click",
+        "target": ".dark-TimelineItem",
+        "description": "点击时间轴节点 → 打开 run 模式弹窗（spec-detail.json:123 actionType dialog）"
+      },
+      {
+        "action": "wait",
+        "value": "1600",
+        "description": "等待 bootRun 拉尾部 + watch 订阅 + 事件渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".dark-Modal .rs-event",
+        "label": "事件正常渲染"
+      },
+      {
+        "type": "text_match",
+        "selector": ".dark-Modal .rs-status",
+        "expected": "已完成",
+        "mode": "contains",
+        "label": "状态栏显示已完成"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".dark-Modal-close",
+        "label": "关闭按钮未被遮挡"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "run-mode-done-run-status_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "run-mode-load-failure-404",
+    "description": "异常路径：run 详情拉取 404 时状态栏显示「加载失败: HTTP 404」，不渲染事件也不进入实时订阅。源码 run-stream.js bootRun 的 !r.ok 分支。",
+    "depends_on": [],
+    "external_net_errors_ok": true,
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs/rs-stream-demo-spec?project=fenixd",
+        "value": "{\"name\": \"rs-stream-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"timeline\": [{\"time\": \"2026-08-30T10:00:00Z\", \"kind\": \"run\", \"run_id\": \"rs-run-demo-1\", \"agent_type\": \"implementer\", \"status\": \"running\", \"spec\": \"rs-stream-demo-spec\", \"duration_seconds\": 10}], \"tasks\": [], \"scenarios\": [], \"bugs\": [], \"runs\": [], \"screenshots\": [], \"verdict\": {\"exists\": false, \"status_detail\": \"无验证数据\"}, \"verify_progress\": {\"exists\": false, \"total\": 0, \"done\": 0, \"current\": \"\"}}"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/runs/**",
+        "value": "{\"error\": \"not found\"}",
+        "status": 404,
+        "description": "mock run GET 返回 404"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:8787/v2/index.html#/spec/fenixd/rs-stream-demo-spec",
+        "description": "进入 SPEC 详情页（app.js:72）"
+      },
+      {
+        "action": "wait",
+        "value": "2500"
+      },
+      {
+        "action": "click",
+        "target": ".dark-Tabs-link:has-text('时间轴')"
+      },
+      {
+        "action": "wait",
+        "value": "800"
+      },
+      {
+        "action": "click",
+        "target": ".dark-TimelineItem",
+        "description": "打开 run 弹窗（触发 404 拉取失败）"
+      },
+      {
+        "action": "wait",
+        "value": "1500"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".dark-Modal .rs-status",
+        "label": "状态栏可见"
+      },
+      {
+        "type": "text_match",
+        "selector": ".dark-Modal .rs-status",
+        "expected": "加载失败: HTTP 404",
+        "mode": "contains",
+        "label": "显示加载失败与状态码"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": ".dark-Modal .rs-event",
+        "label": "失败时不渲染事件"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".dark-Modal-close",
+        "label": "关闭按钮未被遮挡"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "run-mode-load-failure-404_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "run-mode-sticky-scroll-release",
+    "description": "粘性滚动-上翻释放：打开长事件流弹窗后向上滚轮翻阅，视口停在上翻位置（首条事件进入视口），不被强制吸回底部。源码 run-stream.js scroll 监听 state.sticky 阈值 80px。",
+    "depends_on": [],
+    "external_net_errors_ok": true,
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs/rs-stream-demo-spec?project=fenixd",
+        "value": "{\"name\": \"rs-stream-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"timeline\": [{\"time\": \"2026-08-30T10:00:00Z\", \"kind\": \"run\", \"run_id\": \"rs-run-demo-1\", \"agent_type\": \"implementer\", \"status\": \"running\", \"spec\": \"rs-stream-demo-spec\", \"duration_seconds\": 10}], \"tasks\": [], \"scenarios\": [], \"bugs\": [], \"runs\": [], \"screenshots\": [], \"verdict\": {\"exists\": false, \"status_detail\": \"无验证数据\"}, \"verify_progress\": {\"exists\": false, \"total\": 0, \"done\": 0, \"current\": \"\"}}",
+        "description": "mock SPEC 详情（裸对象，spec-detail service adaptor 直收 payload），含 run 时间轴节点（出处 core/dashboard/static/v2/pages/spec-detail.json:107-137（timeline onEvent.click → run-stream Dialog）；core/dashboard/static/v2/app.js:72（路由 #/spec/:project/:name））"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/runs/**",
+        "value": "{\"run_id\": \"rs-run-demo-1\", \"exists\": true, \"status\": \"running\", \"events\": [{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行0\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行1\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行2\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行3\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行4\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行5\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行6\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行7\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行8\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行9\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行10\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行11\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行12\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行13\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行14\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行15\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行16\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行17\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行18\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行19\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行20\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行21\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行22\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行23\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行24\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行25\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行26\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行27\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行28\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行29\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}], \"total_events\": 30}",
+        "description": "mock run 事件流 GET/POST/DELETE（run-stream.js bootRun: GET /api/runs/<id>?tail=300 → render → POST watch）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:8787/v2/index.html#/spec/fenixd/rs-stream-demo-spec",
+        "description": "进入 SPEC 详情页（路由出处 core/dashboard/static/v2/app.js:72；入口 /v2/index.html 出处 index.html:1，dashboard 默认端口 8787 见 skills/fenix-dashboard/SKILL.md）"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待 service 拉取与时间轴渲染"
+      },
+      {
+        "action": "click",
+        "target": ".dark-Tabs-link:has-text('时间轴')",
+        "description": "激活时间轴 Tab（spec-detail.json tabs[0]）"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待 timeline 组件渲染节点"
+      },
+      {
+        "action": "click",
+        "target": ".dark-TimelineItem",
+        "description": "点击时间轴节点 → 打开 run 模式弹窗（spec-detail.json:123 actionType dialog）"
+      },
+      {
+        "action": "wait",
+        "value": "1600",
+        "description": "等待 bootRun 拉尾部 + watch 订阅 + 事件渲染"
+      },
+      {
+        "action": "hover",
+        "target": ".dark-Modal .rs-stream",
+        "description": "鼠标移入滚动容器（滚轮作用于该容器）"
+      },
+      {
+        "action": "scroll",
+        "target": "window",
+        "value": "0,-2400",
+        "description": "向上滚轮至容器顶部（max scrollTop≈1655），释放粘性"
+      },
+      {
+        "action": "wait",
+        "value": "500"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "in_viewport",
+        "selector": ".dark-Modal .rs-event:has-text('粘性事件行0')",
+        "label": "上翻后首条事件在视口内（未被吸回底部）"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".dark-Modal .rs-stream",
+        "label": "滚动容器可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".dark-Modal-close",
+        "label": "关闭按钮未被遮挡"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "run-mode-sticky-scroll-release_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "run-mode-sticky-scroll-restick",
+    "description": "粘性滚动-回底恢复：上翻后再滚回底部，最后一条事件回到视口内（恢复吸底）。源码 run-stream.js stick()。",
+    "depends_on": [],
+    "external_net_errors_ok": true,
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs/rs-stream-demo-spec?project=fenixd",
+        "value": "{\"name\": \"rs-stream-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"timeline\": [{\"time\": \"2026-08-30T10:00:00Z\", \"kind\": \"run\", \"run_id\": \"rs-run-demo-1\", \"agent_type\": \"implementer\", \"status\": \"running\", \"spec\": \"rs-stream-demo-spec\", \"duration_seconds\": 10}], \"tasks\": [], \"scenarios\": [], \"bugs\": [], \"runs\": [], \"screenshots\": [], \"verdict\": {\"exists\": false, \"status_detail\": \"无验证数据\"}, \"verify_progress\": {\"exists\": false, \"total\": 0, \"done\": 0, \"current\": \"\"}}",
+        "description": "mock SPEC 详情（裸对象，spec-detail service adaptor 直收 payload），含 run 时间轴节点（出处 core/dashboard/static/v2/pages/spec-detail.json:107-137（timeline onEvent.click → run-stream Dialog）；core/dashboard/static/v2/app.js:72（路由 #/spec/:project/:name））"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/runs/**",
+        "value": "{\"run_id\": \"rs-run-demo-1\", \"exists\": true, \"status\": \"running\", \"events\": [{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行0\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行1\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行2\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行3\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行4\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行5\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行6\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行7\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行8\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行9\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行10\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行11\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行12\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行13\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行14\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行15\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行16\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行17\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行18\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行19\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行20\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行21\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行22\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行23\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行24\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行25\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行26\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行27\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行28\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}, {\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"粘性事件行29\\n\\n这一行附带较长的补充说明文本，用于撑高滚动容器，使 .rs-stream 出现可滚动溢出区域，从而验证粘性滚动行为是否符合 behavior.md §3 的 80px 阈值约定。\"}]}}], \"total_events\": 30}",
+        "description": "mock run 事件流 GET/POST/DELETE（run-stream.js bootRun: GET /api/runs/<id>?tail=300 → render → POST watch）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:8787/v2/index.html#/spec/fenixd/rs-stream-demo-spec",
+        "description": "进入 SPEC 详情页（路由出处 core/dashboard/static/v2/app.js:72；入口 /v2/index.html 出处 index.html:1，dashboard 默认端口 8787 见 skills/fenix-dashboard/SKILL.md）"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待 service 拉取与时间轴渲染"
+      },
+      {
+        "action": "click",
+        "target": ".dark-Tabs-link:has-text('时间轴')",
+        "description": "激活时间轴 Tab（spec-detail.json tabs[0]）"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待 timeline 组件渲染节点"
+      },
+      {
+        "action": "click",
+        "target": ".dark-TimelineItem",
+        "description": "点击时间轴节点 → 打开 run 模式弹窗（spec-detail.json:123 actionType dialog）"
+      },
+      {
+        "action": "wait",
+        "value": "1600",
+        "description": "等待 bootRun 拉尾部 + watch 订阅 + 事件渲染"
+      },
+      {
+        "action": "hover",
+        "target": ".dark-Modal .rs-stream"
+      },
+      {
+        "action": "scroll",
+        "target": "window",
+        "value": "0,-2400",
+        "description": "向上翻至顶部释放粘性"
+      },
+      {
+        "action": "wait",
+        "value": "400"
+      },
+      {
+        "action": "scroll",
+        "target": "window",
+        "value": "0,4000",
+        "description": "向下滚回底部"
+      },
+      {
+        "action": "wait",
+        "value": "500"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "in_viewport",
+        "selector": ".dark-Modal .rs-event:has-text('粘性事件行29')",
+        "label": "回底后最后一条事件在视口内"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".dark-Modal .rs-total",
+        "label": "容器底部统计行可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".dark-Modal-close",
+        "label": "关闭按钮未被遮挡"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "run-mode-sticky-scroll-restick_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "run-mode-close-cleanup",
+    "description": "关闭清理：点击弹窗关闭按钮后 Dialog 关闭（dispose：DELETE watch + close EventSource，引擎无请求断言通道，以弹窗移除与无控制台错误为收敛判据），底层时间轴仍可交互。源码 run-stream.js dispose()。",
+    "depends_on": [],
+    "external_net_errors_ok": true,
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs/rs-stream-demo-spec?project=fenixd",
+        "value": "{\"name\": \"rs-stream-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"timeline\": [{\"time\": \"2026-08-30T10:00:00Z\", \"kind\": \"run\", \"run_id\": \"rs-run-demo-1\", \"agent_type\": \"implementer\", \"status\": \"running\", \"spec\": \"rs-stream-demo-spec\", \"duration_seconds\": 10}], \"tasks\": [], \"scenarios\": [], \"bugs\": [], \"runs\": [], \"screenshots\": [], \"verdict\": {\"exists\": false, \"status_detail\": \"无验证数据\"}, \"verify_progress\": {\"exists\": false, \"total\": 0, \"done\": 0, \"current\": \"\"}}",
+        "description": "mock SPEC 详情（裸对象，spec-detail service adaptor 直收 payload），含 run 时间轴节点（出处 core/dashboard/static/v2/pages/spec-detail.json:107-137（timeline onEvent.click → run-stream Dialog）；core/dashboard/static/v2/app.js:72（路由 #/spec/:project/:name））"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/runs/**",
+        "value": "{\"run_id\": \"rs-run-demo-1\", \"exists\": true, \"status\": \"running\", \"events\": [{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"关闭前的事件\"}]}}], \"total_events\": 1}",
+        "description": "mock run 事件流 GET/POST/DELETE（run-stream.js bootRun: GET /api/runs/<id>?tail=300 → render → POST watch）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:8787/v2/index.html#/spec/fenixd/rs-stream-demo-spec",
+        "description": "进入 SPEC 详情页（路由出处 core/dashboard/static/v2/app.js:72；入口 /v2/index.html 出处 index.html:1，dashboard 默认端口 8787 见 skills/fenix-dashboard/SKILL.md）"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待 service 拉取与时间轴渲染"
+      },
+      {
+        "action": "click",
+        "target": ".dark-Tabs-link:has-text('时间轴')",
+        "description": "激活时间轴 Tab（spec-detail.json tabs[0]）"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待 timeline 组件渲染节点"
+      },
+      {
+        "action": "click",
+        "target": ".dark-TimelineItem",
+        "description": "点击时间轴节点 → 打开 run 模式弹窗（spec-detail.json:123 actionType dialog）"
+      },
+      {
+        "action": "wait",
+        "value": "1600",
+        "description": "等待 bootRun 拉尾部 + watch 订阅 + 事件渲染"
+      },
+      {
+        "action": "click",
+        "target": ".dark-Modal-close",
+        "description": "关闭弹窗触发 dispose"
+      },
+      {
+        "action": "wait",
+        "value": "800"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_not_exist",
+        "selector": ".dark-Modal",
+        "label": "弹窗已关闭"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".dark-TimelineItem",
+        "label": "底层时间轴节点仍可见（弹窗外持久 DOM）"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "run-mode-close-cleanup_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "run-mode-close-reopen-cycle",
+    "description": "回归点：关闭后重新点击时间轴节点，弹窗重新挂载且事件流完整重渲染（window.RunStream.active 重建、无残留状态）。源码 run-stream.js mount/dispose 生命周期。",
+    "depends_on": [],
+    "external_net_errors_ok": true,
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs/rs-stream-demo-spec?project=fenixd",
+        "value": "{\"name\": \"rs-stream-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"timeline\": [{\"time\": \"2026-08-30T10:00:00Z\", \"kind\": \"run\", \"run_id\": \"rs-run-demo-1\", \"agent_type\": \"implementer\", \"status\": \"running\", \"spec\": \"rs-stream-demo-spec\", \"duration_seconds\": 10}], \"tasks\": [], \"scenarios\": [], \"bugs\": [], \"runs\": [], \"screenshots\": [], \"verdict\": {\"exists\": false, \"status_detail\": \"无验证数据\"}, \"verify_progress\": {\"exists\": false, \"total\": 0, \"done\": 0, \"current\": \"\"}}",
+        "description": "mock SPEC 详情（裸对象，spec-detail service adaptor 直收 payload），含 run 时间轴节点（出处 core/dashboard/static/v2/pages/spec-detail.json:107-137（timeline onEvent.click → run-stream Dialog）；core/dashboard/static/v2/app.js:72（路由 #/spec/:project/:name））"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/runs/**",
+        "value": "{\"run_id\": \"rs-run-demo-1\", \"exists\": true, \"status\": \"running\", \"events\": [{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"重开周期事件\"}]}}], \"total_events\": 1}",
+        "description": "mock run 事件流 GET/POST/DELETE（run-stream.js bootRun: GET /api/runs/<id>?tail=300 → render → POST watch）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:8787/v2/index.html#/spec/fenixd/rs-stream-demo-spec",
+        "description": "进入 SPEC 详情页（路由出处 core/dashboard/static/v2/app.js:72；入口 /v2/index.html 出处 index.html:1，dashboard 默认端口 8787 见 skills/fenix-dashboard/SKILL.md）"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待 service 拉取与时间轴渲染"
+      },
+      {
+        "action": "click",
+        "target": ".dark-Tabs-link:has-text('时间轴')",
+        "description": "激活时间轴 Tab（spec-detail.json tabs[0]）"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待 timeline 组件渲染节点"
+      },
+      {
+        "action": "click",
+        "target": ".dark-TimelineItem",
+        "description": "点击时间轴节点 → 打开 run 模式弹窗（spec-detail.json:123 actionType dialog）"
+      },
+      {
+        "action": "wait",
+        "value": "1600",
+        "description": "等待 bootRun 拉尾部 + watch 订阅 + 事件渲染"
+      },
+      {
+        "action": "click",
+        "target": ".dark-Modal-close",
+        "description": "第一次关闭"
+      },
+      {
+        "action": "wait",
+        "value": "800"
+      },
+      {
+        "action": "click",
+        "target": ".dark-TimelineItem",
+        "description": "重新点击时间轴节点"
+      },
+      {
+        "action": "wait",
+        "value": "1600"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".dark-Modal",
+        "label": "弹窗重新打开"
+      },
+      {
+        "type": "element_count",
+        "selector": ".dark-Modal .rs-event",
+        "count": 1,
+        "label": "重开后事件流重新渲染（无残留重复）"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".dark-Modal .rs-stream",
+        "text": "重开周期事件",
+        "label": "事件内容正确"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".dark-Modal-close",
+        "label": "关闭按钮未被遮挡"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "run-mode-close-reopen-cycle_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "admin-mode-409-conflict",
+    "description": "admin 状态机-409 处置冲突：POST /api/spec-admin-invoke 返回 409 时弹出错误 toast「已有处置进行中」（6s 窗口内可见），状态栏显示 ℹ 已有处置进行中，不发起 run 拉流。源码 run-stream.js bootAdmin 409 分支。",
+    "depends_on": [],
+    "external_net_errors_ok": true,
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs?project=fenixd&kw=&status=&type=",
+        "value": "{\"project\": \"fenixd\", \"specs\": [{\"name\": \"rs-admin-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"error\": null}]}",
+        "description": "mock 项目 SPEC 列表（真实查询带 kw=&status=&type= 参数，必须按完整 URL mock，出处冒烟实测 server.py _api_specs 查询串）"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs/rs-admin-demo-spec?project=fenixd",
+        "value": "{\"name\": \"rs-admin-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"error\": null, \"admin_activities\": [], \"verdict\": {\"exists\": false, \"status_detail\": \"无验证数据\"}, \"verify_progress\": {\"exists\": false, \"total\": 0, \"done\": 0, \"current\": \"\"}}",
+        "description": "mock SPEC 详情（admin 轮询 resolve 读取 admin_activities，run-stream.js bootAdmin）"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/runs/**",
+        "value": "{\"run_id\": \"rs-admin-run-1\", \"exists\": true, \"status\": \"running\", \"events\": [{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"admin 实时流事件：处置已开始\"}]}}], \"total_events\": 1}",
+        "description": "mock admin run 事件流（解析出 admin_run_id 后按 run 模式拉流）"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/spec-admin-invoke?project=fenixd&spec=rs-admin-demo-spec",
+        "value": "{\"error\": \"已有进行中的 Admin 处置\"}",
+        "status": 409,
+        "description": "mock POST /api/spec-admin-invoke（409 处置冲突）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:8787/v2/index.html#/project/fenixd",
+        "description": "进入项目页（路由出处 core/dashboard/static/v2/app.js:71）"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待 crud 渲染 SPEC 行"
+      },
+      {
+        "action": "click",
+        "target": ".dark-DropDown > button",
+        "description": "点开行内「操作」下拉（project.json dropdown-button）"
+      },
+      {
+        "action": "wait",
+        "value": "700",
+        "description": "等待 portal 弹层渲染"
+      },
+      {
+        "action": "click",
+        "target": ".dark-DropDown-popover >> text=呼叫 Admin",
+        "description": "点击「呼叫 Admin」打开 admin 模式弹窗（project.json:268）"
+      },
+      {
+        "action": "wait",
+        "value": "1500",
+        "description": "等待 invoke 与首次 resolve"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".rs-toast",
+        "label": "错误 toast 可见"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".rs-toast",
+        "text": "已有处置进行中",
+        "label": "toast 文案正确"
+      },
+      {
+        "type": "text_match",
+        "selector": ".dark-Modal .rs-status",
+        "expected": "已有处置进行中",
+        "mode": "contains",
+        "label": "状态栏显示冲突信息"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": ".dark-Modal .rs-event",
+        "label": "409 时不渲染任何 run 事件（未发 watch）"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".dark-Modal-close",
+        "label": "关闭按钮未被遮挡"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "admin-mode-409-conflict_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "admin-mode-waiting-state",
+    "description": "admin 状态机-等待态：invoke 成功但 admin_activities 尚无 admin_run_id 时，状态栏持续显示等待文案（⏳ 等待 Administrator 开始处置），不切入 run 流。源码 run-stream.js bootAdmin WAITING 态。",
+    "depends_on": [],
+    "external_net_errors_ok": true,
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs?project=fenixd&kw=&status=&type=",
+        "value": "{\"project\": \"fenixd\", \"specs\": [{\"name\": \"rs-admin-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"error\": null}]}",
+        "description": "mock 项目 SPEC 列表（真实查询带 kw=&status=&type= 参数，必须按完整 URL mock，出处冒烟实测 server.py _api_specs 查询串）"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs/rs-admin-demo-spec?project=fenixd",
+        "value": "{\"name\": \"rs-admin-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"error\": null, \"admin_activities\": [{\"status\": \"waiting\", \"created\": \"2026-08-30T10:00:00Z\"}], \"verdict\": {\"exists\": false, \"status_detail\": \"无验证数据\"}, \"verify_progress\": {\"exists\": false, \"total\": 0, \"done\": 0, \"current\": \"\"}}",
+        "description": "mock SPEC 详情（admin 轮询 resolve 读取 admin_activities，run-stream.js bootAdmin）"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/runs/**",
+        "value": "{\"run_id\": \"rs-admin-run-1\", \"exists\": true, \"status\": \"running\", \"events\": [{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"admin 实时流事件：处置已开始\"}]}}], \"total_events\": 1}",
+        "description": "mock admin run 事件流（解析出 admin_run_id 后按 run 模式拉流）"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/spec-admin-invoke?project=fenixd&spec=rs-admin-demo-spec",
+        "value": "{\"ok\": true, \"project\": \"fenixd\", \"spec\": \"rs-admin-demo-spec\", \"created\": \"2026-08-30T10:00:00Z\"}",
+        "status": 200,
+        "description": "mock POST /api/spec-admin-invoke（200）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:8787/v2/index.html#/project/fenixd",
+        "description": "进入项目页（路由出处 core/dashboard/static/v2/app.js:71）"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待 crud 渲染 SPEC 行"
+      },
+      {
+        "action": "click",
+        "target": ".dark-DropDown > button",
+        "description": "点开行内「操作」下拉（project.json dropdown-button）"
+      },
+      {
+        "action": "wait",
+        "value": "700",
+        "description": "等待 portal 弹层渲染"
+      },
+      {
+        "action": "click",
+        "target": ".dark-DropDown-popover >> text=呼叫 Admin",
+        "description": "点击「呼叫 Admin」打开 admin 模式弹窗（project.json:268）"
+      },
+      {
+        "action": "wait",
+        "value": "1500",
+        "description": "等待 invoke 与首次 resolve"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".dark-Modal",
+        "label": "Admin 处置弹窗可见"
+      },
+      {
+        "type": "text_match",
+        "selector": ".dark-Modal .rs-status",
+        "expected": "等待 Administrator 开始处置",
+        "mode": "contains",
+        "label": "显示等待态文案"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": ".dark-Modal .rs-event",
+        "label": "等待期不渲染 run 事件"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".dark-Modal-close",
+        "label": "关闭按钮未被遮挡"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "admin-mode-waiting-state_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "admin-mode-waiting-resolve-switch",
+    "description": "admin 状态机-等待态与流切换：等待期 5s 轮询 GET /api/specs/<spec>，admin_activities 出现 admin_run_id 后自动切 run 模式拉流（状态栏变为「运行记录 … · 实时」并渲染处置事件）。源码 run-stream.js resolve()/adminPoll 5000ms。",
+    "depends_on": [],
+    "external_net_errors_ok": true,
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs?project=fenixd&kw=&status=&type=",
+        "value": "{\"project\": \"fenixd\", \"specs\": [{\"name\": \"rs-admin-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"error\": null}]}",
+        "description": "mock 项目 SPEC 列表（真实查询带 kw=&status=&type= 参数，必须按完整 URL mock，出处冒烟实测 server.py _api_specs 查询串）"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs/rs-admin-demo-spec?project=fenixd",
+        "value": "{\"name\": \"rs-admin-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"error\": null, \"admin_activities\": [{\"status\": \"waiting\", \"created\": \"2026-08-30T10:00:00Z\"}], \"verdict\": {\"exists\": false, \"status_detail\": \"无验证数据\"}, \"verify_progress\": {\"exists\": false, \"total\": 0, \"done\": 0, \"current\": \"\"}}",
+        "description": "mock SPEC 详情（admin 轮询 resolve 读取 admin_activities，run-stream.js bootAdmin）"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/runs/**",
+        "value": "{\"run_id\": \"rs-admin-run-1\", \"exists\": true, \"status\": \"running\", \"events\": [{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"admin 实时流事件：处置已开始\"}]}}], \"total_events\": 1}",
+        "description": "mock admin run 事件流（解析出 admin_run_id 后按 run 模式拉流）"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/spec-admin-invoke?project=fenixd&spec=rs-admin-demo-spec",
+        "value": "{\"ok\": true, \"project\": \"fenixd\", \"spec\": \"rs-admin-demo-spec\", \"created\": \"2026-08-30T10:00:00Z\"}",
+        "status": 200,
+        "description": "mock POST /api/spec-admin-invoke（200）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:8787/v2/index.html#/project/fenixd",
+        "description": "进入项目页（路由出处 core/dashboard/static/v2/app.js:71）"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待 crud 渲染 SPEC 行"
+      },
+      {
+        "action": "click",
+        "target": ".dark-DropDown > button",
+        "description": "点开行内「操作」下拉（project.json dropdown-button）"
+      },
+      {
+        "action": "wait",
+        "value": "700",
+        "description": "等待 portal 弹层渲染"
+      },
+      {
+        "action": "click",
+        "target": ".dark-DropDown-popover >> text=呼叫 Admin",
+        "description": "点击「呼叫 Admin」打开 admin 模式弹窗（project.json:268）"
+      },
+      {
+        "action": "wait",
+        "value": "1500",
+        "description": "等待 invoke 与首次 resolve"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs/rs-admin-demo-spec?project=fenixd",
+        "value": "{\"name\": \"rs-admin-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"error\": null, \"admin_activities\": [{\"status\": \"running\", \"admin_run_id\": \"rs-admin-run-1\", \"created\": \"2026-08-30T10:00:30Z\"}], \"verdict\": {\"exists\": false, \"status_detail\": \"无验证数据\"}, \"verify_progress\": {\"exists\": false, \"total\": 0, \"done\": 0, \"current\": \"\"}}",
+        "description": "重注册详情 mock（LIFO 生效）：admin_activities 出现 admin_run_id，模拟 daemon 5s 轮询窗口内状态变化"
+      },
+      {
+        "action": "wait",
+        "value": "6500",
+        "description": "跨越 5s 轮询周期，等待状态机切流（run-stream.js adminPoll setInterval 5000）"
+      },
+      {
+        "action": "wait",
+        "value": "1200",
+        "description": "等待 bootRun 拉流与渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "text_match",
+        "selector": ".dark-Modal .rs-status",
+        "expected": "运行记录 rs-admin-run-1 · 实时",
+        "mode": "contains",
+        "label": "轮询解析出 admin_run_id 后切实时流"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".dark-Modal .rs-event",
+        "label": "处置 run 事件已渲染"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".dark-Modal .rs-stream",
+        "text": "admin 实时流事件",
+        "label": "处置事件内容正确"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".dark-Modal-close",
+        "label": "关闭按钮未被遮挡"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "admin-mode-waiting-resolve-switch_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "admin-mode-resolved-stream-close-cleanup",
+    "description": "admin 状态机-直接可解析 + 关闭清理：invoke 成功且首轮 resolve 即有 admin_run_id 时立即切 run 流渲染；关闭弹窗后 Dialog 移除、轮询终止、底层 crud 行仍可交互。源码 run-stream.js bootAdmin→bootRun + dispose()。",
+    "depends_on": [],
+    "external_net_errors_ok": true,
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs?project=fenixd&kw=&status=&type=",
+        "value": "{\"project\": \"fenixd\", \"specs\": [{\"name\": \"rs-admin-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"error\": null}]}",
+        "description": "mock 项目 SPEC 列表（真实查询带 kw=&status=&type= 参数，必须按完整 URL mock，出处冒烟实测 server.py _api_specs 查询串）"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs/rs-admin-demo-spec?project=fenixd",
+        "value": "{\"name\": \"rs-admin-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"error\": null, \"admin_activities\": [{\"status\": \"running\", \"admin_run_id\": \"rs-admin-run-1\", \"created\": \"2026-08-30T10:00:00Z\"}], \"verdict\": {\"exists\": false, \"status_detail\": \"无验证数据\"}, \"verify_progress\": {\"exists\": false, \"total\": 0, \"done\": 0, \"current\": \"\"}}",
+        "description": "mock SPEC 详情（admin 轮询 resolve 读取 admin_activities，run-stream.js bootAdmin）"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/runs/**",
+        "value": "{\"run_id\": \"rs-admin-run-1\", \"exists\": true, \"status\": \"running\", \"events\": [{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"admin 实时流事件：处置已开始\"}]}}], \"total_events\": 1}",
+        "description": "mock admin run 事件流（解析出 admin_run_id 后按 run 模式拉流）"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/spec-admin-invoke?project=fenixd&spec=rs-admin-demo-spec",
+        "value": "{\"ok\": true, \"project\": \"fenixd\", \"spec\": \"rs-admin-demo-spec\", \"created\": \"2026-08-30T10:00:00Z\"}",
+        "status": 200,
+        "description": "mock POST /api/spec-admin-invoke（200）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:8787/v2/index.html#/project/fenixd",
+        "description": "进入项目页（路由出处 core/dashboard/static/v2/app.js:71）"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待 crud 渲染 SPEC 行"
+      },
+      {
+        "action": "click",
+        "target": ".dark-DropDown > button",
+        "description": "点开行内「操作」下拉（project.json dropdown-button）"
+      },
+      {
+        "action": "wait",
+        "value": "700",
+        "description": "等待 portal 弹层渲染"
+      },
+      {
+        "action": "click",
+        "target": ".dark-DropDown-popover >> text=呼叫 Admin",
+        "description": "点击「呼叫 Admin」打开 admin 模式弹窗（project.json:268）"
+      },
+      {
+        "action": "wait",
+        "value": "1500",
+        "description": "等待 invoke 与首次 resolve"
+      },
+      {
+        "action": "wait",
+        "value": "1200",
+        "description": "等待切流渲染完成"
+      },
+      {
+        "action": "click",
+        "target": ".dark-Modal-close",
+        "description": "关闭 Admin 弹窗触发 dispose"
+      },
+      {
+        "action": "wait",
+        "value": "800"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_not_exist",
+        "selector": ".dark-Modal",
+        "label": "弹窗已关闭"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".dark-DropDown > button",
+        "label": "底层 crud「操作」按钮仍可见（弹窗外持久 DOM）"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "admin-mode-resolved-stream-close-cleanup_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "admin-mode-invoke-failure-500",
+    "description": "admin 状态机-异常路径：invoke 返回 500（非 409 的失败）时弹出「呼叫 Admin 失败: HTTP 500」错误 toast 并终止状态机，不进入等待也不拉流。源码 run-stream.js bootAdmin !resp.ok 分支。",
+    "depends_on": [],
+    "external_net_errors_ok": true,
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs?project=fenixd&kw=&status=&type=",
+        "value": "{\"project\": \"fenixd\", \"specs\": [{\"name\": \"rs-admin-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"error\": null}]}",
+        "description": "mock 项目 SPEC 列表（真实查询带 kw=&status=&type= 参数，必须按完整 URL mock，出处冒烟实测 server.py _api_specs 查询串）"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/specs/rs-admin-demo-spec?project=fenixd",
+        "value": "{\"name\": \"rs-admin-demo-spec\", \"status\": \"testing\", \"priority\": 5, \"error\": null, \"admin_activities\": [], \"verdict\": {\"exists\": false, \"status_detail\": \"无验证数据\"}, \"verify_progress\": {\"exists\": false, \"total\": 0, \"done\": 0, \"current\": \"\"}}",
+        "description": "mock SPEC 详情（admin 轮询 resolve 读取 admin_activities，run-stream.js bootAdmin）"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/runs/**",
+        "value": "{\"run_id\": \"rs-admin-run-1\", \"exists\": true, \"status\": \"running\", \"events\": [{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"text\", \"text\": \"admin 实时流事件：处置已开始\"}]}}], \"total_events\": 1}",
+        "description": "mock admin run 事件流（解析出 admin_run_id 后按 run 模式拉流）"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://127.0.0.1:8787/api/spec-admin-invoke?project=fenixd&spec=rs-admin-demo-spec",
+        "value": "{\"error\": \"admin invoke request failed\"}",
+        "status": 500,
+        "description": "mock POST /api/spec-admin-invoke（500）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:8787/v2/index.html#/project/fenixd",
+        "description": "进入项目页（路由出处 core/dashboard/static/v2/app.js:71）"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待 crud 渲染 SPEC 行"
+      },
+      {
+        "action": "click",
+        "target": ".dark-DropDown > button",
+        "description": "点开行内「操作」下拉（project.json dropdown-button）"
+      },
+      {
+        "action": "wait",
+        "value": "700",
+        "description": "等待 portal 弹层渲染"
+      },
+      {
+        "action": "click",
+        "target": ".dark-DropDown-popover >> text=呼叫 Admin",
+        "description": "点击「呼叫 Admin」打开 admin 模式弹窗（project.json:268）"
+      },
+      {
+        "action": "wait",
+        "value": "1500",
+        "description": "等待 invoke 与首次 resolve"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".rs-toast",
+        "label": "错误 toast 可见"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".rs-toast",
+        "text": "呼叫 Admin 失败: HTTP 500",
+        "label": "toast 文案含状态码"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": ".dark-Modal .rs-event",
+        "label": "失败后不渲染 run 事件"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".dark-Modal-close",
+        "label": "关闭按钮未被遮挡"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "admin-mode-invoke-failure-500_baseline",
+    "kind": "web"
+  }
+]

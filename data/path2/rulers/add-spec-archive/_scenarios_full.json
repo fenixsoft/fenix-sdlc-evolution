@@ -1,0 +1,1153 @@
+[
+  {
+    "id": "archive-menu-enabled-terminal-spec",
+    "description": "功能正向·终态(pushed)SPEC 的「更多」菜单在「冻结 Spec」之后展示可用(未置灰)的「归档 Spec」菜单项。v3 antd 表格行由 list.tsx:772-797 Table rowKey=\"name\" 渲染为 tr.ant-table-row[data-row-key=规格名]，「更多」按钮为 list.tsx:696-702 ant-dropdown-trigger，下拉项渲染在 body 级 .ant-dropdown:not(.ant-dropdown-hidden) portal 的 .ant-dropdown-menu-item。出处：list.tsx:556-569 specMenuItems；specs/dashboard-spec-archive/spec.md:7-11 终态显示可用归档项",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/specs?project=arch-sandbox",
+        "value": "{\"project\": \"arch-sandbox\", \"specs\": [{\"name\": \"arch-done-spec\", \"status\": \"pushed\", \"priority\": 3, \"created\": \"2025-01-10T00:00:00Z\", \"updated\": \"2025-02-01T00:00:00Z\", \"error\": null, \"task_done\": 5, \"task_total\": 5, \"verify_done\": 3, \"verify_total\": 3, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 100, \"archived\": false}, {\"name\": \"arch-doing-spec\", \"status\": \"implementing\", \"priority\": 5, \"created\": \"2025-03-01T00:00:00Z\", \"updated\": \"2025-03-02T00:00:00Z\", \"error\": null, \"task_done\": 2, \"task_total\": 8, \"verify_done\": 0, \"verify_total\": 0, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 50, \"archived\": false}]}",
+        "description": "mock 列表：一条 pushed + 一条 implementing（合成项目名隔离真实数据与 SSE；list.tsx:434-449 getSpecs）"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/spec-doc*",
+        "value": "{\"found\": false, \"content\": \"\"}",
+        "description": "mock 文档接口 found=false（避免悬停名称触发 getSpecDoc 对合成 spec 走真实接口产生 console error）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/arch-sandbox",
+        "description": "进入合成项目 arch-sandbox 的 SPEC 列表（routes.ts:28 路由 /projects/:name → list.tsx）"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待列表渲染（getSpecs fetch + Table 渲染）"
+      },
+      {
+        "action": "click",
+        "target": "tr[data-row-key=\"arch-done-spec\"] button.ant-dropdown-trigger",
+        "description": "打开 pushed(终态) SPEC 行的「更多」下拉菜单"
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待 antd Dropdown portal 渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "no_click_interception",
+        "selector": "tr[data-row-key=\"arch-done-spec\"] button.ant-dropdown-trigger",
+        "label": "终态 SPEC 的「更多」按钮可点击"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item:has-text(\"归档 Spec\")",
+        "label": "「归档 Spec」菜单项在下拉菜单中可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item:not(.ant-dropdown-menu-item-disabled):has-text(\"归档 Spec\")",
+        "label": "终态 SPEC 的「归档 Spec」菜单项未置灰（可点击）"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item:has-text(\"删除 Spec\")",
+        "label": "「删除 Spec」菜单项仍然可见（未被移除）"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "archive-menu-disabled-non-terminal-spec",
+    "description": "功能正向·非终态(implementing)SPEC 的「更多」菜单中「归档 Spec」菜单项可见但禁用(置灰)，点击无效。出处：list.tsx:556-569 specMenuItems disabled 判断；specs/dashboard-spec-archive/spec.md:12-16 非终态归档项置灰",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/specs?project=arch-sandbox",
+        "value": "{\"project\": \"arch-sandbox\", \"specs\": [{\"name\": \"arch-doing-spec\", \"status\": \"implementing\", \"priority\": 5, \"created\": \"2025-03-01T00:00:00Z\", \"updated\": \"2025-03-02T00:00:00Z\", \"error\": null, \"task_done\": 2, \"task_total\": 8, \"verify_done\": 0, \"verify_total\": 0, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 50, \"archived\": false}]}",
+        "description": "mock 列表：仅一条 implementing(非终态) SPEC"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/spec-doc*",
+        "value": "{\"found\": false, \"content\": \"\"}",
+        "description": "mock 文档接口 found=false（避免悬停名称触发 getSpecDoc 对合成 spec 走真实接口产生 console error）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/arch-sandbox",
+        "description": "进入合成项目 arch-sandbox 列表"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待列表渲染"
+      },
+      {
+        "action": "click",
+        "target": "tr[data-row-key=\"arch-doing-spec\"] button.ant-dropdown-trigger",
+        "description": "打开 implementing(非终态) SPEC 行的「更多」下拉菜单"
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待 antd Dropdown portal 渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "no_click_interception",
+        "selector": "tr[data-row-key=\"arch-doing-spec\"] button.ant-dropdown-trigger",
+        "label": "非终态 SPEC 的「更多」按钮可点击"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item:has-text(\"归档 Spec\")",
+        "label": "「归档 Spec」菜单项可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item-disabled:has-text(\"归档 Spec\")",
+        "label": "非终态 SPEC 的「归档 Spec」菜单项已禁用（置灰）"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "archive-confirm-flow",
+    "description": "功能正向·点击「归档 Spec」弹出 Modal.confirm 确认框(说明将移入归档目录)，点击确认后 POST /api/spec-archive 成功，列表刷新(重载 getSpecs)。Modal.confirm 渲染为 .ant-modal-confirm[role=dialog]，确认按钮 .ant-modal-confirm-btns .ant-btn-primary。出处：list.tsx handleArchive / dashboard.ts archiveSpec；specs/dashboard-spec-archive/spec.md:39-47 确认后归档并刷新",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/specs?project=arch-sandbox",
+        "value": "{\"project\": \"arch-sandbox\", \"specs\": [{\"name\": \"arch-done-spec\", \"status\": \"pushed\", \"priority\": 3, \"created\": \"2025-01-10T00:00:00Z\", \"updated\": \"2025-02-01T00:00:00Z\", \"error\": null, \"task_done\": 5, \"task_total\": 5, \"verify_done\": 3, \"verify_total\": 3, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 100, \"archived\": false}]}",
+        "description": "mock 列表：一条 pushed SPEC"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/spec-archive*",
+        "value": "{\"ok\": true, \"project\": \"arch-sandbox\", \"spec\": \"arch-done-spec\", \"archived\": true, \"archive_path\": \"openspec/changes/archive/2025-02-01-arch-done-spec/\"}",
+        "description": "mock 归档 POST 成功返回"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/spec-doc*",
+        "value": "{\"found\": false, \"content\": \"\"}",
+        "description": "mock 文档接口 found=false（避免悬停名称触发 getSpecDoc 对合成 spec 走真实接口产生 console error）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/arch-sandbox",
+        "description": "进入合成项目 arch-sandbox 列表"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待列表渲染"
+      },
+      {
+        "action": "click",
+        "target": "tr[data-row-key=\"arch-done-spec\"] button.ant-dropdown-trigger",
+        "description": "打开「更多」菜单"
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待 Dropdown 渲染"
+      },
+      {
+        "action": "click",
+        "target": ".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item:has-text(\"归档 Spec\")",
+        "description": "点击「归档 Spec」菜单项（触发 Modal.confirm）"
+      },
+      {
+        "action": "wait",
+        "value": "600",
+        "description": "等待 Modal.confirm 弹窗渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item:has-text(\"归档 Spec\")",
+        "label": "「归档 Spec」菜单项可点击"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-modal-confirm",
+        "label": "归档确认弹窗已弹出"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-modal-confirm .ant-modal-title",
+        "expected": "归档 Spec",
+        "label": "弹窗标题为「归档 Spec」"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-modal-confirm-btns .ant-btn-primary",
+        "label": "确认按钮可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-modal-confirm-btns .ant-btn-default",
+        "label": "取消按钮可见"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "archive-cancel-no-side-effect",
+    "description": "功能正向·在确认框点击「取消」：弹窗关闭，目录与 STATE.md 均不变，列表不变。specs/dashboard-spec-archive/spec.md:49-53 取消归档无副作用",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/specs?project=arch-sandbox",
+        "value": "{\"project\": \"arch-sandbox\", \"specs\": [{\"name\": \"arch-done-spec\", \"status\": \"pushed\", \"priority\": 3, \"created\": \"2025-01-10T00:00:00Z\", \"updated\": \"2025-02-01T00:00:00Z\", \"error\": null, \"task_done\": 5, \"task_total\": 5, \"verify_done\": 3, \"verify_total\": 3, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 100, \"archived\": false}, {\"name\": \"arch-doing-spec\", \"status\": \"implementing\", \"priority\": 5, \"created\": \"2025-03-01T00:00:00Z\", \"updated\": \"2025-03-02T00:00:00Z\", \"error\": null, \"task_done\": 2, \"task_total\": 8, \"verify_done\": 0, \"verify_total\": 0, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 50, \"archived\": false}]}",
+        "description": "mock 列表含两条 SPEC"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/spec-archive*",
+        "value": "{\"error\": \"should not be called\"}",
+        "description": "mock 归档接口（取消场景下不应被调用）"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/spec-doc*",
+        "value": "{\"found\": false, \"content\": \"\"}",
+        "description": "mock 文档接口 found=false（避免悬停名称触发 getSpecDoc 对合成 spec 走真实接口产生 console error）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/arch-sandbox",
+        "description": "进入合成项目 arch-sandbox 列表"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待列表渲染"
+      },
+      {
+        "action": "click",
+        "target": "tr[data-row-key=\"arch-done-spec\"] button.ant-dropdown-trigger",
+        "description": "打开「更多」菜单"
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待 Dropdown 渲染"
+      },
+      {
+        "action": "click",
+        "target": ".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item:has-text(\"归档 Spec\")",
+        "description": "点击「归档 Spec」触发确认框"
+      },
+      {
+        "action": "wait",
+        "value": "600",
+        "description": "等待 Modal.confirm 弹窗渲染"
+      },
+      {
+        "action": "click",
+        "target": ".ant-modal-confirm-btns .ant-btn-default",
+        "description": "点击「取消」关闭弹窗"
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待弹窗关闭"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-modal-confirm-btns .ant-btn-default",
+        "label": "「取消」按钮可点击"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": ".ant-modal-confirm",
+        "label": "弹窗已关闭"
+      },
+      {
+        "type": "element_visible",
+        "selector": "tr[data-row-key=\"arch-done-spec\"]",
+        "label": "原 SPEC 行仍存在（未被删除或移除）"
+      },
+      {
+        "type": "element_visible",
+        "selector": "tr[data-row-key=\"arch-doing-spec\"]",
+        "label": "第二条 SPEC 行仍存在"
+      },
+      {
+        "type": "element_count",
+        "selector": "tr.ant-table-row",
+        "count": 2,
+        "label": "列表仍显示 2 条，无变更"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "archive-filter-default-shows-unarchived",
+    "description": "功能正向·列表默认视图仅显示 archived=false 的 SPEC。spec 列表过滤区在「全部/仅需求/仅问题」Radio.Group 右侧新增归档状态切换控件(对齐 Radio.Group 交互)，选项「未归档/已归档」默认「未归档」。出处：list.tsx 过滤区 <Space wrap> 容器，archivedOnly state 默认 false；specs/dashboard-spec-archive/spec.md:69-76 默认仅显示未归档",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/specs?project=arch-sandbox",
+        "value": "{\"project\": \"arch-sandbox\", \"specs\": [{\"name\": \"arch-done-spec\", \"status\": \"pushed\", \"priority\": 3, \"created\": \"2025-01-10T00:00:00Z\", \"updated\": \"2025-02-01T00:00:00Z\", \"error\": null, \"task_done\": 5, \"task_total\": 5, \"verify_done\": 3, \"verify_total\": 3, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 100, \"archived\": false}, {\"name\": \"arch-doing-spec\", \"status\": \"implementing\", \"priority\": 5, \"created\": \"2025-03-01T00:00:00Z\", \"updated\": \"2025-03-02T00:00:00Z\", \"error\": null, \"task_done\": 2, \"task_total\": 8, \"verify_done\": 0, \"verify_total\": 0, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 50, \"archived\": false}, {\"name\": \"arch-old-done\", \"status\": \"pushed\", \"priority\": 1, \"created\": \"2024-01-01T00:00:00Z\", \"updated\": \"2024-02-01T00:00:00Z\", \"error\": null, \"task_done\": 5, \"task_total\": 5, \"verify_done\": 4, \"verify_total\": 4, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 200, \"archived\": true}, {\"name\": \"arch-planning-spec\", \"status\": \"planning\", \"priority\": 7, \"created\": \"2025-04-01T00:00:00Z\", \"updated\": \"2025-04-02T00:00:00Z\", \"error\": null, \"task_done\": 0, \"task_total\": 0, \"verify_done\": 0, \"verify_total\": 0, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 0, \"archived\": false}]}",
+        "description": "mock 列表：2 条未归档 + 1 条已归档 + 1 条 planning(未归档)，共 4 条"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/spec-doc*",
+        "value": "{\"found\": false, \"content\": \"\"}",
+        "description": "mock 文档接口 found=false（避免悬停名称触发 getSpecDoc 对合成 spec 走真实接口产生 console error）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/arch-sandbox",
+        "description": "进入合成项目 arch-sandbox 列表"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待列表渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-radio-group",
+        "label": "过滤区 Radio.Group 可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-radio-button-wrapper:has-text(\"未归档\")",
+        "label": "归档状态切换控件「未归档」选项可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-radio-button-wrapper:has-text(\"已归档\")",
+        "label": "归档状态切换控件「已归档」选项可见"
+      },
+      {
+        "type": "element_count",
+        "selector": "tr.ant-table-row[data-row-key]",
+        "count": 3,
+        "label": "默认「未归档」视图仅显示 3 条(排除 1 条已归档)"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": "tr[data-row-key=\"arch-old-done\"]",
+        "label": "已归档 SPEC(arch-old-done)不出现在默认视图"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "archive-filter-toggle-to-archived",
+    "description": "功能正向·将归档切换控件切到「已归档」后列表仅显示 archived=true 的 SPEC。出处：list.tsx archivedOnly state 切换后 filtered useMemo 过滤；specs/dashboard-spec-archive/spec.md:77-81 切换查看已归档",
+    "depends_on": [
+      "archive-filter-default-shows-unarchived"
+    ],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/specs?project=arch-sandbox",
+        "value": "{\"project\": \"arch-sandbox\", \"specs\": [{\"name\": \"arch-done-spec\", \"status\": \"pushed\", \"priority\": 3, \"created\": \"2025-01-10T00:00:00Z\", \"updated\": \"2025-02-01T00:00:00Z\", \"error\": null, \"task_done\": 5, \"task_total\": 5, \"verify_done\": 3, \"verify_total\": 3, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 100, \"archived\": false}, {\"name\": \"arch-doing-spec\", \"status\": \"implementing\", \"priority\": 5, \"created\": \"2025-03-01T00:00:00Z\", \"updated\": \"2025-03-02T00:00:00Z\", \"error\": null, \"task_done\": 2, \"task_total\": 8, \"verify_done\": 0, \"verify_total\": 0, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 50, \"archived\": false}, {\"name\": \"arch-old-done\", \"status\": \"pushed\", \"priority\": 1, \"created\": \"2024-01-01T00:00:00Z\", \"updated\": \"2024-02-01T00:00:00Z\", \"error\": null, \"task_done\": 5, \"task_total\": 5, \"verify_done\": 4, \"verify_total\": 4, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 200, \"archived\": true}, {\"name\": \"arch-planning-spec\", \"status\": \"planning\", \"priority\": 7, \"created\": \"2025-04-01T00:00:00Z\", \"updated\": \"2025-04-02T00:00:00Z\", \"error\": null, \"task_done\": 0, \"task_total\": 0, \"verify_done\": 0, \"verify_total\": 0, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 0, \"archived\": false}]}",
+        "description": "mock 列表：同 S5，含 1 条已归档 + 3 条未归档"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/spec-doc*",
+        "value": "{\"found\": false, \"content\": \"\"}",
+        "description": "mock 文档接口 found=false（避免悬停名称触发 getSpecDoc 对合成 spec 走真实接口产生 console error）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/arch-sandbox",
+        "description": "进入合成项目 arch-sandbox 列表"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待列表渲染"
+      },
+      {
+        "action": "click",
+        "target": ".ant-radio-button-wrapper:has-text(\"已归档\")",
+        "description": "点击「已归档」切换视图"
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待列表重新过滤渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-radio-button-wrapper:has-text(\"已归档\")",
+        "label": "「已归档」切换按钮可点击"
+      },
+      {
+        "type": "element_count",
+        "selector": "tr.ant-table-row[data-row-key]",
+        "count": 1,
+        "label": "切换后仅显示 1 条已归档 SPEC"
+      },
+      {
+        "type": "element_visible",
+        "selector": "tr[data-row-key=\"arch-old-done\"]",
+        "label": "已归档 SPEC(arch-old-done)在已归档视图可见"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": "tr[data-row-key=\"arch-done-spec\"]",
+        "label": "未归档 SPEC(arch-done-spec)在已归档视图不可见"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": "tr[data-row-key=\"arch-doing-spec\"]",
+        "label": "未归档 SPEC(arch-doing-spec)在已归档视图不可见"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "archive-archived-view-menu-limited",
+    "description": "功能正向·已归档视图下的「更多」菜单不包含调度类操作(调整优先级、冻结/解冻、归档)，仅保留查看类操作。出处：list.tsx archivedOnly 为 true 时 specMenuItems 精简；specs/dashboard-spec-archive/spec.md:82-88 已归档视图操作收敛",
+    "depends_on": [
+      "archive-filter-toggle-to-archived"
+    ],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/specs?project=arch-sandbox",
+        "value": "{\"project\": \"arch-sandbox\", \"specs\": [{\"name\": \"arch-done-spec\", \"status\": \"pushed\", \"priority\": 3, \"created\": \"2025-01-10T00:00:00Z\", \"updated\": \"2025-02-01T00:00:00Z\", \"error\": null, \"task_done\": 5, \"task_total\": 5, \"verify_done\": 3, \"verify_total\": 3, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 100, \"archived\": false}, {\"name\": \"arch-doing-spec\", \"status\": \"implementing\", \"priority\": 5, \"created\": \"2025-03-01T00:00:00Z\", \"updated\": \"2025-03-02T00:00:00Z\", \"error\": null, \"task_done\": 2, \"task_total\": 8, \"verify_done\": 0, \"verify_total\": 0, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 50, \"archived\": false}, {\"name\": \"arch-old-done\", \"status\": \"pushed\", \"priority\": 1, \"created\": \"2024-01-01T00:00:00Z\", \"updated\": \"2024-02-01T00:00:00Z\", \"error\": null, \"task_done\": 5, \"task_total\": 5, \"verify_done\": 4, \"verify_total\": 4, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 200, \"archived\": true}, {\"name\": \"arch-planning-spec\", \"status\": \"planning\", \"priority\": 7, \"created\": \"2025-04-01T00:00:00Z\", \"updated\": \"2025-04-02T00:00:00Z\", \"error\": null, \"task_done\": 0, \"task_total\": 0, \"verify_done\": 0, \"verify_total\": 0, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 0, \"archived\": false}]}",
+        "description": "mock 列表：同前"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/spec-doc*",
+        "value": "{\"found\": false, \"content\": \"\"}",
+        "description": "mock 文档接口 found=false（避免悬停名称触发 getSpecDoc 对合成 spec 走真实接口产生 console error）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/arch-sandbox",
+        "description": "进入合成项目 arch-sandbox 列表"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待列表渲染"
+      },
+      {
+        "action": "click",
+        "target": ".ant-radio-button-wrapper:has-text(\"已归档\")",
+        "description": "切换到已归档视图"
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待列表过滤"
+      },
+      {
+        "action": "click",
+        "target": "tr[data-row-key=\"arch-old-done\"] button.ant-dropdown-trigger",
+        "description": "打开已归档 SPEC 行的「更多」菜单"
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待 Dropdown 渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "no_click_interception",
+        "selector": "tr[data-row-key=\"arch-old-done\"] button.ant-dropdown-trigger",
+        "label": "已归档 SPEC「更多」按钮可点击"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": ".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item:has-text(\"调整优先级\")",
+        "label": "已归档视图菜单不含「调整优先级」"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": ".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item:has-text(\"冻结 Spec\")",
+        "label": "已归档视图菜单不含「冻结 Spec」"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": ".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item:has-text(\"归档 Spec\")",
+        "label": "已归档视图菜单不含「归档 Spec」"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item:has-text(\"删除 Spec\")",
+        "label": "已归档视图菜单保留「删除 Spec」（或仅保留查看类操作，依实现）"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "settings-threshold-input-visible",
+    "description": "功能正向·设置页「其他」面板可见「自动归档阈值」InputNumber 输入框及「0 = 禁用」说明文案，与既有的「运行产物保留数量」字段并列。设置页路由 /settings（routes.ts:31-35），「其他」菜单项 key=misc（settings/index.tsx:27），MiscSettingsPanel 渲染 antd Form.Item + InputNumber(min=0) + 保存按钮。出处：settings/index.tsx:180 MiscSettingsPanel；specs/auto-spec-archive/spec.md:8-14 设置界面展示",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/config*",
+        "value": "{\"scope\": \"user\", \"runs\": {\"keep\": 50}, \"archive\": {\"auto_threshold\": 50}, \"llm\": {\"providers\": []}, \"agents\": {}, \"gates\": {}, \"raw_exists\": true, \"sources\": {}}",
+        "description": "mock 配置接口返回含 archive.auto_threshold 的配置"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/overview",
+        "value": "{\"projects\": [], \"totals\": {}, \"token_usage\": {\"recent\": []}}",
+        "description": "mock overview（settings 加载项目列表时需要）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/settings",
+        "description": "打开设置页（routes.ts:31-35）"
+      },
+      {
+        "action": "wait",
+        "value": "1500",
+        "description": "等待设置页加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-menu-item:has-text(\"其他\")",
+        "description": "点击左侧菜单「其他」切到 MiscSettingsPanel"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待面板切换渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-menu-item:has-text(\"其他\")",
+        "label": "「其他」菜单项可点击"
+      },
+      {
+        "type": "element_visible",
+        "selector": "h3:has-text(\"其他\")",
+        "label": "右侧面板标题为「其他」"
+      },
+      {
+        "type": "element_visible",
+        "selector": "label:has-text(\"自动归档阈值\")",
+        "label": "「自动归档阈值」表单标签可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-input-number:has-text(\"50\")",
+        "label": "InputNumber 输入框可见且显示默认值 50"
+      },
+      {
+        "type": "text_contains",
+        "selector": "div:has-text(\"0 = 禁用\"):first-of-type",
+        "expected": "0 = 禁用",
+        "label": "「0 = 禁用」说明文案可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": "[data-testid=\"misc-save\"]",
+        "label": "保存按钮可见"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "settings-threshold-save-valid",
+    "description": "功能正向·修改自动归档阈值为 30 并点击「保存」，POST /api/config 成功，保存成功横幅/提示出现。保存后 archive.auto_threshold=30 写入配置文件。出处：MiscSettingsPanel.tsx:21-32 handleSave；specs/auto-spec-archive/spec.md:10-14 保存后生效",
+    "depends_on": [
+      "settings-threshold-input-visible"
+    ],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/config*",
+        "value": "{\"scope\": \"user\", \"runs\": {\"keep\": 50}, \"archive\": {\"auto_threshold\": 50}, \"llm\": {\"providers\": []}, \"agents\": {}, \"gates\": {}, \"raw_exists\": true, \"sources\": {}}",
+        "description": "mock 配置接口返回含 archive.auto_threshold: 50 的配置"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/config*",
+        "value": "{\"scope\": \"user\", \"archive\": {\"auto_threshold\": 30}, \"runs\": {\"keep\": 50}, \"llm\": {\"providers\": []}, \"agents\": {}, \"gates\": {}, \"raw_exists\": true, \"sources\": {}, \"saved\": true}",
+        "description": "mock POST /api/config 保存成功"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/overview",
+        "value": "{\"projects\": [], \"totals\": {}, \"token_usage\": {\"recent\": []}}",
+        "description": "mock overview"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/settings",
+        "description": "打开设置页"
+      },
+      {
+        "action": "wait",
+        "value": "1500",
+        "description": "等待设置页加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-menu-item:has-text(\"其他\")",
+        "description": "点击「其他」"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待面板渲染"
+      },
+      {
+        "action": "click",
+        "target": ".ant-input-number input",
+        "description": "点击阈值输入框获取焦点"
+      },
+      {
+        "action": "type",
+        "target": ".ant-input-number input",
+        "value": "30",
+        "description": "修改阈值为 30"
+      },
+      {
+        "action": "click",
+        "target": "[data-testid=\"misc-save\"]",
+        "description": "点击保存按钮"
+      },
+      {
+        "action": "wait",
+        "value": "1000",
+        "description": "等待保存请求完成"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "no_click_interception",
+        "selector": "[data-testid=\"misc-save\"]",
+        "label": "保存按钮可点击"
+      },
+      {
+        "type": "element_enabled",
+        "selector": "[data-testid=\"misc-save\"]",
+        "label": "保存按钮可用"
+      },
+      {
+        "type": "text_match",
+        "selector": ".ant-input-number input",
+        "expected": "30",
+        "label": "阈值输入框值为 30"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-message-success, .ant-message:has-text(\"成功\")",
+        "label": "保存成功提示出现"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "settings-threshold-invalid-input",
+    "description": "异常路径·用户输入负数(-5)并保存，表单校验拦截提示，不写入配置。specs/auto-spec-archive/spec.md:16-18 非法输入被拦截",
+    "depends_on": [
+      "settings-threshold-input-visible"
+    ],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/config*",
+        "value": "{\"scope\": \"user\", \"runs\": {\"keep\": 50}, \"archive\": {\"auto_threshold\": 50}, \"llm\": {\"providers\": []}, \"agents\": {}, \"gates\": {}, \"raw_exists\": true, \"sources\": {}}",
+        "description": "mock 配置接口"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/overview",
+        "value": "{\"projects\": [], \"totals\": {}, \"token_usage\": {\"recent\": []}}",
+        "description": "mock overview"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/settings",
+        "description": "打开设置页"
+      },
+      {
+        "action": "wait",
+        "value": "1500",
+        "description": "等待设置页加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-menu-item:has-text(\"其他\")",
+        "description": "点击「其他」"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待面板渲染"
+      },
+      {
+        "action": "click",
+        "target": ".ant-input-number input",
+        "description": "点击阈值输入框"
+      },
+      {
+        "action": "type",
+        "target": ".ant-input-number input",
+        "value": "-5",
+        "description": "输入非法值 -5"
+      },
+      {
+        "action": "click",
+        "target": "[data-testid=\"misc-save\"]",
+        "description": "尝试保存"
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待校验触发"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "no_click_interception",
+        "selector": "[data-testid=\"misc-save\"]",
+        "label": "保存按钮可点击"
+      },
+      {
+        "type": "element_enabled",
+        "selector": "[data-testid=\"misc-save\"]",
+        "label": "保存按钮可用（校验在表单层拦截）"
+      },
+      {
+        "type": "text_match",
+        "selector": ".ant-input-number input",
+        "expected": "-5",
+        "label": "阈值输入框当前值为 -5"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-form-item-explain-error",
+        "label": "表单校验错误提示出现"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "archive-api-returns-archived-field",
+    "description": "功能正向·通过归档 API 归档后，spec 列表 API 返回该 SPEC 条目且 archived=true。（通过 mock 验证：mock /api/specs 返回含 archived=true 的数据，列表默认「未归档」视图不展示该行。）出处：data.py spec_summary archived 字段；specs/dashboard-spec-archive/spec.md:56-60 界面归档后判定为已归档",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/specs?project=arch-sandbox",
+        "value": "{\"project\": \"arch-sandbox\", \"specs\": [{\"name\": \"arch-just-archived\", \"status\": \"pushed\", \"priority\": 2, \"created\": \"2025-01-01T00:00:00Z\", \"updated\": \"2025-02-01T00:00:00Z\", \"error\": null, \"task_done\": 5, \"task_total\": 5, \"verify_done\": 3, \"verify_total\": 3, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 0, \"archived\": true}]}",
+        "description": "mock 列表：仅含 1 条已归档 SPEC（模拟归档后首次加载）"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/spec-doc*",
+        "value": "{\"found\": false, \"content\": \"\"}",
+        "description": "mock 文档接口 found=false（避免悬停名称触发 getSpecDoc 对合成 spec 走真实接口产生 console error）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/arch-sandbox",
+        "description": "进入合成项目 arch-sandbox 列表（默认未归档视图）"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待列表渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_not_exist",
+        "selector": "tr[data-row-key=\"arch-just-archived\"]",
+        "label": "已归档 SPEC 不出现在默认（未归档）视图"
+      },
+      {
+        "type": "element_count",
+        "selector": "tr.ant-table-row[data-row-key]",
+        "count": 0,
+        "label": "默认视图无未归档 SPEC（列表为空）"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-radio-button-wrapper:has-text(\"已归档\")",
+        "label": "归档切换控件仍可见"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "archive-api-non-terminal-rejected",
+    "description": "异常路径·POST /api/spec-archive 对非终态 SPEC 返回错误说明仅终态可归档。出处：server.py _api_spec_archive 终态校验；specs/dashboard-spec-archive/spec.md:29-31 非终态被拒绝",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/specs?project=arch-sandbox",
+        "value": "{\"project\": \"arch-sandbox\", \"specs\": [{\"name\": \"arch-doing-spec\", \"status\": \"implementing\", \"priority\": 5, \"created\": \"2025-03-01T00:00:00Z\", \"updated\": \"2025-03-02T00:00:00Z\", \"error\": null, \"task_done\": 2, \"task_total\": 8, \"verify_done\": 0, \"verify_total\": 0, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 50, \"archived\": false}]}",
+        "description": "mock 列表：一条 implementing(非终态) SPEC"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/spec-archive*",
+        "value": "{\"error\": \"仅终态(done/pushed)SPEC 可归档\"}",
+        "status": 400,
+        "description": "mock 归档接口返回 400（非终态拒绝）"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/spec-doc*",
+        "value": "{\"found\": false, \"content\": \"\"}",
+        "description": "mock 文档接口 found=false（避免悬停名称触发 getSpecDoc 对合成 spec 走真实接口产生 console error）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/arch-sandbox",
+        "description": "进入合成项目 arch-sandbox 列表"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待列表渲染"
+      },
+      {
+        "action": "click",
+        "target": "tr[data-row-key=\"arch-doing-spec\"] button.ant-dropdown-trigger",
+        "description": "打开非终态 SPEC 的「更多」菜单"
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待 Dropdown 渲染"
+      },
+      {
+        "action": "click",
+        "target": ".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item:has-text(\"归档 Spec\")",
+        "description": "点击置灰的「归档 Spec」菜单项（应弹确认框或直接展示错误）"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待响应反馈"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "no_click_interception",
+        "selector": "tr[data-row-key=\"arch-doing-spec\"] button.ant-dropdown-trigger",
+        "label": "非终态 SPEC「更多」按钮可点击"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-message-error, .ant-message:has-text(\"终态\"), .ant-notification-notice-error",
+        "label": "展示错误提示：仅终态 SPEC 可归档"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "archive-api-conflict-target-exists",
+    "description": "异常路径·POST /api/spec-archive 当归档目标路径 YYYY-MM-DD-<name> 已存在时返回错误提示且不覆盖。出处：server.py archive_target_exists 分支；specs/dashboard-spec-archive/spec.md:32-34 目标已存在不覆盖",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/specs?project=arch-sandbox",
+        "value": "{\"project\": \"arch-sandbox\", \"specs\": [{\"name\": \"arch-done-spec\", \"status\": \"pushed\", \"priority\": 3, \"created\": \"2025-01-10T00:00:00Z\", \"updated\": \"2025-02-01T00:00:00Z\", \"error\": null, \"task_done\": 5, \"task_total\": 5, \"verify_done\": 3, \"verify_total\": 3, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 100, \"archived\": false}]}",
+        "description": "mock 列表：一条 pushed SPEC"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/spec-archive*",
+        "value": "{\"error\": \"归档目标路径已存在，不覆盖\"}",
+        "status": 409,
+        "description": "mock 归档接口返回 409（目标已存在）"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/spec-doc*",
+        "value": "{\"found\": false, \"content\": \"\"}",
+        "description": "mock 文档接口 found=false（避免悬停名称触发 getSpecDoc 对合成 spec 走真实接口产生 console error）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/arch-sandbox",
+        "description": "进入合成项目 arch-sandbox 列表"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待列表渲染"
+      },
+      {
+        "action": "click",
+        "target": "tr[data-row-key=\"arch-done-spec\"] button.ant-dropdown-trigger",
+        "description": "打开终态 SPEC 的「更多」菜单"
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待 Dropdown 渲染"
+      },
+      {
+        "action": "click",
+        "target": ".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item:has-text(\"归档 Spec\")",
+        "description": "点击「归档 Spec」"
+      },
+      {
+        "action": "wait",
+        "value": "600",
+        "description": "等待 Modal.confirm 渲染"
+      },
+      {
+        "action": "click",
+        "target": ".ant-modal-confirm-btns .ant-btn-primary",
+        "description": "确认归档（触发后端 409 冲突响应）"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待后端响应反馈"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-modal-confirm-btns .ant-btn-primary",
+        "label": "确认按钮可点击"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-message-error, .ant-notification-notice-error, .ant-message:has-text(\"已存在\")",
+        "label": "展示冲突错误提示：目标路径已存在"
+      },
+      {
+        "type": "element_visible",
+        "selector": "tr[data-row-key=\"arch-done-spec\"]",
+        "label": "SPEC 行仍在（未被误删）"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "archive-filter-toggle-back-to-unarchived",
+    "description": "回归点·从已归档视图切回「未归档」后列表恢复显示未归档 SPEC，过滤状态正确。specs/dashboard-spec-archive/spec.md:69-76 默认仅显示未归档（双向切换回归）",
+    "depends_on": [
+      "archive-filter-toggle-to-archived"
+    ],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/specs?project=arch-sandbox",
+        "value": "{\"project\": \"arch-sandbox\", \"specs\": [{\"name\": \"arch-done-spec\", \"status\": \"pushed\", \"priority\": 3, \"created\": \"2025-01-10T00:00:00Z\", \"updated\": \"2025-02-01T00:00:00Z\", \"error\": null, \"task_done\": 5, \"task_total\": 5, \"verify_done\": 3, \"verify_total\": 3, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 100, \"archived\": false}, {\"name\": \"arch-doing-spec\", \"status\": \"implementing\", \"priority\": 5, \"created\": \"2025-03-01T00:00:00Z\", \"updated\": \"2025-03-02T00:00:00Z\", \"error\": null, \"task_done\": 2, \"task_total\": 8, \"verify_done\": 0, \"verify_total\": 0, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 50, \"archived\": false}, {\"name\": \"arch-old-done\", \"status\": \"pushed\", \"priority\": 1, \"created\": \"2024-01-01T00:00:00Z\", \"updated\": \"2024-02-01T00:00:00Z\", \"error\": null, \"task_done\": 5, \"task_total\": 5, \"verify_done\": 4, \"verify_total\": 4, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 200, \"archived\": true}]}",
+        "description": "mock 列表：2 条未归档 + 1 条已归档"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/spec-doc*",
+        "value": "{\"found\": false, \"content\": \"\"}",
+        "description": "mock 文档接口 found=false（避免悬停名称触发 getSpecDoc 对合成 spec 走真实接口产生 console error）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/arch-sandbox",
+        "description": "进入合成项目 arch-sandbox 列表"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待列表渲染"
+      },
+      {
+        "action": "click",
+        "target": ".ant-radio-button-wrapper:has-text(\"已归档\")",
+        "description": "切换到已归档视图"
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待过滤"
+      },
+      {
+        "action": "click",
+        "target": ".ant-radio-button-wrapper:has-text(\"未归档\")",
+        "description": "切回未归档视图"
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待过滤恢复"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-radio-button-wrapper:has-text(\"未归档\")",
+        "label": "「未归档」切换按钮可点击"
+      },
+      {
+        "type": "element_count",
+        "selector": "tr.ant-table-row[data-row-key]",
+        "count": 2,
+        "label": "切回后恢复显示 2 条未归档 SPEC"
+      },
+      {
+        "type": "element_visible",
+        "selector": "tr[data-row-key=\"arch-done-spec\"]",
+        "label": "pushed SPEC 在未归档视图可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": "tr[data-row-key=\"arch-doing-spec\"]",
+        "label": "implementing SPEC 在未归档视图可见"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": "tr[data-row-key=\"arch-old-done\"]",
+        "label": "已归档 SPEC 不在未归档视图中"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "kind": "web"
+  },
+  {
+    "id": "archive-filter-persists-auto-refresh",
+    "description": "回归点·SSE 自动刷新重渲染后归档筛选状态保持：先切到已归档视图，等待 SSE 触发 load() 重载，过滤状态仍为「已归档」，列表内容正确。出处：list.tsx SSE onmessage → load() 重载不重置 archivedOnly。",
+    "depends_on": [
+      "archive-filter-toggle-to-archived"
+    ],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/specs?project=arch-sandbox",
+        "value": "{\"project\": \"arch-sandbox\", \"specs\": [{\"name\": \"arch-done-spec\", \"status\": \"pushed\", \"priority\": 3, \"created\": \"2025-01-10T00:00:00Z\", \"updated\": \"2025-02-01T00:00:00Z\", \"error\": null, \"task_done\": 5, \"task_total\": 5, \"verify_done\": 3, \"verify_total\": 3, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 100, \"archived\": false}, {\"name\": \"arch-doing-spec\", \"status\": \"implementing\", \"priority\": 5, \"created\": \"2025-03-01T00:00:00Z\", \"updated\": \"2025-03-02T00:00:00Z\", \"error\": null, \"task_done\": 2, \"task_total\": 8, \"verify_done\": 0, \"verify_total\": 0, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 50, \"archived\": false}, {\"name\": \"arch-old-done\", \"status\": \"pushed\", \"priority\": 1, \"created\": \"2024-01-01T00:00:00Z\", \"updated\": \"2024-02-01T00:00:00Z\", \"error\": null, \"task_done\": 5, \"task_total\": 5, \"verify_done\": 4, \"verify_total\": 4, \"verify_error\": null, \"scenario_count\": 0, \"total_duration\": 200, \"archived\": true}]}",
+        "description": "mock 列表：2 条未归档 + 1 条已归档"
+      },
+      {
+        "action": "mock_api",
+        "target": "http://localhost:8787/api/spec-doc*",
+        "value": "{\"found\": false, \"content\": \"\"}",
+        "description": "mock 文档接口 found=false（避免悬停名称触发 getSpecDoc 对合成 spec 走真实接口产生 console error）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v3/dist/#/projects/arch-sandbox",
+        "description": "进入合成项目 arch-sandbox 列表"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待列表渲染"
+      },
+      {
+        "action": "click",
+        "target": ".ant-radio-button-wrapper:has-text(\"已归档\")",
+        "description": "切换到已归档视图"
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待过滤"
+      },
+      {
+        "action": "wait",
+        "value": "3000",
+        "description": "等待 SSE 触发一次 load() 重载（2 秒阈值以上）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-radio-button-wrapper:has-text(\"已归档\")",
+        "label": "已归档切换按钮可点击"
+      },
+      {
+        "type": "element_count",
+        "selector": "tr.ant-table-row[data-row-key]",
+        "count": 1,
+        "label": "SSE 重载后仍为已归档视图，仅显示 1 条已归档 SPEC"
+      },
+      {
+        "type": "element_visible",
+        "selector": "tr[data-row-key=\"arch-old-done\"]",
+        "label": "已归档 SPEC 在视图中仍可见"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": "tr[data-row-key=\"arch-done-spec\"]",
+        "label": "未归档 SPEC 不会因 SSE 重载而误入已归档视图"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "kind": "web"
+  }
+]

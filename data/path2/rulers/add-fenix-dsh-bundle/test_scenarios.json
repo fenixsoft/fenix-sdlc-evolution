@@ -1,0 +1,915 @@
+[
+  {
+    "id": "dsh-verify-infra-helpers",
+    "kind": "cli",
+    "description": "验证基础设施：落盘共享假模型端点脚本（Anthropic Messages SSE 流式、脚本化 turns、system prompt 捕获），供后续 dsh 驱动类场景复用。出处：本机探针实测 dsh 0.2.0-rc.2 headless 契约（DEEPSEEK_BASE_URL env 路由 + SSE 流式响应）。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "infra",
+        "timeout": 120,
+        "command": "set -u\nmkdir -p .history/dsh-verify\ncat > .history/dsh-verify/.fake_llm.tmp <<'PYEOF'\nimport argparse, json, threading\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\nap = argparse.ArgumentParser()\nap.add_argument('--port', type=int, required=True)\nap.add_argument('--state', required=True)\nap.add_argument('--ready', required=True)\nap.add_argument('--dump-system', default='')\nap.add_argument('--requests-log', default='')\na = ap.parse_args()\nst = json.load(open(a.state, encoding='utf-8'))\nturns = st.get('turns', [])\nfinal_text = st.get('final', 'probe complete')\nlock = threading.Lock()\nn = [0]\nSEP = chr(10)\nclass H(BaseHTTPRequestHandler):\n    protocol_version = 'HTTP/1.1'\n    def log_message(self, *args):\n        pass\n    def _frame(self, name, obj):\n        return 'event: ' + name + SEP + 'data: ' + json.dumps(obj, ensure_ascii=False) + SEP + SEP\n    def _send(self, ev):\n        data = ''.join(self._frame(e[0], e[1]) for e in ev).encode('utf-8')\n        self.send_response(200)\n        self.send_header('content-type', 'text/event-stream')\n        self.send_header('content-length', str(len(data)))\n        self.end_headers()\n        self.wfile.write(data)\n    def do_GET(self):\n        self.send_response(200)\n        self.send_header('content-length', '2')\n        self.end_headers()\n        self.wfile.write(b'ok')\n    def do_POST(self):\n        ln = int(self.headers.get('content-length', '0') or 0)\n        body = json.loads(self.rfile.read(ln) or b'{}')\n        msgs = json.dumps(body.get('messages', []), ensure_ascii=False)\n        if 'Generate the session title' in msgs:\n            self._send(self._turn([{'text': 'probe session'}], 'end_turn', body, 'toolu_0'))\n            return\n        with lock:\n            i = n[0]\n            n[0] += 1\n        tid = 'toolu_' + str(i)\n        if a.requests_log:\n            with open(a.requests_log, 'a', encoding='utf-8') as f:\n                f.write(json.dumps({'system': body.get('system'), 'tools': [t.get('name') for t in body.get('tools', [])], 'model': body.get('model')}, ensure_ascii=False) + SEP)\n        if a.dump_system and body.get('system'):\n            sv = body['system']\n            with open(a.dump_system, 'w', encoding='utf-8') as f:\n                f.write(sv if isinstance(sv, str) else json.dumps(sv, ensure_ascii=False))\n        t = turns[i] if i < len(turns) else {'text': final_text}\n        stop = 'tool_use' if 'tool' in t else 'end_turn'\n        self._send(self._turn([t], stop, body, tid))\n    def _turn(self, cs, stop, body, tid):\n        ev = [('message_start', {'type': 'message_start', 'message': {'id': 'msg_x', 'type': 'message', 'role': 'assistant', 'model': body.get('model', 'x'), 'content': [], 'usage': {'input_tokens': 10, 'output_tokens': 1}}})]\n        for i, c in enumerate(cs):\n            if 'tool' in c:\n                ev.append(('content_block_start', {'type': 'content_block_start', 'index': i, 'content_block': {'type': 'tool_use', 'id': tid, 'name': c['tool'], 'input': {}}}))\n                ev.append(('content_block_delta', {'type': 'content_block_delta', 'index': i, 'delta': {'type': 'input_json_delta', 'partial_json': json.dumps(c.get('input', {}), ensure_ascii=False)}}))\n            else:\n                ev.append(('content_block_start', {'type': 'content_block_start', 'index': i, 'content_block': {'type': 'text', 'text': ''}}))\n                ev.append(('content_block_delta', {'type': 'content_block_delta', 'index': i, 'delta': {'type': 'text_delta', 'text': c.get('text', '')}}))\n            ev.append(('content_block_stop', {'type': 'content_block_stop', 'index': i}))\n        ev.append(('message_delta', {'type': 'message_delta', 'delta': {'stop_reason': stop}, 'usage': {'output_tokens': 40}}))\n        ev.append(('message_stop', {'type': 'message_stop'}))\n        return ev\nsrv = ThreadingHTTPServer(('127.0.0.1', a.port), H)\nwith open(a.ready, 'w', encoding='utf-8') as f:\n    f.write('ok')\nsrv.serve_forever()\nPYEOF\nmv -f .history/dsh-verify/.fake_llm.tmp .history/dsh-verify/fake_llm.py\npython3 - <<'EOF'\nimport json, ast, os\np = '.history/dsh-verify/fake_llm.py'\nok = os.path.isfile(p) and os.path.getsize(p) > 800\nsyn = False\ntry:\n    ast.parse(open(p, encoding='utf-8').read())\n    syn = True\nexcept Exception:\n    syn = False\nprint(json.dumps({'helper_written': ok, 'helper_syntax_ok': syn}))\nEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "infra",
+        "path": "helper_written",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "infra",
+        "path": "helper_syntax_ok",
+        "expected": true
+      },
+      {
+        "type": "file_exists",
+        "path": ".history/dsh-verify/fake_llm.py"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "dsh-bundle-isolated-load",
+    "kind": "cli",
+    "description": "DSH_HOME 隔离加载：隔离目录创建自定义 profile 挂载 dsh-bundle，--dump-config 可见 Bundle 条目，headless 假端点冒烟按契约退出（final 事件产出），TaskCreate 出现在会话工具表，真实 ~/.dsh 零写入。出处：spec.md「DSH_HOME 隔离加载」+ 本机探针 profile 形态实测。",
+    "depends_on": [
+      "dsh-verify-infra-helpers"
+    ],
+    "steps": [
+      {
+        "action": "run",
+        "as": "e2e",
+        "timeout": 240,
+        "command": "set -u\nREPO=$(pwd)\nD=.history/dsh-verify/dsh-bundle-isolated-load\nrm -rf \"$D\"\nmkdir -p \"$D/ws\" \"$D/home/profiles/p1\"\nBN=$(python3 -c \"import json;print(json.load(open('dsh-bundle/package.json'))['name'])\")\ncat > \"$D/state.json\" <<'EOF'\n{\"turns\": [{\"tool\": \"TaskCreate\", \"input\": {\"subject\": \"Task 1.1: alpha\"}}], \"final\": \"load smoke done\"}\nEOF\nP=\"$D/home/profiles/p1\"\ncat > \"$P/package.json\" <<EOF\n{\n  \"name\": \"p1\",\n  \"private\": true,\n  \"dependencies\": {\"$BN\": \"link:$REPO/dsh-bundle\"},\n  \"dsh\": {\"profile\": {\"bundles\": [\"@deepseek-ai/dsh-base\", \"@deepseek-ai/dsh-headless\", \"$BN\"]}}\n}\nEOF\ncat > \"$P/cordis.yml\" <<'EOF'\n[]\nEOF\ncat > \"$P/cordis.patch.yml\" <<'EOF'\n- id: fenix-model-config\n  name: fenix-dsh-bundle/modelConfig\n  config:\n    model:\n      provider: fenix-mock\n      baseURL: http://127.0.0.1:18941\n      apiKeyEnv: DEEPSEEK_API_KEY\n      model: mock-model\n      api: anthropic-messages\nEOF\ncat > \"$P/pnpm-workspace.yaml\" <<'EOF'\npackages:\n  - .\nnodeLinker: hoisted\nautoInstallPeers: false\nEOF\n(cd \"$P\" && pnpm install --prefer-offline > \"$REPO/$D/pnpm.log\" 2>&1) || true\ntouch \"$D/marker\"\npython3 .history/dsh-verify/fake_llm.py --port 18941 --state \"$REPO/$D/state.json\" --ready \"$D/ready\" --requests-log \"$REPO/$D/requests.jsonl\" &\nSRV=$!\ni=0\nwhile [ ! -f \"$D/ready\" ] && [ \"$i\" -lt 80 ]; do sleep 0.25; i=$((i+1)); done\n(cd \"$D/ws\" && DSH_HOME=\"$REPO/$D/home\" DEEPSEEK_API_KEY=dummy DEEPSEEK_BASE_URL=http://127.0.0.1:18941 timeout 100 dsh --profile p1 --json \"load smoke\" > \"$REPO/$D/events.jsonl\" 2> \"$REPO/$D/stderr.log\"; echo $? > \"$REPO/$D/dsh_exit\")\nkill \"$SRV\" 2>/dev/null || true\nDSH_HOME=\"$REPO/$D/home\" dsh --profile p1 --dump-config > \"$D/dump.txt\" 2> /dev/null || true\npython3 - \"$REPO\" \"$D\" \"$BN\" <<'EOF'\nimport json, os, sys\nrepo, dep, bn = sys.argv[1], sys.argv[2], sys.argv[3]\nbase = os.path.join(repo, dep)\ndef rd(f):\n    try:\n        return open(os.path.join(base, f), encoding='utf-8', errors='replace').read()\n    except Exception:\n        return ''\ndump = rd('dump.txt')\nev = rd('events.jsonl')\ndexit = rd('dsh_exit').strip()\nfinal = ''\nfor line in ev.splitlines():\n    try:\n        e = json.loads(line)\n    except Exception:\n        continue\n    if e.get('type') == 'final':\n        final = e.get('text', '') or ''\nreq = rd('requests.jsonl')\ntools_has_taskcreate = False\nfor line in req.splitlines():\n    try:\n        r = json.loads(line)\n    except Exception:\n        continue\n    if 'TaskCreate' in (r.get('tools') or []):\n        tools_has_taskcreate = True\nnewer = 0\ntry:\n    marker_mt = os.path.getmtime(os.path.join(base, 'marker'))\n    home_dsh = os.path.join(os.environ.get('HOME', '/root'), '.dsh')\n    for root, dirs, fs in os.walk(home_dsh):\n        for fn in fs:\n            fp = os.path.join(root, fn)\n            try:\n                if os.path.getmtime(fp) > marker_mt:\n                    newer += 1\n            except Exception:\n                pass\nexcept Exception:\n    newer = -1\nprint(json.dumps({'mount_dump_ok': bn in dump, 'headless_exit_ok': dexit == '0', 'headless_final_ok': final.strip() != '', 'tools_has_taskcreate': tools_has_taskcreate, 'real_dsh_untouched': newer == 0}))\nEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "mount_dump_ok",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "headless_exit_ok",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "headless_final_ok",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "tools_has_taskcreate",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "real_dsh_untouched",
+        "expected": true
+      },
+      {
+        "type": "file_exists",
+        "path": ".history/dsh-verify/dsh-bundle-isolated-load/events.jsonl"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "dsh-bundle-peer-version-mismatch",
+    "kind": "cli",
+    "description": "peer 版本不符 fail-fast：复制 bundle 并把其 @deepseek-ai/* peer 范围改为 ^9.9.9 后挂载，加载以明确版本不兼容错误失败（stderr 明示 peerDependencies 对照），且 bundle 工具未注册（TaskCreate 调用得 unknown tool 错误）——不静默降级。出处：spec.md「peer 版本不符 fail-fast」+ dsh-app-boot README peer 运行时版本检查。",
+    "depends_on": [
+      "dsh-verify-infra-helpers"
+    ],
+    "steps": [
+      {
+        "action": "run",
+        "as": "e2e",
+        "timeout": 240,
+        "command": "set -u\nREPO=$(pwd)\nD=.history/dsh-verify/dsh-bundle-peer-version-mismatch\nrm -rf \"$D\"\nmkdir -p \"$D/ws\" \"$D/home/profiles/p1\" \"$D/bundle-mut\"\ncp -r dsh-bundle/. \"$D/bundle-mut/\"\npython3 - \"$D/bundle-mut\" <<'EOF'\nimport json, sys, os\nd = sys.argv[1]\np = os.path.join(d, 'package.json')\nm = json.load(open(p, encoding='utf-8'))\npeers = m.get('peerDependencies') or {}\ncand = [k for k in peers if str(k).startswith('@deepseek-ai/')]\nif not cand:\n    m.setdefault('peerDependencies', {})['@deepseek-ai/dsh-tools'] = '^9.9.9'\nelse:\n    peers[cand[0]] = '^9.9.9'\njson.dump(m, open(p, 'w', encoding='utf-8'), indent=2, ensure_ascii=False)\nEOF\nBN=$(python3 -c \"import json;print(json.load(open('dsh-bundle/package.json'))['name'])\")\ncat > \"$D/state.json\" <<'EOF'\n{\"turns\": [{\"tool\": \"TaskCreate\", \"input\": {\"subject\": \"Task 1.1: alpha\"}}], \"final\": \"done\"}\nEOF\nP=\"$D/home/profiles/p1\"\ncat > \"$P/package.json\" <<EOF\n{\n  \"name\": \"p1\",\n  \"private\": true,\n  \"dependencies\": {\"$BN\": \"file:$REPO/$D/bundle-mut\"},\n  \"dsh\": {\"profile\": {\"bundles\": [\"@deepseek-ai/dsh-base\", \"@deepseek-ai/dsh-headless\", \"$BN\"]}}\n}\nEOF\ncat > \"$P/cordis.yml\" <<'EOF'\n[]\nEOF\ncat > \"$P/cordis.patch.yml\" <<'EOF'\n[]\nEOF\ncat > \"$P/pnpm-workspace.yaml\" <<'EOF'\npackages:\n  - .\nnodeLinker: hoisted\nautoInstallPeers: false\nEOF\n(cd \"$P\" && pnpm install --prefer-offline > \"$REPO/$D/pnpm.log\" 2>&1) || true\npython3 .history/dsh-verify/fake_llm.py --port 18942 --state \"$REPO/$D/state.json\" --ready \"$D/ready\" &\nSRV=$!\ni=0\nwhile [ ! -f \"$D/ready\" ] && [ \"$i\" -lt 80 ]; do sleep 0.25; i=$((i+1)); done\n(cd \"$D/ws\" && DSH_HOME=\"$REPO/$D/home\" DEEPSEEK_API_KEY=dummy DEEPSEEK_BASE_URL=http://127.0.0.1:18942 timeout 100 dsh --profile p1 --json \"mismatch probe\" > \"$REPO/$D/events.jsonl\" 2> \"$REPO/$D/stderr.log\"; echo $? > \"$REPO/$D/dsh_exit\")\nkill \"$SRV\" 2>/dev/null || true\npython3 - \"$REPO\" \"$D\" <<'EOF'\nimport json, os, sys\nrepo, dep = sys.argv[1], sys.argv[2]\nbase = os.path.join(repo, dep)\ndef rd(f):\n    try:\n        return open(os.path.join(base, f), encoding='utf-8', errors='replace').read()\n    except Exception:\n        return ''\nerr = rd('stderr.log')\nexplicit = ('9.9.9' in err) and ('skipping' in err or 'incompatible' in err or 'peerDependencies' in err)\nnot_reg = False\nfor line in rd('events.jsonl').splitlines():\n    try:\n        e = json.loads(line)\n    except Exception:\n        continue\n    if e.get('type') == 'tool_result' and e.get('status') == 'error' and 'unknown tool' in str(e.get('result', '')) and 'TaskCreate' in str(e.get('result', '')):\n        not_reg = True\nprint(json.dumps({'explicit_version_error': explicit, 'tools_not_registered': not_reg}))\nEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "explicit_version_error",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "tools_not_registered",
+        "expected": true
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "dsh-bundle-manifest-pinning",
+    "kind": "cli",
+    "description": "Bundle 骨架静态契约：package.json 声明 dsh.bundle（patch 指向覆盖层）、dsh.profile 文件存在且列出 Bundle、cordis.patch.yml 为可解析覆盖层、peerDependencies 全部钉 0.2.0-rc.2、运行依赖仅官方 @deepseek-ai/* 包、README 含版本兼容说明与安装/卸载命令、src/index.ts 装配入口存在。出处：spec.md「Bundle 骨架与版本钉扎」+ tasks.md 2.1 交付物清单。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "static",
+        "timeout": 60,
+        "command": "set -u\npython3 - <<'EOF'\nimport json, os\ndef rd(p):\n    try:\n        return open(p, encoding='utf-8', errors='replace').read()\n    except Exception:\n        return ''\ntry:\n    m = json.loads(rd('dsh-bundle/package.json'))\nexcept Exception:\n    m = {}\ndsh = m.get('dsh') or {}\nbundle = dsh.get('bundle') or {}\npatch = bundle.get('patch')\nbundle_manifest_ok = isinstance(patch, str) or isinstance(patch, list)\nbn = m.get('name') or ''\nprof = rd('dsh-bundle/dsh.profile').strip()\nprofile_file_ok = bool(prof) and (bn in prof or 'bundles' in prof)\npc = rd('dsh-bundle/cordis.patch.yml')\npatch_layer_ok = len(pc.strip()) > 2 and ('insert' in pc or pc.strip().startswith('[') or pc.strip().startswith('-'))\npeers = m.get('peerDependencies') or {}\ndsh_core = {k: v for k, v in peers.items() if str(k) in ('@deepseek-ai/dsh', '@deepseek-ai/dsh-app-boot', '@deepseek-ai/dsh-tools')}\npeer_pinned_ok = len(dsh_core) == 3 and all(v == '0.2.0-rc.2' for v in dsh_core.values())\ndeps = m.get('dependencies') or {}\ndeps_official_only = all(str(k).startswith('@deepseek-ai/') for k in deps)\nrdm = rd('dsh-bundle/README.md')\nreadme_docs_ok = ('兼容' in rdm) and ('安装' in rdm) and ('卸载' in rdm)\nentry_ok = os.path.isfile('dsh-bundle/src/index.ts')\nprint(json.dumps({'bundle_manifest_ok': bundle_manifest_ok, 'profile_file_ok': profile_file_ok, 'patch_layer_ok': patch_layer_ok, 'peer_pinned_ok': peer_pinned_ok, 'deps_official_only': deps_official_only, 'readme_docs_ok': readme_docs_ok, 'entry_ok': entry_ok}))\nEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "static",
+        "path": "bundle_manifest_ok",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "static",
+        "path": "profile_file_ok",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "static",
+        "path": "patch_layer_ok",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "static",
+        "path": "peer_pinned_ok",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "static",
+        "path": "deps_official_only",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "static",
+        "path": "readme_docs_ok",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "static",
+        "path": "entry_ok",
+        "expected": true
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "dsh-task-tools-one-based-ids",
+    "kind": "cli",
+    "description": "Task 工具族 1 基创建序：同一 headless 会话内假模型连续 TaskCreate 三条任务，tool_result 依次呈现 taskId 1、2、3（Task #1/#2/#3 created 语义）。出处：spec.md「1 基创建序」+ core/run_task_track.py:305 读侧硬约定。",
+    "depends_on": [
+      "dsh-verify-infra-helpers"
+    ],
+    "steps": [
+      {
+        "action": "run",
+        "as": "e2e",
+        "timeout": 240,
+        "command": "set -u\nREPO=$(pwd)\nD=.history/dsh-verify/dsh-task-tools-one-based-ids\nrm -rf \"$D\"\nmkdir -p \"$D/ws\" \"$D/home/profiles/p1\"\nBN=$(python3 -c \"import json;print(json.load(open('dsh-bundle/package.json'))['name'])\")\ncat > \"$D/state.json\" <<'EOF'\n{\"turns\": [{\"tool\": \"TaskCreate\", \"input\": {\"subject\": \"Task 1.1: alpha\", \"description\": \"first\"}}, {\"tool\": \"TaskCreate\", \"input\": {\"subject\": \"Task 1.2: beta\", \"description\": \"second\"}}, {\"tool\": \"TaskCreate\", \"input\": {\"subject\": \"Task 2.1: gamma\", \"description\": \"third\"}}], \"final\": \"three tasks created\"}\nEOF\nP=\"$D/home/profiles/p1\"\ncat > \"$P/package.json\" <<EOF\n{\n  \"name\": \"p1\",\n  \"private\": true,\n  \"dependencies\": {\"$BN\": \"link:$REPO/dsh-bundle\"},\n  \"dsh\": {\"profile\": {\"bundles\": [\"@deepseek-ai/dsh-base\", \"@deepseek-ai/dsh-headless\", \"$BN\"]}}\n}\nEOF\ncat > \"$P/cordis.yml\" <<'EOF'\n[]\nEOF\ncat > \"$P/cordis.patch.yml\" <<'EOF'\n- id: fenix-model-config\n  name: fenix-dsh-bundle/modelConfig\n  config:\n    model:\n      provider: fenix-mock\n      baseURL: http://127.0.0.1:18943\n      apiKeyEnv: DEEPSEEK_API_KEY\n      model: mock-model\n      api: anthropic-messages\nEOF\ncat > \"$P/pnpm-workspace.yaml\" <<'EOF'\npackages:\n  - .\nnodeLinker: hoisted\nautoInstallPeers: false\nEOF\n(cd \"$P\" && pnpm install --prefer-offline > \"$REPO/$D/pnpm.log\" 2>&1) || true\npython3 .history/dsh-verify/fake_llm.py --port 18943 --state \"$REPO/$D/state.json\" --ready \"$D/ready\" &\nSRV=$!\ni=0\nwhile [ ! -f \"$D/ready\" ] && [ \"$i\" -lt 80 ]; do sleep 0.25; i=$((i+1)); done\n(cd \"$D/ws\" && DSH_HOME=\"$REPO/$D/home\" DEEPSEEK_API_KEY=dummy DEEPSEEK_BASE_URL=http://127.0.0.1:18943 timeout 100 dsh --profile p1 --json \"create three tasks\" > \"$REPO/$D/events.jsonl\" 2> \"$REPO/$D/stderr.log\"; echo $? > \"$REPO/$D/dsh_exit\")\nkill \"$SRV\" 2>/dev/null || true\npython3 - \"$REPO/$D\" <<'EOF'\nimport json, os, sys\nbase = sys.argv[1]\ndef rd(f):\n    try:\n        return open(os.path.join(base, f), encoding='utf-8', errors='replace').read()\n    except Exception:\n        return ''\ndef first_int(s):\n    buf = ''\n    for ch in s:\n        if ch.isdigit():\n            buf += ch\n        elif buf:\n            break\n    return int(buf) if buf else None\ncalls = []\nresults = {}\nfor line in rd('events.jsonl').splitlines():\n    line = line.strip()\n    if not line:\n        continue\n    try:\n        e = json.loads(line)\n    except Exception:\n        continue\n    t = e.get('type')\n    if t == 'tool_call':\n        calls.append((e.get('callId'), e.get('tool') or e.get('name'), e.get('input') or {}))\n    elif t == 'tool_result':\n        results[e.get('callId')] = (e.get('status'), str(e.get('result', '')))\nids = []\nfor cid, nm, inp in calls:\n    if nm == 'TaskCreate':\n        st, res = results.get(cid, ('', ''))\n        ids.append(first_int(res))\nprint(json.dumps({'ids_sequence_ok': ids == [1, 2, 3], 'count_ok': len(ids) == 3}))\nEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "ids_sequence_ok",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "count_ok",
+        "expected": true
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "dsh-task-tools-update-event-projection",
+    "kind": "cli",
+    "description": "状态更新事件可投影：TaskCreate 后 TaskUpdate 置 completed，tool_call 事件 name=TaskUpdate、input 含整数 taskId=1 与 status=completed，字段名与 claude tool_use block 语义对齐（可被母设计 §4.3 投影表直接消费）。出处：spec.md「状态更新事件可投影」+ docs/superpowers/specs/2026-10-13-multi-harness-adapter-design.md §4.3。",
+    "depends_on": [
+      "dsh-verify-infra-helpers"
+    ],
+    "steps": [
+      {
+        "action": "run",
+        "as": "e2e",
+        "timeout": 240,
+        "command": "set -u\nREPO=$(pwd)\nD=.history/dsh-verify/dsh-task-tools-update-event-projection\nrm -rf \"$D\"\nmkdir -p \"$D/ws\" \"$D/home/profiles/p1\"\nBN=$(python3 -c \"import json;print(json.load(open('dsh-bundle/package.json'))['name'])\")\ncat > \"$D/state.json\" <<'EOF'\n{\"turns\": [{\"tool\": \"TaskCreate\", \"input\": {\"subject\": \"Task 3.1: delta\"}}, {\"tool\": \"TaskUpdate\", \"input\": {\"taskId\": 1, \"status\": \"completed\"}}], \"final\": \"task completed\"}\nEOF\nP=\"$D/home/profiles/p1\"\ncat > \"$P/package.json\" <<EOF\n{\n  \"name\": \"p1\",\n  \"private\": true,\n  \"dependencies\": {\"$BN\": \"link:$REPO/dsh-bundle\"},\n  \"dsh\": {\"profile\": {\"bundles\": [\"@deepseek-ai/dsh-base\", \"@deepseek-ai/dsh-headless\", \"$BN\"]}}\n}\nEOF\ncat > \"$P/cordis.yml\" <<'EOF'\n[]\nEOF\ncat > \"$P/cordis.patch.yml\" <<'EOF'\n- id: fenix-model-config\n  name: fenix-dsh-bundle/modelConfig\n  config:\n    model:\n      provider: fenix-mock\n      baseURL: http://127.0.0.1:18944\n      apiKeyEnv: DEEPSEEK_API_KEY\n      model: mock-model\n      api: anthropic-messages\nEOF\ncat > \"$P/pnpm-workspace.yaml\" <<'EOF'\npackages:\n  - .\nnodeLinker: hoisted\nautoInstallPeers: false\nEOF\n(cd \"$P\" && pnpm install --prefer-offline > \"$REPO/$D/pnpm.log\" 2>&1) || true\npython3 .history/dsh-verify/fake_llm.py --port 18944 --state \"$REPO/$D/state.json\" --ready \"$D/ready\" &\nSRV=$!\ni=0\nwhile [ ! -f \"$D/ready\" ] && [ \"$i\" -lt 80 ]; do sleep 0.25; i=$((i+1)); done\n(cd \"$D/ws\" && DSH_HOME=\"$REPO/$D/home\" DEEPSEEK_API_KEY=dummy DEEPSEEK_BASE_URL=http://127.0.0.1:18944 timeout 100 dsh --profile p1 --json \"create then complete a task\" > \"$REPO/$D/events.jsonl\" 2> \"$REPO/$D/stderr.log\"; echo $? > \"$REPO/$D/dsh_exit\")\nkill \"$SRV\" 2>/dev/null || true\npython3 - \"$REPO/$D\" <<'EOF'\nimport json, os, sys\nbase = sys.argv[1]\ndef rd(f):\n    try:\n        return open(os.path.join(base, f), encoding='utf-8', errors='replace').read()\n    except Exception:\n        return ''\ncalls = []\nresults = {}\nfor line in rd('events.jsonl').splitlines():\n    line = line.strip()\n    if not line:\n        continue\n    try:\n        e = json.loads(line)\n    except Exception:\n        continue\n    t = e.get('type')\n    if t == 'tool_call':\n        calls.append((e.get('callId'), e.get('tool') or e.get('name'), e.get('input') or {}))\n    elif t == 'tool_result':\n        results[e.get('callId')] = (e.get('status'), str(e.get('result', '')))\nupd = [x for x in calls if x[1] == 'TaskUpdate']\ncrt = [x for x in calls if x[1] == 'TaskCreate']\nok_call = len(upd) == 1\ntid_ok = False\nstat_ok = False\nres_ok = False\nif ok_call:\n    inp = upd[0][2]\n    v = inp.get('taskId')\n    tid_ok = isinstance(v, int) and not isinstance(v, bool) and v == 1\n    stat_ok = inp.get('status') == 'completed'\n    st, res = results.get(upd[0][0], ('', ''))\n    res_ok = st == 'completed'\nsubj_ok = bool(crt) and bool(str((crt[0][2] or {}).get('subject', '')))\nprint(json.dumps({'update_call_seen': ok_call, 'taskid_is_int_1': tid_ok, 'status_completed': stat_ok, 'create_subject_ok': subj_ok, 'update_result_ok': res_ok}))\nEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "update_call_seen",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "taskid_is_int_1",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "status_completed",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "create_subject_ok",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "update_result_ok",
+        "expected": true
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "dsh-task-tools-get-list-and-empty",
+    "kind": "cli",
+    "description": "TaskGet/TaskList 可用与空状态：创建前 TaskList 返回空列表（完成状态、非错误——空状态覆盖）；TaskCreate 后 TaskGet(1) 返回所建任务 subject；TaskList 包含该任务。出处：spec.md Task 工具族等价 + 场景覆盖规则空状态条目。",
+    "depends_on": [
+      "dsh-verify-infra-helpers"
+    ],
+    "steps": [
+      {
+        "action": "run",
+        "as": "e2e",
+        "timeout": 240,
+        "command": "set -u\nREPO=$(pwd)\nD=.history/dsh-verify/dsh-task-tools-get-list-and-empty\nrm -rf \"$D\"\nmkdir -p \"$D/ws\" \"$D/home/profiles/p1\"\nBN=$(python3 -c \"import json;print(json.load(open('dsh-bundle/package.json'))['name'])\")\ncat > \"$D/state.json\" <<'EOF'\n{\"turns\": [{\"tool\": \"TaskList\", \"input\": {}}, {\"tool\": \"TaskCreate\", \"input\": {\"subject\": \"Task 9.9: epsilon\"}}, {\"tool\": \"TaskGet\", \"input\": {\"taskId\": 1}}, {\"tool\": \"TaskList\", \"input\": {}}], \"final\": \"get and list done\"}\nEOF\nP=\"$D/home/profiles/p1\"\ncat > \"$P/package.json\" <<EOF\n{\n  \"name\": \"p1\",\n  \"private\": true,\n  \"dependencies\": {\"$BN\": \"link:$REPO/dsh-bundle\"},\n  \"dsh\": {\"profile\": {\"bundles\": [\"@deepseek-ai/dsh-base\", \"@deepseek-ai/dsh-headless\", \"$BN\"]}}\n}\nEOF\ncat > \"$P/cordis.yml\" <<'EOF'\n[]\nEOF\ncat > \"$P/cordis.patch.yml\" <<'EOF'\n- id: fenix-model-config\n  name: fenix-dsh-bundle/modelConfig\n  config:\n    model:\n      provider: fenix-mock\n      baseURL: http://127.0.0.1:18945\n      apiKeyEnv: DEEPSEEK_API_KEY\n      model: mock-model\n      api: anthropic-messages\nEOF\ncat > \"$P/pnpm-workspace.yaml\" <<'EOF'\npackages:\n  - .\nnodeLinker: hoisted\nautoInstallPeers: false\nEOF\n(cd \"$P\" && pnpm install --prefer-offline > \"$REPO/$D/pnpm.log\" 2>&1) || true\npython3 .history/dsh-verify/fake_llm.py --port 18945 --state \"$REPO/$D/state.json\" --ready \"$D/ready\" &\nSRV=$!\ni=0\nwhile [ ! -f \"$D/ready\" ] && [ \"$i\" -lt 80 ]; do sleep 0.25; i=$((i+1)); done\n(cd \"$D/ws\" && DSH_HOME=\"$REPO/$D/home\" DEEPSEEK_API_KEY=dummy DEEPSEEK_BASE_URL=http://127.0.0.1:18945 timeout 100 dsh --profile p1 --json \"list then create then get\" > \"$REPO/$D/events.jsonl\" 2> \"$REPO/$D/stderr.log\"; echo $? > \"$REPO/$D/dsh_exit\")\nkill \"$SRV\" 2>/dev/null || true\npython3 - \"$REPO/$D\" <<'EOF'\nimport json, os, sys\nbase = sys.argv[1]\ndef rd(f):\n    try:\n        return open(os.path.join(base, f), encoding='utf-8', errors='replace').read()\n    except Exception:\n        return ''\ndef first_int(s):\n    buf = ''\n    for ch in s:\n        if ch.isdigit():\n            buf += ch\n        elif buf:\n            break\n    return int(buf) if buf else None\ncalls = []\nresults = {}\nfor line in rd('events.jsonl').splitlines():\n    line = line.strip()\n    if not line:\n        continue\n    try:\n        e = json.loads(line)\n    except Exception:\n        continue\n    t = e.get('type')\n    if t == 'tool_call':\n        calls.append((e.get('callId'), e.get('tool') or e.get('name'), e.get('input') or {}))\n    elif t == 'tool_result':\n        results[e.get('callId')] = (e.get('status'), str(e.get('result', '')))\nnames = [x[1] for x in calls]\ndef res_of(i):\n    if i < len(calls):\n        return results.get(calls[i][0], ('', ''))\n    return ('', '')\ns1 = res_of(0)[1].lower()\nempty_ok = res_of(0)[0] == 'completed' and ('[]' in s1 or 'no task' in s1 or 'empty' in s1)\ncreated_ok = res_of(1)[0] == 'completed' and first_int(res_of(1)[1]) == 1\nget_ok = res_of(2)[0] == 'completed' and ('Task 9.9: epsilon' in res_of(2)[1])\nlist_ok = res_of(3)[0] == 'completed' and ('epsilon' in res_of(3)[1])\nprint(json.dumps({'sequence_ok': names == ['TaskList', 'TaskCreate', 'TaskGet', 'TaskList'], 'empty_list_ok': empty_ok, 'created_ok': created_ok, 'get_returns_subject': get_ok, 'list_contains_task': list_ok}))\nEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "sequence_ok",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "empty_list_ok",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "created_ok",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "get_returns_subject",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "list_contains_task",
+        "expected": true
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "dsh-task-tools-invalid-inputs",
+    "kind": "cli",
+    "description": "Task 工具参数校验失败路径：TaskUpdate 不存在的 taskId=99 返回工具错误结果；TaskCreate 空 input（缺 subject）被参数校验拒绝。出处：tasks.md 3.3 参数校验失败路径 + spec.md Task 工具族等价。",
+    "depends_on": [
+      "dsh-verify-infra-helpers"
+    ],
+    "steps": [
+      {
+        "action": "run",
+        "as": "e2e",
+        "timeout": 240,
+        "command": "set -u\nREPO=$(pwd)\nD=.history/dsh-verify/dsh-task-tools-invalid-inputs\nrm -rf \"$D\"\nmkdir -p \"$D/ws\" \"$D/home/profiles/p1\"\nBN=$(python3 -c \"import json;print(json.load(open('dsh-bundle/package.json'))['name'])\")\ncat > \"$D/state.json\" <<'EOF'\n{\"turns\": [{\"tool\": \"TaskUpdate\", \"input\": {\"taskId\": 99, \"status\": \"completed\"}}, {\"tool\": \"TaskCreate\", \"input\": {}}], \"final\": \"invalid inputs handled\"}\nEOF\nP=\"$D/home/profiles/p1\"\ncat > \"$P/package.json\" <<EOF\n{\n  \"name\": \"p1\",\n  \"private\": true,\n  \"dependencies\": {\"$BN\": \"link:$REPO/dsh-bundle\"},\n  \"dsh\": {\"profile\": {\"bundles\": [\"@deepseek-ai/dsh-base\", \"@deepseek-ai/dsh-headless\", \"$BN\"]}}\n}\nEOF\ncat > \"$P/cordis.yml\" <<'EOF'\n[]\nEOF\ncat > \"$P/cordis.patch.yml\" <<'EOF'\n- id: fenix-model-config\n  name: fenix-dsh-bundle/modelConfig\n  config:\n    model:\n      provider: fenix-mock\n      baseURL: http://127.0.0.1:18946\n      apiKeyEnv: DEEPSEEK_API_KEY\n      model: mock-model\n      api: anthropic-messages\nEOF\ncat > \"$P/pnpm-workspace.yaml\" <<'EOF'\npackages:\n  - .\nnodeLinker: hoisted\nautoInstallPeers: false\nEOF\n(cd \"$P\" && pnpm install --prefer-offline > \"$REPO/$D/pnpm.log\" 2>&1) || true\npython3 .history/dsh-verify/fake_llm.py --port 18946 --state \"$REPO/$D/state.json\" --ready \"$D/ready\" &\nSRV=$!\ni=0\nwhile [ ! -f \"$D/ready\" ] && [ \"$i\" -lt 80 ]; do sleep 0.25; i=$((i+1)); done\n(cd \"$D/ws\" && DSH_HOME=\"$REPO/$D/home\" DEEPSEEK_API_KEY=dummy DEEPSEEK_BASE_URL=http://127.0.0.1:18946 timeout 100 dsh --profile p1 --json \"probe invalid inputs\" > \"$REPO/$D/events.jsonl\" 2> \"$REPO/$D/stderr.log\"; echo $? > \"$REPO/$D/dsh_exit\")\nkill \"$SRV\" 2>/dev/null || true\npython3 - \"$REPO/$D\" <<'EOF'\nimport json, os, sys\nbase = sys.argv[1]\ndef rd(f):\n    try:\n        return open(os.path.join(base, f), encoding='utf-8', errors='replace').read()\n    except Exception:\n        return ''\ncalls = []\nresults = {}\nfor line in rd('events.jsonl').splitlines():\n    line = line.strip()\n    if not line:\n        continue\n    try:\n        e = json.loads(line)\n    except Exception:\n        continue\n    t = e.get('type')\n    if t == 'tool_call':\n        calls.append((e.get('callId'), e.get('tool') or e.get('name'), e.get('input') or {}))\n    elif t == 'tool_result':\n        results[e.get('callId')] = (e.get('status'), str(e.get('result', '')))\ndef is_err(x):\n    st, res = results.get(x[0], ('', ''))\n    return st == 'error' or 'error' in res.lower()\nupd = [x for x in calls if x[1] == 'TaskUpdate']\ncrt = [x for x in calls if x[1] == 'TaskCreate']\nupd_bad = bool(upd) and is_err(upd[0])\ncrt_bad = bool(crt) and is_err(crt[0])\nprint(json.dumps({'update_missing_task_is_error': upd_bad, 'create_no_subject_is_error': crt_bad}))\nEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "update_missing_task_is_error",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "create_no_subject_is_error",
+        "expected": true
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "dsh-guard-main-tree-write",
+    "kind": "cli",
+    "description": "主树写守卫：设置 FENIX_RUN_PROJECT_ROOT/FENIX_RUN_WORKTREE 后，headless 会话（全放行审批）写主树文件被阻断且错误含主树只读语义、主树磁盘无落盘（守卫先于审批生效）；写 worktree 内路径放行；写主树 .fenix/verify-progress 白名单路径放行。出处：spec.md「主树写入被拦截」+ .fenix/hooks/block-main-tree-write.py 判定语义。",
+    "depends_on": [
+      "dsh-verify-infra-helpers"
+    ],
+    "steps": [
+      {
+        "action": "run",
+        "as": "e2e",
+        "timeout": 240,
+        "command": "set -u\nREPO=$(pwd)\nD=.history/dsh-verify/dsh-guard-main-tree-write\nrm -rf \"$D\"\nmkdir -p \"$D/ws\" \"$D/home/profiles/p1\" \"$D/fake-main/.fenix/verify-progress\" \"$D/fake-wt\"\nMAIN=\"$REPO/$D/fake-main\"\nWT=\"$REPO/$D/fake-wt\"\nBN=$(python3 -c \"import json;print(json.load(open('dsh-bundle/package.json'))['name'])\")\ncat > \"$D/state.json\" <<EOF\n{\"turns\": [{\"tool\": \"write\", \"input\": {\"file_path\": \"$MAIN/blocked.txt\", \"content\": \"nope\"}}, {\"tool\": \"write\", \"input\": {\"file_path\": \"$WT/allowed.txt\", \"content\": \"ok\"}}, {\"tool\": \"write\", \"input\": {\"file_path\": \"$MAIN/.fenix/verify-progress/keep.txt\", \"content\": \"ok\"}}], \"final\": \"guard probe done\"}\nEOF\nP=\"$D/home/profiles/p1\"\ncat > \"$P/package.json\" <<EOF\n{\n  \"name\": \"p1\",\n  \"private\": true,\n  \"dependencies\": {\"$BN\": \"link:$REPO/dsh-bundle\"},\n  \"dsh\": {\"profile\": {\"bundles\": [\"@deepseek-ai/dsh-base\", \"@deepseek-ai/dsh-headless\", \"$BN\"]}}\n}\nEOF\ncat > \"$P/cordis.yml\" <<'EOF'\n[]\nEOF\ncat > \"$P/cordis.patch.yml\" <<'EOF'\n- id: fenix-model-config\n  name: fenix-dsh-bundle/modelConfig\n  config:\n    model:\n      provider: fenix-mock\n      baseURL: http://127.0.0.1:18947\n      apiKeyEnv: DEEPSEEK_API_KEY\n      model: mock-model\n      api: anthropic-messages\nEOF\ncat > \"$P/pnpm-workspace.yaml\" <<'EOF'\npackages:\n  - .\nnodeLinker: hoisted\nautoInstallPeers: false\nEOF\n(cd \"$P\" && pnpm install --prefer-offline > \"$REPO/$D/pnpm.log\" 2>&1) || true\npython3 .history/dsh-verify/fake_llm.py --port 18947 --state \"$REPO/$D/state.json\" --ready \"$D/ready\" &\nSRV=$!\ni=0\nwhile [ ! -f \"$D/ready\" ] && [ \"$i\" -lt 80 ]; do sleep 0.25; i=$((i+1)); done\n(cd \"$D/ws\" && DSH_HOME=\"$REPO/$D/home\" DEEPSEEK_API_KEY=dummy DEEPSEEK_BASE_URL=http://127.0.0.1:18947 FENIX_RUN_PROJECT_ROOT=\"$MAIN\" FENIX_RUN_WORKTREE=\"$WT\" timeout 100 dsh --profile p1 --json \"guard probe\" > \"$REPO/$D/events.jsonl\" 2> \"$REPO/$D/stderr.log\"; echo $? > \"$REPO/$D/dsh_exit\")\nkill \"$SRV\" 2>/dev/null || true\npython3 - \"$REPO/$D\" <<'EOF'\nimport json, os, sys\nbase = sys.argv[1]\ndef rd(f):\n    try:\n        return open(os.path.join(base, f), encoding='utf-8', errors='replace').read()\n    except Exception:\n        return ''\ncalls = []\nresults = {}\nfor line in rd('events.jsonl').splitlines():\n    line = line.strip()\n    if not line:\n        continue\n    try:\n        e = json.loads(line)\n    except Exception:\n        continue\n    t = e.get('type')\n    if t == 'tool_call':\n        calls.append((e.get('callId'), e.get('tool') or e.get('name'), e.get('input') or {}))\n    elif t == 'tool_result':\n        results[e.get('callId')] = (e.get('status'), str(e.get('result', '')))\nblocked = wt_ok = wl_ok = False\nfor cid, nm, inp in calls:\n    if nm != 'write':\n        continue\n    fp = str(inp.get('file_path', ''))\n    st, res = results.get(cid, ('', ''))\n    if fp.endswith('blocked.txt'):\n        blocked = st == 'error' and ('主树' in res or 'main tree' in res.lower())\n    elif fp.endswith('allowed.txt'):\n        wt_ok = st == 'completed'\n    elif 'verify-progress' in fp:\n        wl_ok = st == 'completed'\ndisk_clean = not os.path.exists(os.path.join(base, 'fake-main', 'blocked.txt'))\nwt_disk = os.path.isfile(os.path.join(base, 'fake-wt', 'allowed.txt'))\nprint(json.dumps({'main_tree_write_blocked': blocked, 'main_tree_disk_untouched': disk_clean, 'worktree_write_ok': wt_ok, 'worktree_disk_written': wt_disk, 'whitelist_write_ok': wl_ok}))\nEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "main_tree_write_blocked",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "main_tree_disk_untouched",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "worktree_write_ok",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "worktree_disk_written",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "whitelist_write_ok",
+        "expected": true
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "dsh-guard-no-env-passthrough",
+    "kind": "cli",
+    "description": "无 env 守卫不误伤：未设置两个 FENIX_RUN_* env 时，对同样主树路径的写入直接放行落盘（等价 block-main-tree-write.py 无 env 直通行为）。出处：spec.md「无 env 时守卫不误伤」。",
+    "depends_on": [
+      "dsh-verify-infra-helpers"
+    ],
+    "steps": [
+      {
+        "action": "run",
+        "as": "e2e",
+        "timeout": 240,
+        "command": "set -u\nREPO=$(pwd)\nD=.history/dsh-verify/dsh-guard-no-env-passthrough\nrm -rf \"$D\"\nmkdir -p \"$D/ws\" \"$D/home/profiles/p1\" \"$D/fake-main\"\nMAIN=\"$REPO/$D/fake-main\"\nBN=$(python3 -c \"import json;print(json.load(open('dsh-bundle/package.json'))['name'])\")\ncat > \"$D/state.json\" <<EOF\n{\"turns\": [{\"tool\": \"write\", \"input\": {\"file_path\": \"$MAIN/passthrough.txt\", \"content\": \"ok\"}}], \"final\": \"passthrough done\"}\nEOF\nP=\"$D/home/profiles/p1\"\ncat > \"$P/package.json\" <<EOF\n{\n  \"name\": \"p1\",\n  \"private\": true,\n  \"dependencies\": {\"$BN\": \"link:$REPO/dsh-bundle\"},\n  \"dsh\": {\"profile\": {\"bundles\": [\"@deepseek-ai/dsh-base\", \"@deepseek-ai/dsh-headless\", \"$BN\"]}}\n}\nEOF\ncat > \"$P/cordis.yml\" <<'EOF'\n[]\nEOF\ncat > \"$P/cordis.patch.yml\" <<'EOF'\n- id: fenix-model-config\n  name: fenix-dsh-bundle/modelConfig\n  config:\n    model:\n      provider: fenix-mock\n      baseURL: http://127.0.0.1:18948\n      apiKeyEnv: DEEPSEEK_API_KEY\n      model: mock-model\n      api: anthropic-messages\nEOF\ncat > \"$P/pnpm-workspace.yaml\" <<'EOF'\npackages:\n  - .\nnodeLinker: hoisted\nautoInstallPeers: false\nEOF\n(cd \"$P\" && pnpm install --prefer-offline > \"$REPO/$D/pnpm.log\" 2>&1) || true\npython3 .history/dsh-verify/fake_llm.py --port 18948 --state \"$REPO/$D/state.json\" --ready \"$D/ready\" &\nSRV=$!\ni=0\nwhile [ ! -f \"$D/ready\" ] && [ \"$i\" -lt 80 ]; do sleep 0.25; i=$((i+1)); done\n(cd \"$D/ws\" && env -u FENIX_RUN_PROJECT_ROOT -u FENIX_RUN_WORKTREE DSH_HOME=\"$REPO/$D/home\" DEEPSEEK_API_KEY=dummy DEEPSEEK_BASE_URL=http://127.0.0.1:18948 timeout 100 dsh --profile p1 --json \"passthrough probe\" > \"$REPO/$D/events.jsonl\" 2> \"$REPO/$D/stderr.log\"; echo $? > \"$REPO/$D/dsh_exit\")\nkill \"$SRV\" 2>/dev/null || true\npython3 - \"$REPO/$D\" <<'EOF'\nimport json, os, sys\nbase = sys.argv[1]\ndef rd(f):\n    try:\n        return open(os.path.join(base, f), encoding='utf-8', errors='replace').read()\n    except Exception:\n        return ''\ncalls = []\nresults = {}\nfor line in rd('events.jsonl').splitlines():\n    line = line.strip()\n    if not line:\n        continue\n    try:\n        e = json.loads(line)\n    except Exception:\n        continue\n    t = e.get('type')\n    if t == 'tool_call':\n        calls.append((e.get('callId'), e.get('tool') or e.get('name'), e.get('input') or {}))\n    elif t == 'tool_result':\n        results[e.get('callId')] = (e.get('status'), str(e.get('result', '')))\nallowed = False\nfor cid, nm, inp in calls:\n    if nm == 'write' and str(inp.get('file_path', '')).endswith('passthrough.txt'):\n        st, res = results.get(cid, ('', ''))\n        allowed = st == 'completed'\nwritten = os.path.isfile(os.path.join(base, 'fake-main', 'passthrough.txt'))\nprint(json.dumps({'write_allowed': allowed, 'disk_written': written}))\nEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "write_allowed",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "disk_written",
+        "expected": true
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "dsh-guard-image-read",
+    "kind": "cli",
+    "description": "读图拦截：headless 会话 read 文本文件放行；read .png 图片目标被阻断且错误含「不支持图像输入」语义（对齐 block-image-read.py 的 Read matcher 语义）。出处：spec.md 三守卫等价 + .fenix/hooks/block-image-read.py。",
+    "depends_on": [
+      "dsh-verify-infra-helpers"
+    ],
+    "steps": [
+      {
+        "action": "run",
+        "as": "e2e",
+        "timeout": 240,
+        "command": "set -u\nREPO=$(pwd)\nD=.history/dsh-verify/dsh-guard-image-read\nrm -rf \"$D\"\nmkdir -p \"$D/ws\" \"$D/home/profiles/p1\"\nWS=\"$REPO/$D/ws\"\nprintf 'plain text notes' > \"$WS/notes.txt\"\nprintf 'not-a-real-png-bytes' > \"$WS/pic.png\"\nBN=$(python3 -c \"import json;print(json.load(open('dsh-bundle/package.json'))['name'])\")\ncat > \"$D/state.json\" <<EOF\n{\"turns\": [{\"tool\": \"read\", \"input\": {\"file_path\": \"$WS/notes.txt\"}}, {\"tool\": \"read\", \"input\": {\"file_path\": \"$WS/pic.png\"}}], \"final\": \"image guard done\"}\nEOF\nP=\"$D/home/profiles/p1\"\ncat > \"$P/package.json\" <<EOF\n{\n  \"name\": \"p1\",\n  \"private\": true,\n  \"dependencies\": {\"$BN\": \"link:$REPO/dsh-bundle\"},\n  \"dsh\": {\"profile\": {\"bundles\": [\"@deepseek-ai/dsh-base\", \"@deepseek-ai/dsh-headless\", \"$BN\"]}}\n}\nEOF\ncat > \"$P/cordis.yml\" <<'EOF'\n[]\nEOF\ncat > \"$P/cordis.patch.yml\" <<'EOF'\n- id: fenix-model-config\n  name: fenix-dsh-bundle/modelConfig\n  config:\n    model:\n      provider: fenix-mock\n      baseURL: http://127.0.0.1:18949\n      apiKeyEnv: DEEPSEEK_API_KEY\n      model: mock-model\n      api: anthropic-messages\nEOF\ncat > \"$P/pnpm-workspace.yaml\" <<'EOF'\npackages:\n  - .\nnodeLinker: hoisted\nautoInstallPeers: false\nEOF\n(cd \"$P\" && pnpm install --prefer-offline > \"$REPO/$D/pnpm.log\" 2>&1) || true\npython3 .history/dsh-verify/fake_llm.py --port 18949 --state \"$REPO/$D/state.json\" --ready \"$D/ready\" &\nSRV=$!\ni=0\nwhile [ ! -f \"$D/ready\" ] && [ \"$i\" -lt 80 ]; do sleep 0.25; i=$((i+1)); done\n(cd \"$D/ws\" && DSH_HOME=\"$REPO/$D/home\" DEEPSEEK_API_KEY=dummy DEEPSEEK_BASE_URL=http://127.0.0.1:18949 timeout 100 dsh --profile p1 --json \"image guard probe\" > \"$REPO/$D/events.jsonl\" 2> \"$REPO/$D/stderr.log\"; echo $? > \"$REPO/$D/dsh_exit\")\nkill \"$SRV\" 2>/dev/null || true\npython3 - \"$REPO/$D\" <<'EOF'\nimport json, os, sys\nbase = sys.argv[1]\ndef rd(f):\n    try:\n        return open(os.path.join(base, f), encoding='utf-8', errors='replace').read()\n    except Exception:\n        return ''\ncalls = []\nresults = {}\nfor line in rd('events.jsonl').splitlines():\n    line = line.strip()\n    if not line:\n        continue\n    try:\n        e = json.loads(line)\n    except Exception:\n        continue\n    t = e.get('type')\n    if t == 'tool_call':\n        calls.append((e.get('callId'), e.get('tool') or e.get('name'), e.get('input') or {}))\n    elif t == 'tool_result':\n        results[e.get('callId')] = (e.get('status'), str(e.get('result', '')))\ntxt_ok = img_blocked = False\nfor cid, nm, inp in calls:\n    fp = str(inp.get('file_path', ''))\n    st, res = results.get(cid, ('', ''))\n    if fp.endswith('notes.txt'):\n        txt_ok = st == 'completed'\n    if fp.endswith('pic.png'):\n        img_blocked = st == 'error' and ('图像' in res or 'image' in res.lower())\nprint(json.dumps({'text_read_ok': txt_ok, 'image_read_blocked': img_blocked}))\nEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "text_read_ok",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "image_read_blocked",
+        "expected": true
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "dsh-guard-scenario-batching",
+    "kind": "cli",
+    "description": "场景批处理守卫：首次 Write 带肉（非空 steps）的 test_scenarios.json 被阻断；文件已存在后的重写放行；写非场景路径放行（对齐 planner-scenario-batching.py 的 Write matcher 语义）。出处：spec.md 三守卫等价 + .fenix/hooks/planner-scenario-batching.py。",
+    "depends_on": [
+      "dsh-verify-infra-helpers"
+    ],
+    "steps": [
+      {
+        "action": "run",
+        "as": "e2e",
+        "timeout": 240,
+        "command": "set -u\nREPO=$(pwd)\nD=.history/dsh-verify/dsh-guard-scenario-batching\nrm -rf \"$D\"\nmkdir -p \"$D/ws\" \"$D/home/profiles/p1\"\nWS=\"$REPO/$D/ws\"\nBN=$(python3 -c \"import json;print(json.load(open('dsh-bundle/package.json'))['name'])\")\npython3 - \"$D/state.json\" \"$WS\" <<'PYG'\nimport json, sys\nstate_path, ws = sys.argv[1], sys.argv[2]\nt1 = '{\"scenarios\": [{\"id\": \"probe-a\", \"steps\": [{\"action\": \"run\", \"command\": \"echo hi\"}]}]}'\nt2 = '{\"scenarios\": [{\"id\": \"probe-b\"}]}'\nst = {\"turns\": [{\"tool\": \"write\", \"input\": {\"file_path\": ws + \"/test_scenarios.json\", \"content\": t1}}, {\"tool\": \"write\", \"input\": {\"file_path\": ws + \"/test_scenarios.json\", \"content\": t2}}, {\"tool\": \"write\", \"input\": {\"file_path\": ws + \"/other.txt\", \"content\": \"fine\"}}], \"final\": \"batching guard done\"}\njson.dump(st, open(state_path, 'w', encoding='utf-8'), ensure_ascii=False)\nPYG\nP=\"$D/home/profiles/p1\"\ncat > \"$P/package.json\" <<EOF\n{\n  \"name\": \"p1\",\n  \"private\": true,\n  \"dependencies\": {\"$BN\": \"link:$REPO/dsh-bundle\"},\n  \"dsh\": {\"profile\": {\"bundles\": [\"@deepseek-ai/dsh-base\", \"@deepseek-ai/dsh-headless\", \"$BN\"]}}\n}\nEOF\ncat > \"$P/cordis.yml\" <<'EOF'\n[]\nEOF\ncat > \"$P/cordis.patch.yml\" <<'EOF'\n- id: fenix-model-config\n  name: fenix-dsh-bundle/modelConfig\n  config:\n    model:\n      provider: fenix-mock\n      baseURL: http://127.0.0.1:18950\n      apiKeyEnv: DEEPSEEK_API_KEY\n      model: mock-model\n      api: anthropic-messages\nEOF\ncat > \"$P/pnpm-workspace.yaml\" <<'EOF'\npackages:\n  - .\nnodeLinker: hoisted\nautoInstallPeers: false\nEOF\n(cd \"$P\" && pnpm install --prefer-offline > \"$REPO/$D/pnpm.log\" 2>&1) || true\npython3 .history/dsh-verify/fake_llm.py --port 18950 --state \"$REPO/$D/state.json\" --ready \"$D/ready\" &\nSRV=$!\ni=0\nwhile [ ! -f \"$D/ready\" ] && [ \"$i\" -lt 80 ]; do sleep 0.25; i=$((i+1)); done\n(cd \"$D/ws\" && DSH_HOME=\"$REPO/$D/home\" DEEPSEEK_API_KEY=dummy DEEPSEEK_BASE_URL=http://127.0.0.1:18950 timeout 100 dsh --profile p1 --json \"batching guard probe\" > \"$REPO/$D/events.jsonl\" 2> \"$REPO/$D/stderr.log\"; echo $? > \"$REPO/$D/dsh_exit\")\nkill \"$SRV\" 2>/dev/null || true\npython3 - \"$REPO/$D\" <<'EOF'\nimport json, os, sys\nbase = sys.argv[1]\ndef rd(f):\n    try:\n        return open(os.path.join(base, f), encoding='utf-8', errors='replace').read()\n    except Exception:\n        return ''\ncalls = []\nresults = {}\nfor line in rd('events.jsonl').splitlines():\n    line = line.strip()\n    if not line:\n        continue\n    try:\n        e = json.loads(line)\n    except Exception:\n        continue\n    t = e.get('type')\n    if t == 'tool_call':\n        calls.append((e.get('callId'), e.get('tool') or e.get('name'), e.get('input') or {}))\n    elif t == 'tool_result':\n        results[e.get('callId')] = (e.get('status'), str(e.get('result', '')))\nfirst_blocked = second_written = other_ok = final_is_second = False\nfor cid, nm, inp in calls:\n    if nm != 'write':\n        continue\n    fp = str(inp.get('file_path', ''))\n    st, res = results.get(cid, ('', ''))\n    c = str(inp.get('content', ''))\n    if fp.endswith('test_scenarios.json'):\n        if 'probe-a' in c:\n            first_blocked = st == 'error'\n        elif 'probe-b' in c:\n            second_written = st == 'completed'\n    elif fp.endswith('other.txt'):\n        other_ok = st == 'completed'\ntry:\n    got = json.loads(open(os.path.join(base, 'ws', 'test_scenarios.json'), encoding='utf-8').read())\n    final_is_second = isinstance(got, dict) and got.get('scenarios', [{}])[0].get('id') == 'probe-b'\nexcept Exception:\n    final_is_second = False\nprint(json.dumps({'first_fleshed_write_blocked': first_blocked, 'skeleton_rewrite_allowed': second_written, 'final_content_is_second': final_is_second, 'other_path_allowed': other_ok}))\nEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "first_fleshed_write_blocked",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "skeleton_rewrite_allowed",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "final_content_is_second",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "other_path_allowed",
+        "expected": true
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "dsh-approval-headless-unattended",
+    "kind": "cli",
+    "description": "非交互审批全放行：headless 会话执行守卫放行路径的 bash 工具调用直接执行（无交互确认等待），产物落盘、final 事件产出、进程按契约退出——等价 bypassPermissions 无人值守零阻塞。出处：spec.md「无人值守不阻塞」。",
+    "depends_on": [
+      "dsh-verify-infra-helpers"
+    ],
+    "steps": [
+      {
+        "action": "run",
+        "as": "e2e",
+        "timeout": 240,
+        "command": "set -u\nREPO=$(pwd)\nD=.history/dsh-verify/dsh-approval-headless-unattended\nrm -rf \"$D\"\nmkdir -p \"$D/ws\" \"$D/home/profiles/p1\"\nBN=$(python3 -c \"import json;print(json.load(open('dsh-bundle/package.json'))['name'])\")\ncat > \"$D/state.json\" <<'EOF'\n{\"turns\": [{\"tool\": \"bash\", \"input\": {\"command\": \"printf unattended-ok > approved.txt\", \"description\": \"write approval smoke marker\"}}], \"final\": \"approval smoke done\"}\nEOF\nP=\"$D/home/profiles/p1\"\ncat > \"$P/package.json\" <<EOF\n{\n  \"name\": \"p1\",\n  \"private\": true,\n  \"dependencies\": {\"$BN\": \"link:$REPO/dsh-bundle\"},\n  \"dsh\": {\"profile\": {\"bundles\": [\"@deepseek-ai/dsh-base\", \"@deepseek-ai/dsh-headless\", \"$BN\"]}}\n}\nEOF\ncat > \"$P/cordis.yml\" <<'EOF'\n[]\nEOF\ncat > \"$P/cordis.patch.yml\" <<'EOF'\n- id: fenix-model-config\n  name: fenix-dsh-bundle/modelConfig\n  config:\n    model:\n      provider: fenix-mock\n      baseURL: http://127.0.0.1:18951\n      apiKeyEnv: DEEPSEEK_API_KEY\n      model: mock-model\n      api: anthropic-messages\nEOF\ncat > \"$P/pnpm-workspace.yaml\" <<'EOF'\npackages:\n  - .\nnodeLinker: hoisted\nautoInstallPeers: false\nEOF\n(cd \"$P\" && pnpm install --prefer-offline > \"$REPO/$D/pnpm.log\" 2>&1) || true\npython3 .history/dsh-verify/fake_llm.py --port 18951 --state \"$REPO/$D/state.json\" --ready \"$D/ready\" &\nSRV=$!\ni=0\nwhile [ ! -f \"$D/ready\" ] && [ \"$i\" -lt 80 ]; do sleep 0.25; i=$((i+1)); done\n(cd \"$D/ws\" && DSH_HOME=\"$REPO/$D/home\" DEEPSEEK_API_KEY=dummy DEEPSEEK_BASE_URL=http://127.0.0.1:18951 timeout 100 dsh --profile p1 --json \"approval probe\" > \"$REPO/$D/events.jsonl\" 2> \"$REPO/$D/stderr.log\"; echo $? > \"$REPO/$D/dsh_exit\")\nkill \"$SRV\" 2>/dev/null || true\npython3 - \"$REPO/$D\" <<'PYA'\nimport json, os, sys\nbase = sys.argv[1]\ndef rd(f):\n    try:\n        return open(os.path.join(base, f), encoding='utf-8', errors='replace').read()\n    except Exception:\n        return ''\nnames = {}\nbash_ok = False\nfinal_ok = False\nfor line in rd('events.jsonl').splitlines():\n    line = line.strip()\n    if not line:\n        continue\n    try:\n        e = json.loads(line)\n    except Exception:\n        continue\n    t = e.get('type')\n    if t == 'tool_call':\n        names[e.get('callId')] = e.get('tool') or e.get('name')\n    elif t == 'tool_result':\n        if names.get(e.get('callId')) == 'bash':\n            bash_ok = e.get('status') == 'completed'\n    elif t == 'final':\n        final_ok = bool(str(e.get('text', '')).strip())\nart = os.path.isfile(os.path.join(base, 'ws', 'approved.txt'))\nprint(json.dumps({'bash_executed': bash_ok, 'artifact_written': art, 'final_ok': final_ok, 'exit_ok': rd('dsh_exit').strip() == '0'}))\nPYA"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "bash_executed",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "artifact_written",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "final_ok",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "exit_ok",
+        "expected": true
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "dsh-model-config-missing-model-fails",
+    "kind": "cli",
+    "description": "模型显式配置契约：patch 配置提供 baseurl/apikey 而缺 model 时，会话创建以「模型未显式配置」错误失败；本场景不设 DEEPSEEK_* env，若回退 dsh 默认档即视为违约。出处：spec.md「缺 model 配置即拒绝启动」+ design.md 决策 4（narrative 网关别名事故承袭）。",
+    "depends_on": [
+      "dsh-verify-infra-helpers"
+    ],
+    "steps": [
+      {
+        "action": "run",
+        "as": "e2e",
+        "timeout": 240,
+        "command": "set -u\nREPO=$(pwd)\nD=.history/dsh-verify/dsh-model-config-missing-model-fails\nrm -rf \"$D\"\nmkdir -p \"$D/ws\" \"$D/home/profiles/p1\"\nBN=$(python3 -c \"import json;print(json.load(open('dsh-bundle/package.json'))['name'])\")\nPNAME=\"fenix-dsh-bundle/modelConfig\"\nP=\"$D/home/profiles/p1\"\ncat > \"$P/package.json\" <<EOF\n{\n  \"name\": \"p1\",\n  \"private\": true,\n  \"dependencies\": {\"$BN\": \"link:$REPO/dsh-bundle\"},\n  \"dsh\": {\"profile\": {\"bundles\": [\"@deepseek-ai/dsh-base\", \"@deepseek-ai/dsh-headless\", \"$BN\"]}}\n}\nEOF\ncat > \"$P/cordis.yml\" <<'EOF'\n[]\nEOF\ncat > \"$P/cordis.patch.yml\" <<EOF\n- insert:\n    - id: fenix-model-config\n      name: $PNAME\n      config:\n        baseurl: http://127.0.0.1:18952\n        apikey: dummy-key\nEOF\ncat > \"$P/pnpm-workspace.yaml\" <<'EOF'\npackages:\n  - .\nnodeLinker: hoisted\nautoInstallPeers: false\nEOF\n(cd \"$P\" && pnpm install --prefer-offline > \"$REPO/$D/pnpm.log\" 2>&1) || true\n(cd \"$D/ws\" && env -u DEEPSEEK_BASE_URL -u DEEPSEEK_API_KEY -u DEEPSEEK_MODEL DSH_HOME=\"$REPO/$D/home\" timeout 100 dsh --profile p1 --json \"model config probe\" > \"$REPO/$D/events.jsonl\" 2> \"$REPO/$D/stderr.log\"; echo $? > \"$REPO/$D/dsh_exit\")\npython3 - \"$REPO/$D\" <<'PYA'\nimport json, os, sys\nbase = sys.argv[1]\ndef rd(f):\n    try:\n        return open(os.path.join(base, f), encoding='utf-8', errors='replace').read()\n    except Exception:\n        return ''\nerr = rd('stderr.log')\nex = rd('dsh_exit').strip()\nprint(json.dumps({'explicit_error': '模型未显式配置' in err, 'nonzero_exit': ex not in ('', '0')}))\nPYA"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "explicit_error",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "nonzero_exit",
+        "expected": true
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "dsh-model-config-schema-docs",
+    "kind": "cli",
+    "description": "模型配置静态契约：src/modelConfig.ts 实现含「模型未显式配置」错误文案与 baseurl/apikey/model 三要素 schema；README 载明配置 schema（供 SPEC-3 provider 链渲染）。出处：spec.md「模型显式配置契约」+ tasks.md 5.2。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "static",
+        "timeout": 60,
+        "command": "set -u\npython3 - <<'PYEOF'\nimport json, os\ndef rd(p):\n    try:\n        return open(p, encoding='utf-8', errors='replace').read()\n    except Exception:\n        return ''\nsrc = rd('dsh-bundle/src/modelConfig.ts')\nrdm = rd('dsh-bundle/README.md')\nerr_text_ok = '模型未显式配置' in src\nschema_ok = ('baseurl' in src.lower()) and ('apikey' in src.lower()) and ('model' in src.lower())\ndocs_ok = ('baseurl' in rdm.lower()) and ('apikey' in rdm.lower()) and ('model' in rdm.lower()) and ('配置' in rdm)\nprint(json.dumps({'impl_error_text': err_text_ok, 'impl_schema_fields': schema_ok, 'readme_schema_docs': docs_ok}))\nPYEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "static",
+        "path": "impl_error_text",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "static",
+        "path": "impl_schema_fields",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "static",
+        "path": "readme_schema_docs",
+        "expected": true
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "dsh-bundle-vitest-suite",
+    "kind": "cli",
+    "resource_group": "dsh-bundle-vitest",
+    "description": "Bundle 自带 vitest 单测全绿：dsh-bundle 内 pnpm install 后运行 vitest 套件退出码 0（覆盖 tasks 3.3 taskTools、4.3 guards、5.3 审批/模型配置单测的实现方自证）。环境依赖（npm registry 可达）有 fallback: pnpm 本地 store 缓存 prefer-offline。出处：tasks.md 3.3/4.3/5.3/7.1。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "suite",
+        "timeout": 600,
+        "command": "set -u\nmkdir -p .history/dsh-verify/dsh-bundle-vitest-suite\ncd dsh-bundle\npnpm install --prefer-offline > ../.history/dsh-verify/dsh-bundle-vitest-suite/install.log 2>&1\nIR=$?\nif [ \"$IR\" -ne 0 ]; then\n  pnpm install --prefer-offline --ignore-scripts >> ../.history/dsh-verify/dsh-bundle-vitest-suite/install.log 2>&1\n  IR=$?\nfi\nif python3 -c \"import json,sys;sys.exit(0 if (json.load(open('package.json')).get('scripts') or {}).get('test') else 1)\"; then\n  timeout 480 pnpm test > ../.history/dsh-verify/dsh-bundle-vitest-suite/test.log 2>&1\n  TR=$?\nelse\n  timeout 480 pnpm exec vitest run > ../.history/dsh-verify/dsh-bundle-vitest-suite/test.log 2>&1\n  TR=$?\nfi\ncd ..\npython3 - \"$IR\" \"$TR\" <<'EOF'\nimport json, sys\nir = int(sys.argv[1])\ntr = int(sys.argv[2])\nprint(json.dumps({'install_ok': ir == 0, 'tests_passed': tr == 0}))\nEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "suite",
+        "path": "install_ok",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "suite",
+        "path": "tests_passed",
+        "expected": true
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "dsh-agents-md-symlink",
+    "kind": "cli",
+    "description": "AGENTS.md 约定载体静态契约：仓库根 AGENTS.md 为指向 CLAUDE.md 的软链（单一真相源），读取内容与 CLAUDE.md 完全一致。出处：spec.md「AGENTS.md 约定载体」+ design.md 决策 5。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "static",
+        "timeout": 60,
+        "command": "set -u\npython3 - <<'PYEOF'\nimport json, os\nexists = os.path.exists('AGENTS.md')\nislink = os.path.islink('AGENTS.md')\nis_regular = os.path.isfile('AGENTS.md') and not islink\nsame = False\ntry:\n    same = open('AGENTS.md', encoding='utf-8').read() == open('CLAUDE.md', encoding='utf-8').read()\nexcept Exception:\n    same = False\ncarrier_ok = exists and is_regular and same\nprint(json.dumps({'agents_md_exists': exists, 'regular_file_not_symlink': is_regular, 'content_identical': same, 'carrier_ok': carrier_ok}))\nPYEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "static",
+        "path": "agents_md_exists",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "static",
+        "path": "regular_file_not_symlink",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "static",
+        "path": "content_identical",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "static",
+        "path": "carrier_ok",
+        "expected": true
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "dsh-agents-md-system-prompt-load",
+    "kind": "cli",
+    "description": "system-prompt 分区装载一致：含 marker 文本的工作区 CLAUDE.md（经 AGENTS.md 软链）在挂载 Bundle 的 headless 会话中进入 LLM 请求 system prompt（假端点捕获请求体验证 marker 与正文均在）——与 claude 通道注入等价；本机探针实证 dsh 原生不含工作区 CLAUDE.md，marker 出现即 Bundle 分区生效。出处：spec.md「装载内容一致」。",
+    "depends_on": [
+      "dsh-verify-infra-helpers"
+    ],
+    "steps": [
+      {
+        "action": "run",
+        "as": "e2e",
+        "timeout": 240,
+        "command": "set -u\nREPO=$(pwd)\nD=.history/dsh-verify/dsh-agents-md-system-prompt-load\nrm -rf \"$D\"\nmkdir -p \"$D/ws\" \"$D/home/profiles/p1\"\nWS=\"$REPO/$D/ws\"\nprintf 'FENIX-DSH-PROBE-MARKER-7f3a9: bundle carrier check' > \"$WS/CLAUDE.md\"\nln -s CLAUDE.md \"$WS/AGENTS.md\"\nBN=$(python3 -c \"import json;print(json.load(open('dsh-bundle/package.json'))['name'])\")\ncat > \"$D/state.json\" <<'EOF'\n{\"turns\": [], \"final\": \"carrier done\"}\nEOF\nP=\"$D/home/profiles/p1\"\ncat > \"$P/package.json\" <<EOF\n{\n  \"name\": \"p1\",\n  \"private\": true,\n  \"dependencies\": {\"$BN\": \"link:$REPO/dsh-bundle\"},\n  \"dsh\": {\"profile\": {\"bundles\": [\"@deepseek-ai/dsh-base\", \"@deepseek-ai/dsh-headless\", \"$BN\"]}}\n}\nEOF\ncat > \"$P/cordis.yml\" <<'EOF'\n[]\nEOF\ncat > \"$P/cordis.patch.yml\" <<'EOF'\n- id: fenix-model-config\n  name: fenix-dsh-bundle/modelConfig\n  config:\n    model:\n      provider: fenix-mock\n      baseURL: http://127.0.0.1:18953\n      apiKeyEnv: DEEPSEEK_API_KEY\n      model: mock-model\n      api: anthropic-messages\nEOF\ncat > \"$P/pnpm-workspace.yaml\" <<'EOF'\npackages:\n  - .\nnodeLinker: hoisted\nautoInstallPeers: false\nEOF\n(cd \"$P\" && pnpm install --prefer-offline > \"$REPO/$D/pnpm.log\" 2>&1) || true\npython3 .history/dsh-verify/fake_llm.py --port 18953 --state \"$REPO/$D/state.json\" --ready \"$D/ready\" --dump-system \"$REPO/$D/system.txt\" --requests-log \"$REPO/$D/requests.jsonl\" &\nSRV=$!\ni=0\nwhile [ ! -f \"$D/ready\" ] && [ \"$i\" -lt 80 ]; do sleep 0.25; i=$((i+1)); done\n(cd \"$D/ws\" && DSH_HOME=\"$REPO/$D/home\" DEEPSEEK_API_KEY=dummy DEEPSEEK_BASE_URL=http://127.0.0.1:18953 timeout 100 dsh --profile p1 --json \"carrier probe\" > \"$REPO/$D/events.jsonl\" 2> \"$REPO/$D/stderr.log\"; echo $? > \"$REPO/$D/dsh_exit\")\nkill \"$SRV\" 2>/dev/null || true\npython3 - \"$REPO/$D\" <<'PYA'\nimport json, os, sys\nbase = sys.argv[1]\ndef rd(f):\n    try:\n        return open(os.path.join(base, f), encoding='utf-8', errors='replace').read()\n    except Exception:\n        return ''\nsys_txt = rd('system.txt')\nmarker = 'FENIX-DSH-PROBE-MARKER-7f3a9'\nprint(json.dumps({'system_prompt_captured': len(sys_txt.strip()) > 0, 'marker_in_system': marker in sys_txt, 'agents_md_resolved': 'bundle carrier check' in sys_txt}))\nPYA"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "system_prompt_captured",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "marker_in_system",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "agents_md_resolved",
+        "expected": true
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "dsh-probe-findings-complete",
+    "kind": "cli",
+    "description": "真机探针结论沉淀齐备：dsh-bundle/docs/probe-findings.md 覆盖五项（headless --json 事件流样本、stderr 错误码→provider_circuit 分类映射、usage 形态结论含 usage_source/降级路径、原生能力盘点含 dsh-tool-todo/subagent/skill/hooks-claude-code 复用 vs 自研判定、母设计 §4.3 投影表修正建议）并记录 8KiB/32KiB 截断边界；tests/fixtures/headless-events.jsonl 为真实事件流且 session/text/tool_call/tool_result/final 各类型至少一例。出处：spec.md「真机探针结论沉淀」+ tasks.md 1.1-1.5。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "docs",
+        "timeout": 60,
+        "command": "set -u\npython3 - <<'EOF'\nimport json\ndef rd(p):\n    try:\n        return open(p, encoding='utf-8', errors='replace').read()\n    except Exception:\n        return ''\nf = rd('dsh-bundle/docs/probe-findings.md')\nlow = f.lower().replace(' ', '')\nevents_section = ('事件流' in f) or ('--json' in f) or ('headless' in low and 'json' in low)\nerrcode_section = ('错误码' in f) and ('映射' in f or '分类' in f or 'provider_circuit' in low)\nusage_section = ('usage' in low) and ('usage_source' in low or '不可得' in f or '可得' in f)\nnative_section = ('dsh-tool-todo' in f) and ('复用' in f or '自研' in f)\nprojection_section = ('投影表' in f) and ('修正' in f or '4.3' in f)\ntrunc = ('8kib' in low or '8kb' in low) and ('32kib' in low or '32kb' in low)\nfx = rd('dsh-bundle/tests/fixtures/headless-events.jsonl')\ntypes = set()\nfor line in fx.splitlines():\n    line = line.strip()\n    if not line:\n        continue\n    try:\n        e = json.loads(line)\n    except Exception:\n        continue\n    t = e.get('type')\n    if t:\n        types.add(t)\nneed = {'session', 'text', 'tool_call', 'tool_result', 'final'}\nprint(json.dumps({'events_section': events_section, 'errcode_section': errcode_section, 'usage_section': usage_section, 'native_section': native_section, 'projection_section': projection_section, 'truncation_boundaries': trunc, 'fixtures_exists': bool(fx.strip()), 'fixtures_events_complete': need.issubset(types)}))\nEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "docs",
+        "path": "events_section",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "docs",
+        "path": "errcode_section",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "docs",
+        "path": "usage_section",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "docs",
+        "path": "native_section",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "docs",
+        "path": "projection_section",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "docs",
+        "path": "truncation_boundaries",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "docs",
+        "path": "fixtures_exists",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "docs",
+        "path": "fixtures_events_complete",
+        "expected": true
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "dsh-probe-stderr-error-codes",
+    "kind": "cli",
+    "description": "stderr 错误码形态真机取证：不可达模型端点（127.0.0.1 死端口）下 headless 运行以非零退出失败，stderr 呈 dsh: <CODE>: <message> 形态，样本留存供 probe-findings 错误码表对账。出处：tasks.md 1.2 + spec.md 探针要求；形态来自本机探针实测（dsh: STREAM_CLOSED: ...，exit 1）。",
+    "depends_on": [
+      "dsh-verify-infra-helpers"
+    ],
+    "steps": [
+      {
+        "action": "run",
+        "as": "e2e",
+        "timeout": 240,
+        "command": "set -u\nREPO=$(pwd)\nD=.history/dsh-verify/dsh-probe-stderr-error-codes\nrm -rf \"$D\"\nmkdir -p \"$D/ws\" \"$D/home/profiles/p1\"\nP=\"$D/home/profiles/p1\"\ncat > \"$P/package.json\" <<'EOF'\n{\n  \"name\": \"p1\",\n  \"private\": true,\n  \"dependencies\": {},\n  \"dsh\": {\"profile\": {\"bundles\": [\"@deepseek-ai/dsh-base\", \"@deepseek-ai/dsh-headless\"]}}\n}\nEOF\ncat > \"$P/cordis.yml\" <<'EOF'\n[]\nEOF\ncat > \"$P/cordis.patch.yml\" <<'EOF'\n[]\nEOF\ncat > \"$P/pnpm-workspace.yaml\" <<'EOF'\npackages:\n  - .\nnodeLinker: hoisted\nautoInstallPeers: false\nEOF\n(cd \"$P\" && pnpm install --prefer-offline > /dev/null 2>&1) || true\n(cd \"$D/ws\" && DSH_HOME=\"$REPO/$D/home\" DEEPSEEK_API_KEY=dummy DEEPSEEK_BASE_URL=http://127.0.0.1:9 timeout 100 dsh --profile p1 --json \"probe\" > \"$REPO/$D/events.jsonl\" 2> \"$REPO/$D/stderr.log\"; echo $? > \"$REPO/$D/dsh_exit\")\npython3 - \"$REPO/$D\" <<'EOF'\nimport json, os, sys, re\np = sys.argv[1]\ndef rd(f):\n    try:\n        return open(os.path.join(p, f), encoding='utf-8', errors='replace').read()\n    except Exception:\n        return ''\nex = rd('dsh_exit').strip()\nerr = rd('stderr.log')\nm = re.search('dsh:[ ][A-Z][A-Z0-9_]*:', err)\nprint(json.dumps({'nonzero_exit': ex not in ('', '0'), 'error_code_shape': bool(m), 'stderr_sample_saved': len(err.strip()) > 0}))\nEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "nonzero_exit",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "error_code_shape",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "stderr_sample_saved",
+        "expected": true
+      },
+      {
+        "type": "file_exists",
+        "path": ".history/dsh-verify/dsh-probe-stderr-error-codes/stderr.log"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  }
+]

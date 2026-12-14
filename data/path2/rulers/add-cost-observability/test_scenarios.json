@@ -1,0 +1,638 @@
+[
+  {
+    "id": "v1-token-card-visible",
+    "description": "正向路径：打开 v1 Dashboard 的 add-cost-observability SPEC 详情，治理区「Token 消耗（累计）」卡可见，展示输入/输出累计 token（格式 输入 X.XM / 输出 X.XM），并带「缓存分项已计入 input」tooltip（design D2/D-风险：cache_read 保守计入 input）。覆盖 spec「Dashboard 与报告展示」场景「详情页可见」。导航出处：core/dashboard/static/app.js:96,126（hash 路由 #spec/<project>/<name>）；数据端点 /api/specs/<name>?project=（app.js:144，server.py:250-253）；卡 DOM 契约 app.js:1245-1266。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/#spec/fenixd/add-cost-observability",
+        "description": "进入 v1 SPEC 详情页"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待详情 API 返回与治理区渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "h3:has-text('Token 消耗（累计）')",
+        "label": "Token 消耗治理卡标题可见"
+      },
+      {
+        "type": "text_match",
+        "selector": "h3:has-text('Token 消耗（累计）') >> xpath=../following-sibling::div",
+        "expected": "输入",
+        "label": "首个兄弟 div 文本恰为「输入」（冻结 DOM 契约）"
+      },
+      {
+        "type": "text_contains",
+        "selector": "h3:has-text('Token 消耗（累计）') >> xpath=../following-sibling::div",
+        "expected": "输出",
+        "label": "同时展示输出 token"
+      },
+      {
+        "type": "attribute_match",
+        "selector": ".token-usage-cache",
+        "attribute": "title",
+        "expected": "缓存分项（cache_creation / cache_read）已计入 input，宁高估不低估",
+        "label": "缓存分项说明 tooltip 文案正确"
+      },
+      {
+        "type": "no_console_error",
+        "label": "详情页无 JS 错误"
+      },
+      {
+        "type": "no_network_error",
+        "label": "详情 API 无 5xx 错误"
+      }
+    ],
+    "visual_baseline": "v1-token-card-visible_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "v1-token-card-empty-zero",
+    "description": "空状态：该 spec 尚无 run usage 累计（STATE.md 无 _tokens_in/_tokens_out 内部字段，存量 spec 从 0 起算、不回填历史 jsonl，design Migration Plan），治理区展示「输入 0.0M / 输出 0.0M」合法占位而非缺卡/NaN/报错。覆盖「run 级 usage 提取与累计」usage 缺失按 0 计的展示语义。导航出处：app.js:96,126；fmtMillions 0 值输出 0.0M（app.js:1254-1256）。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/#spec/fenixd/add-cost-observability",
+        "description": "进入 SPEC 详情（零累计起算）"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待治理区渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "h3:has-text('Token 消耗（累计）')",
+        "label": "空状态下卡片仍可见"
+      },
+      {
+        "type": "text_contains",
+        "selector": "h3:has-text('Token 消耗（累计）') >> xpath=../following-sibling::div",
+        "expected": "0.0M",
+        "label": "输入展示 0.0M 合法占位"
+      },
+      {
+        "type": "text_contains",
+        "selector": "h3:has-text('Token 消耗（累计）') >> xpath=../following-sibling::div",
+        "expected": "输出",
+        "label": "输出行仍渲染"
+      },
+      {
+        "type": "no_console_error",
+        "label": "空状态无 JS 错误"
+      }
+    ],
+    "visual_baseline": "v1-token-card-empty-zero_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "v1-cost-unavailable-when-gateway-no-cost",
+    "description": "金额不伪造：网关（cc-switch）未回传 total_cost_usd 时（STATE 无 _cost_usd，_token_usage_view cost_available=False，dashboard/data.py:1435-1480），治理区展示「成本不可用（网关未回传）」而非 $0.00。覆盖 spec「金额展示不伪造」场景「无成本字段」。导航出处：app.js:96,126；成本分支渲染 app.js:1259-1266。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/#spec/fenixd/add-cost-observability",
+        "description": "进入 SPEC 详情（成本字段缺失）"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待成本分支渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "h3:has-text('Token 消耗（累计）')",
+        "label": "卡片可见"
+      },
+      {
+        "type": "text_contains",
+        "selector": "h3:has-text('Token 消耗（累计）') >> xpath=../following-sibling::div",
+        "expected": "成本不可用（网关未回传）",
+        "label": "展示成本不可用标注"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": "h3:has-text('Token 消耗（累计）') >> xpath=../following-sibling::div >> text=\\$0.00",
+        "label": "不伪造 $0.00 金额"
+      },
+      {
+        "type": "no_console_error",
+        "label": "无 JS 错误"
+      }
+    ],
+    "visual_baseline": "v1-cost-unavailable-when-gateway-no-cost_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "v1-cost-shown-when-gateway-returns-cost",
+    "description": "正向路径（mock）：网关回传成本字段时，治理区展示「成本 $1.23」与累计量纲数值（42.0M / 0.3M），且不再显示「成本不可用」。验证 _token_usage_view cost_available=True 的另一展示分支（dashboard/data.py:1455-1461）与 spec「金额展示不伪造」的正向语义。mock 响应形状对齐真实 /api/specs/<name> 详情对象（实测自 8787 活体实例，仅改 token_usage 并置 screenshots/bugs/scenarios/runs 为空数组避免截图 404）。导航出处：app.js:96,126 + server.py:250-253。",
+    "depends_on": [],
+    "external_net_errors_ok": true,
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "**/api/specs/add-cost-observability*",
+        "value": "{\"name\": \"add-cost-observability\", \"status\": \"testing\", \"priority\": 2, \"created\": \"2026-08-30T01:10:07.441558+00:00\", \"updated\": \"2026-08-30T06:21:32.991401+00:00\", \"error\": null, \"branch\": \"fenix/add-cost-observability-1788068413\", \"implementer_run\": \"impl-add-cost-observability-1788068413-a1\", \"tester_run\": \"planner-judge-add-cost-observability-1788059283-a1\", \"depends_on\": null, \"tasks\": [{\"title\": \"采集与累计\", \"tasks\": [{\"done\": true, \"id\": \"1.1\", \"desc\": \"agent_runner 收工处统一提取 usage（input/cache_creation/cache_read/output），累加 `_tokens_in`/`_tokens_out` 写 STATE（异常 run 按 0 + DEBUG 日志）\"}, {\"done\": true, \"id\": \"1.2\", \"desc\": \"验证链侧车 `.fenix/verify-progress/<spec>/tokens.json`：planner/judge run 用量逐轮记录\"}], \"done\": 2, \"total\": 2}, {\"title\": \"展示\", \"tasks\": [{\"done\": true, \"id\": \"2.1\", \"desc\": \"Dashboard SPEC 详情治理区展示「输入 42.0M / 输出 0.3M」（含 cache 分项 tooltip）；成本字段缺失时显示「成本不可用（网关未回传）」而非 $0.00\"}, {\"done\": true, \"id\": \"2.2\", \"desc\": \"验证报告汇总表新增「本链增量 token」行（合成器从 tokens.json 求和）\"}], \"done\": 2, \"total\": 2}, {\"title\": \"预算告警与配置界面\", \"tasks\": [{\"done\": true, \"id\": \"3.1\", \"desc\": \"配置 `agents.token_budget_millions`（缺省 50，0=关闭）；收工检查处 80% 提醒 / 100% 升级告警（`_token_warn_80`/`_token_alert_100` 幂等标记，不自动冻结）\"}, {\"done\": true, \"id\": \"3.2\", \"desc\": \"config 页新增「Token 预算（百万）」数值输入（0-1000 校验，0 提示关闭），保存走热更新链路，浏览器实测\"}], \"done\": 2, \"total\": 2}, {\"title\": \"单元测试\", \"tasks\": [{\"done\": true, \"id\": \"4.1\", \"desc\": \"覆盖：usage 提取累加（含 cache 分项）；异常 run 零计；80%/100% 一次性告警与标记持久；预算 0 关闭；「成本不可用」渲染\"}, {\"done\": true, \"id\": \"4.2\", \"desc\": \"用 v2-config-page 真实 jsonl 夹具回归提取数值（对照人工考古 42M）\"}], \"done\": 2, \"total\": 2}, {\"title\": \"验证与打包\", \"tasks\": [{\"done\": true, \"id\": \"5.1\", \"desc\": \"运行 `python3 -m pytest .fenix/tests/ -v` 确认无回归\"}, {\"done\": true, \"id\": \"5.2\", \"desc\": \"执行 `bash scripts/package.sh` 生成最新扩展包\"}], \"done\": 2, \"total\": 2}], \"verify_progress\": {\"exists\": true, \"total\": 7, \"done\": 7, \"current\": \"验证完成: 7通过, 0失败, 0错误\", \"step\": null, \"error\": null}, \"report\": {\"exists\": true, \"error\": null, \"timestamp\": \"2026-08-30T05:08:08.858328+00:00\", \"summary\": {\"total\": 7, \"passed\": 7, \"warnings\": 0, \"failed\": 0, \"errors\": 0, \"blocked_env\": 0}}, \"scenarios\": [], \"bugs\": [], \"screenshots\": [], \"runs\": [], \"verdict\": {\"exists\": true, \"status\": \"❌ 未通过（Bug Found）\", \"status_detail\": \"bug-found — 0/7 场景通过，7 失败，0 错误（2 个真实产品 Bug）\", \"conclusion\": \"7/7 场景全部失败，聚合成 2 个系统性 Bug（均为 Layer 1 元素不可见，产品缺失）。Bug1：SPEC 详情页「Token 消耗（累计）」治理卡未渲染（影响 4 个场景）。Bug2：配置页「Token 预算（百万，0=关闭）」输入框未渲染（影响 3 个场景）。两处均为 SPEC 的 MUST 级核心展示/配置面。页面加载本身正常（所有 no_console_error / no_network_error 通过，errors 为空），无密钥/签名错误、无网络不可达，故判定为产品功能未实现/未挂载，而非环境或网络问题。需实现并挂载 Token 累计卡片与预算输入控件后重新验证。\", \"summary\": {\"passed\": \"0\", \"failed\": \"7\", \"errors\": \"0\", \"product_bugs\": \"2\", \"env_issues\": null}}, \"timeline\": [{\"time\": \"2026-08-30T01:10:08.218869Z\", \"kind\": \"state\", \"from\": \"drafted\", \"to\": \"testing\", \"reason\": \"\"}, {\"time\": \"2026-08-30T03:10:00.306568Z\", \"kind\": \"state\", \"from\": \"testing\", \"to\": \"bug-found\", \"reason\": \"Verification found bugs — see verification report\"}, {\"time\": \"2026-08-30T03:55:55+00:00\", \"kind\": \"run\", \"run_id\": \"impl-add-cost-observability-1788062155-a3\", \"agent_type\": \"implementer\", \"status\": \"done\", \"spec\": \"add-cost-observability\", \"duration_seconds\": 4694}, {\"time\": \"2026-08-30T03:55:55+00:00\", \"kind\": \"run\", \"run_id\": \"impl-add-cost-observability-1788062155-a2\", \"agent_type\": \"implementer\", \"status\": \"error\", \"spec\": \"add-cost-observability\", \"duration_seconds\": 1494}, {\"time\": \"2026-08-30T03:55:55+00:00\", \"kind\": \"run\", \"run_id\": \"impl-add-cost-observability-1788062155-a1\", \"agent_type\": \"implementer\", \"status\": \"error\", \"spec\": \"add-cost-observability\", \"duration_seconds\": 1482}, {\"time\": \"2026-08-30T03:55:55.840588Z\", \"kind\": \"state\", \"from\": \"ready\", \"to\": \"implementing\", \"reason\": \"\"}, {\"time\": \"2026-08-30T05:31:07+00:00\", \"kind\": \"run\", \"run_id\": \"admin-add-cost-observability-1788067867\", \"agent_type\": \"agent\", \"status\": \"done\", \"spec\": \"admin-add-cost-observability\", \"duration_seconds\": 662}, {\"time\": \"2026-08-30T05:40:13+00:00\", \"kind\": \"run\", \"run_id\": \"impl-add-cost-observability-1788068413-a1\", \"agent_type\": \"implementer\", \"status\": \"done\", \"spec\": \"add-cost-observability\", \"duration_seconds\": 2479}, {\"time\": \"2026-08-30T05:40:13.489038Z\", \"kind\": \"state\", \"from\": \"ready\", \"to\": \"testing\", \"reason\": \"\"}, {\"time\": \"2026-08-30T06:21:33+00:00\", \"kind\": \"run\", \"run_id\": \"planner-plan-add-cost-observability-1788070893-a1\", \"agent_type\": \"planner-plan\", \"status\": \"running\", \"spec\": \"add-cost-observability\", \"duration_seconds\": 680}], \"token_usage\": {\"tokens_in\": 42000000, \"tokens_out\": 310000, \"cache_creation_input_tokens\": null, \"cache_read_input_tokens\": null, \"cost_usd\": 1.234, \"cost_available\": true}, \"project\": \"fenixd\"}",
+        "description": "mock 详情 API：token_usage.cost_available=true, cost_usd=1.234, tokens 42M/0.31M"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/#spec/fenixd/add-cost-observability",
+        "description": "进入 SPEC 详情（命中 mock 成本分支）"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "h3:has-text('Token 消耗（累计）')",
+        "label": "卡片可见"
+      },
+      {
+        "type": "text_contains",
+        "selector": "h3:has-text('Token 消耗（累计）') >> xpath=../following-sibling::div",
+        "expected": "42.0M",
+        "label": "输入展示 42.0M（mock 累计）"
+      },
+      {
+        "type": "text_contains",
+        "selector": "h3:has-text('Token 消耗（累计）') >> xpath=../following-sibling::div",
+        "expected": "成本 $1.23",
+        "label": "回传成本时展示金额（保留两位小数）"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": "h3:has-text('Token 消耗（累计）') >> xpath=../following-sibling::div >> text=成本不可用",
+        "label": "有成本时不再显示成本不可用"
+      },
+      {
+        "type": "no_console_error",
+        "label": "mock 渲染无 JS 错误"
+      }
+    ],
+    "visual_baseline": "v1-cost-shown-when-gateway-returns-cost_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "v1-detail-reload-token-card-stable",
+    "description": "回归点：详情页二次进入（hash 重导航重拉数据）后 Token 消耗卡保持稳定渲染，无空数据期 ReferenceError。验证 renderTokenUsage 在重复 load()/SSE state 推送重绘下的幂等性（app.js:1245-1266 + handleSSEEvent spec 分支 app.js:181-190）。导航出处：app.js:96,126。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/#spec/fenixd/add-cost-observability",
+        "description": "首次进入详情"
+      },
+      {
+        "action": "wait",
+        "value": "2000",
+        "description": "等待首次渲染"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/#spec/fenixd/add-cost-observability",
+        "description": "再次导航重拉数据"
+      },
+      {
+        "action": "wait",
+        "value": "2000",
+        "description": "等待二次渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "h3:has-text('Token 消耗（累计）')",
+        "label": "重入后卡片仍可见"
+      },
+      {
+        "type": "text_contains",
+        "selector": "h3:has-text('Token 消耗（累计）') >> xpath=../following-sibling::div",
+        "expected": "输入",
+        "label": "重入后输入行仍渲染"
+      },
+      {
+        "type": "no_console_error",
+        "label": "多次渲染无 JS 错误"
+      }
+    ],
+    "visual_baseline": "v1-detail-reload-token-card-stable_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "v1-config-budget-default-and-hint",
+    "description": "正向路径：v1 配置页「Token 预算（百万，0=关闭）」数值输入可见、缺省值 50（design D5 缺省 50，input value 兜底 agents.token_budget_millions ?? 50，app.js:2258）、min=0/max=1000 可编辑；预算区提示文案说明 80% 提醒 / 100% 升级告警 / 不自动冻结（spec「预算阈值告警」语义，告警触发为 daemon 收工侧行为，界面层验证语义提示正确）。导航出处：app.js:107（#config 路由）+ app.js:2245-2263（预算区）。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/#config",
+        "description": "进入 v1 配置页"
+      },
+      {
+        "action": "wait",
+        "value": "2000",
+        "description": "等待配置加载与表单 hydrate"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "label:has-text('Token 预算（百万，0=关闭）')",
+        "label": "预算输入框标签可见"
+      },
+      {
+        "type": "text_match",
+        "selector": "label:has-text('Token 预算（百万，0=关闭）') >> xpath=../following-sibling::div//input",
+        "expected": "50",
+        "label": "缺省值展示 50"
+      },
+      {
+        "type": "element_enabled",
+        "selector": "label:has-text('Token 预算（百万，0=关闭）') >> xpath=../following-sibling::div//input",
+        "label": "预算输入框可编辑"
+      },
+      {
+        "type": "text_contains",
+        "selector": "[data-testid='config-budget-section']",
+        "expected": "80%",
+        "label": "提示含 80% 提醒阈值"
+      },
+      {
+        "type": "text_contains",
+        "selector": "[data-testid='config-budget-section']",
+        "expected": "不自动冻结",
+        "label": "提示含不自动冻结语义"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": "label:has-text('Token 预算（百万，0=关闭）') >> xpath=../following-sibling::div//input",
+        "label": "预算输入框未被遮挡"
+      },
+      {
+        "type": "no_console_error",
+        "label": "配置页无 JS 错误"
+      }
+    ],
+    "visual_baseline": "v1-config-budget-default-and-hint_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "v1-config-budget-zero-input",
+    "description": "异常路径/边界值：预算输入框填入 0（0=关闭预算检查，spec「预算阈值告警」），输入框接受 min=0 边界值并保留，保存按钮保持可用。验证 0=关闭语义在 UI 层可设。导航出处：app.js:107 + app.js:2257（min=0）。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/#config",
+        "description": "进入配置页"
+      },
+      {
+        "action": "wait",
+        "value": "2000",
+        "description": "等待表单加载"
+      },
+      {
+        "action": "click",
+        "target": "label:has-text('Token 预算（百万，0=关闭）') >> xpath=../following-sibling::div//input",
+        "description": "聚焦预算输入框"
+      },
+      {
+        "action": "clear",
+        "target": "label:has-text('Token 预算（百万，0=关闭）') >> xpath=../following-sibling::div//input",
+        "description": "清空原值"
+      },
+      {
+        "action": "type",
+        "target": "label:has-text('Token 预算（百万，0=关闭）') >> xpath=../following-sibling::div//input",
+        "value": "0",
+        "description": "输入边界值 0（关闭预算）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "label:has-text('Token 预算（百万，0=关闭）') >> xpath=../following-sibling::div//input",
+        "label": "预算输入框可见"
+      },
+      {
+        "type": "text_match",
+        "selector": "label:has-text('Token 预算（百万，0=关闭）') >> xpath=../following-sibling::div//input",
+        "expected": "0",
+        "label": "输入内容正确为 0"
+      },
+      {
+        "type": "element_enabled",
+        "selector": "[data-testid='btn-save-config']",
+        "label": "保存配置按钮可用"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": "label:has-text('Token 预算（百万，0=关闭）') >> xpath=../following-sibling::div//input",
+        "label": "输入框未被遮挡"
+      },
+      {
+        "type": "no_console_error",
+        "label": "边界值输入无 JS 错误"
+      }
+    ],
+    "visual_baseline": "v1-config-budget-zero-input_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "v1-config-budget-out-of-range-save-blocked",
+    "description": "异常路径/交互流程：预算输入越界值 99999（>max 1000）后点击「保存配置」，前端校验在发请求前拦截（app.js:2814-2822，fetch 前 return），显示错误横幅「❌ 保存失败：Token 预算（agents.token_budget_millions）必须为 0-1000 的整数（0=关闭）。」，不发任何 POST（实测 0 请求）。验证越界非法值不污染保存链路。导航出处：app.js:107 + app.js:2318（保存按钮 data-testid=btn-save-config）+ app.js:2297（#config-save-banner）。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/#config",
+        "description": "进入配置页"
+      },
+      {
+        "action": "wait",
+        "value": "2000",
+        "description": "等待表单加载"
+      },
+      {
+        "action": "click",
+        "target": "label:has-text('Token 预算（百万，0=关闭）') >> xpath=../following-sibling::div//input",
+        "description": "聚焦预算输入框"
+      },
+      {
+        "action": "clear",
+        "target": "label:has-text('Token 预算（百万，0=关闭）') >> xpath=../following-sibling::div//input",
+        "description": "清空"
+      },
+      {
+        "action": "type",
+        "target": "label:has-text('Token 预算（百万，0=关闭）') >> xpath=../following-sibling::div//input",
+        "value": "99999",
+        "description": "输入越界值 99999"
+      },
+      {
+        "action": "click",
+        "target": "[data-testid='btn-save-config']",
+        "description": "点击保存配置（应被前端校验拦截）"
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待错误横幅出现"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "text_match",
+        "selector": "label:has-text('Token 预算（百万，0=关闭）') >> xpath=../following-sibling::div//input",
+        "expected": "99999",
+        "label": "越界值保留于输入框"
+      },
+      {
+        "type": "element_visible",
+        "selector": "#config-save-banner",
+        "label": "错误横幅可见"
+      },
+      {
+        "type": "text_contains",
+        "selector": "#config-save-banner",
+        "expected": "Token 预算",
+        "label": "横幅指明 Token 预算键"
+      },
+      {
+        "type": "text_contains",
+        "selector": "#config-save-banner",
+        "expected": "0-1000",
+        "label": "横幅给出合法范围"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": "[data-testid='btn-save-config']",
+        "label": "保存按钮未被遮挡"
+      },
+      {
+        "type": "no_console_error",
+        "label": "越界拦截无 JS 错误"
+      }
+    ],
+    "visual_baseline": "v1-config-budget-out-of-range-save-blocked_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "v1-config-budget-save-success",
+    "description": "正向路径/交互流程（mock）：输入合法值 80 并保存，走完整保存链路（读取表单→范围校验通过→POST /api/config→成功横幅「✅ 配置已保存…，重启 daemon 后生效」且按钮恢复可用）。保存走热更新链路（design D5）。GET 与 POST 同为 /api/config（app.js:2794-2797 + server.py:541-548），故 mock **/api/config** 同时接管两者（响应形状对齐真实 GET 载荷实测自 8787 活体实例）——只验证前端反馈通路，不写真实 config.yaml。导航出处：app.js:107。",
+    "depends_on": [],
+    "external_net_errors_ok": true,
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "**/api/config**",
+        "value": "{\"llm\": {\"providers\": []}, \"agents\": {\"models\": {}, \"max_concurrent\": 5, \"run_timeout_seconds\": 3600, \"max_turns\": 300, \"daily_run_limit\": 50, \"token_budget_millions\": 50, \"impl_run_budget\": 4}, \"gates\": {\"approve_mode\": \"manual\"}, \"scope\": \"user\", \"raw_exists\": true, \"sources\": {\"llm\": \"user\", \"agents.models\": \"user\", \"agents.max_concurrent\": \"user\", \"agents.run_timeout_seconds\": \"user\", \"agents.max_turns\": \"user\", \"agents.daily_run_limit\": \"user\", \"agents.token_budget_millions\": \"user\", \"agents.impl_run_budget\": \"user\", \"gates.approve_mode\": \"user\"}, \"error\": null}",
+        "description": "mock 配置读写 API（GET+POST 同 URL）"
+      },
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/#config",
+        "description": "进入配置页（表单加载 mock 配置）"
+      },
+      {
+        "action": "wait",
+        "value": "2000",
+        "description": "等待表单 hydrate"
+      },
+      {
+        "action": "click",
+        "target": "label:has-text('Token 预算（百万，0=关闭）') >> xpath=../following-sibling::div//input",
+        "description": "聚焦预算输入框"
+      },
+      {
+        "action": "clear",
+        "target": "label:has-text('Token 预算（百万，0=关闭）') >> xpath=../following-sibling::div//input",
+        "description": "清空"
+      },
+      {
+        "action": "type",
+        "target": "label:has-text('Token 预算（百万，0=关闭）') >> xpath=../following-sibling::div//input",
+        "value": "80",
+        "description": "输入合法预算值 80（越过 50 的 80% 线场景起点）"
+      },
+      {
+        "action": "click",
+        "target": "[data-testid='btn-save-config']",
+        "description": "保存配置"
+      },
+      {
+        "action": "wait",
+        "value": "1500",
+        "description": "等待成功横幅"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "text_match",
+        "selector": "label:has-text('Token 预算（百万，0=关闭）') >> xpath=../following-sibling::div//input",
+        "expected": "80",
+        "label": "输入内容正确为 80"
+      },
+      {
+        "type": "element_visible",
+        "selector": "#config-save-banner",
+        "label": "成功横幅可见"
+      },
+      {
+        "type": "text_contains",
+        "selector": "#config-save-banner",
+        "expected": "配置已保存",
+        "label": "横幅提示保存成功"
+      },
+      {
+        "type": "element_enabled",
+        "selector": "[data-testid='btn-save-config']",
+        "label": "保存后按钮恢复可用"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": "[data-testid='btn-save-config']",
+        "label": "保存按钮未被遮挡"
+      },
+      {
+        "type": "no_console_error",
+        "label": "保存链路无 JS 错误"
+      }
+    ],
+    "visual_baseline": "v1-config-budget-save-success_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "v2-token-card-visible",
+    "description": "正向路径（v2 界面）：v2 AMIS Dashboard（dark 主题）的 SPEC 详情治理区同样展示「Token 消耗（累计）」卡（v1/v2 双界面铁律）：输入/输出累计与「成本不可用（网关未回传）」标注。卡 tpl 见 v2/pages/spec-detail.json:86（单 tpl 承载整卡，h3 包在自己 div 内满足冻结兄弟选择器契约）。导航出处：v2 hash 路由 #/spec/:project/:name（core/dashboard/static/v2/app.js:62-73）；v2 入口 /v2/index.html 由静态兜底路由提供（server.py:229-231 + static/v2/index.html）。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v2/index.html#/spec/fenixd/add-cost-observability",
+        "description": "进入 v2 SPEC 详情页"
+      },
+      {
+        "action": "wait",
+        "value": "3500",
+        "description": "等待 AMIS 页面 schema 加载与 service 渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "h3:has-text('Token 消耗（累计）')",
+        "label": "v2 Token 消耗卡标题可见"
+      },
+      {
+        "type": "text_contains",
+        "selector": "h3:has-text('Token 消耗（累计）') >> xpath=../following-sibling::div",
+        "expected": "输入",
+        "label": "v2 展示输入 token"
+      },
+      {
+        "type": "text_contains",
+        "selector": "h3:has-text('Token 消耗（累计）') >> xpath=../following-sibling::div",
+        "expected": "输出",
+        "label": "v2 展示输出 token"
+      },
+      {
+        "type": "text_contains",
+        "selector": "h3:has-text('Token 消耗（累计）') >> xpath=../..",
+        "expected": "成本不可用（网关未回传）",
+        "label": "v2 金额不伪造标注"
+      },
+      {
+        "type": "no_console_error",
+        "label": "v2 详情页无 JS 错误"
+      }
+    ],
+    "visual_baseline": "v2-token-card-visible_baseline",
+    "kind": "web"
+  },
+  {
+    "id": "v2-config-budget-input",
+    "description": "正向路径（v2 界面）：v2 配置页「并行度设置」页签内「Token 预算（百万，0=关闭）」数值输入可见、缺省 50、可编辑，desc 提示「达到 80% 提醒、100% 升级告警。0=关闭。」（config.json:43，含 min:0/max:1000）。选择器实测（.dark-Tabs-link / .dark-Form-item:has(label:has-text(...))) 于 8787 活体 v2 实例验证通过。导航出处：v2/app.js:73（#/config）+ v2/pages/config.json:43；v2 入口 server.py:229-231。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://localhost:8787/v2/index.html#/config",
+        "description": "进入 v2 配置页"
+      },
+      {
+        "action": "wait",
+        "value": "3000",
+        "description": "等待 AMIS 配置页渲染"
+      },
+      {
+        "action": "click",
+        "target": ".dark-Tabs-link:has-text('并行度设置')",
+        "description": "切换到并行度设置页签"
+      },
+      {
+        "action": "wait",
+        "value": "1500",
+        "description": "等待页签表单渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "label:has-text('Token 预算（百万，0=关闭）')",
+        "label": "v2 预算输入框标签可见"
+      },
+      {
+        "type": "text_match",
+        "selector": ".dark-Form-item:has(label:has-text('Token 预算（百万，0=关闭）')) input",
+        "expected": "50",
+        "label": "缺省值展示 50"
+      },
+      {
+        "type": "element_enabled",
+        "selector": ".dark-Form-item:has(label:has-text('Token 预算（百万，0=关闭）')) input",
+        "label": "输入框可编辑"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".dark-Form-item:has(label:has-text('Token 预算（百万，0=关闭）'))",
+        "expected": "80% 提醒",
+        "label": "desc 提示 80% 提醒阈值"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".dark-Form-item:has(label:has-text('Token 预算（百万，0=关闭）'))",
+        "expected": "0=关闭",
+        "label": "desc 提示 0=关闭语义"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".dark-Form-item:has(label:has-text('Token 预算（百万，0=关闭）')) input",
+        "label": "输入框未被遮挡"
+      },
+      {
+        "type": "no_console_error",
+        "label": "v2 配置页无 JS 错误"
+      }
+    ],
+    "visual_baseline": "v2-config-budget-input_baseline",
+    "kind": "web"
+  }
+]

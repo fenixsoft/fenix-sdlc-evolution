@@ -1,0 +1,394 @@
+[
+  {
+    "id": "sanitize-fallback-exits-str",
+    "kind": "cli",
+    "description": "占位符在场（str 形态）×三类回退出口：模块常量 CODE_FIX_TEST_TARGETS_FALLBACK=tests/ 在场，链末批恒全量、触碰面映射空集、定向配置关三个回退出口均返回消毒副本（占位符替换为 tests/），分流语义（targeted=False）与原 spec 契约对象不被改写；含占位符独占命令边界（消毒后恰为 tests/）。出处 core/code_fix.py:2185-2215（_resolve_batch_regression_spec）、:1232/:1361（占位符常量与 _apply_test_targets）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "PYTHONPATH=. python3 - <<'FENIX_PROBE'\n\nimport json, tempfile\nfrom pathlib import Path\nfrom types import SimpleNamespace\nfrom core.code_fix import CodeFixOrchestrator\nfrom core.verify_contract import RegressionSpec\n\n\ndef make_orch(segment, agent_runner=None, root=None):\n    logs = []\n    orch = CodeFixOrchestrator(\n        agent_runner=agent_runner,\n        project_root=root or Path(tempfile.mkdtemp(prefix=\"probe-root-\")),\n        config={\"admin\": {\"code_review_fix\": segment}},\n        logger=None,\n    )\n    orch._logger = SimpleNamespace(**{\n        lv: (lambda l: lambda *a, **k: logs.append((l, a[1] if len(a) > 1 else \"\")))(lv)\n        for lv in (\"info\", \"warning\", \"error\")})\n    orch._logs = logs\n    return orch\n\n\ndef make_wt(orphan=False):\n    wt = Path(tempfile.mkdtemp(prefix=\"probe-wt-\"))\n    (wt / \".fenix\" / \"code-review\").mkdir(parents=True)\n    (wt / \"tests\").mkdir()\n    if orphan:\n        fixed = \"core/orphan.py\"\n    else:\n        (wt / \"core\").mkdir()\n        (wt / \"core\" / \"foo.py\").write_text(\"X = 1\\n\", encoding=\"utf-8\")\n        (wt / \"tests\" / \"test_foo.py\").write_text(\n            \"import core.foo\\n\\n\\ndef test_x():\\n    assert core.foo.X == 1\\n\",\n            encoding=\"utf-8\")\n        fixed = \"core/foo.py\"\n    (wt / \".fenix\" / \"code-review\" / \"fix-out-run-1.jsonl\").write_text(\n        json.dumps({\"item_id\": \"a\", \"status\": \"fixed\", \"file\": fixed}) + \"\\n\",\n        encoding=\"utf-8\")\n    return wt\n\n\nimport core.code_fix as cf\nfrom core.code_fix import CODE_FIX_TEST_TARGETS_FALLBACK\n\nprint(\"FALLBACK_CONST\", repr(CODE_FIX_TEST_TARGETS_FALLBACK))\nassert CODE_FIX_TEST_TARGETS_FALLBACK == \"tests/\", \"模块常量 CODE_FIX_TEST_TARGETS_FALLBACK 须为 tests/\"\n\nRAW = \"pytest {test_targets} -q --junit-xml out.xml\"\nEXPECT = \"pytest tests/ -q --junit-xml out.xml\"\nspec = RegressionSpec(cmd=RAW, output=\".fenix/junit.xml\", timeout_seconds=600)\n\n# 回退出口1：链末批恒全量（core/code_fix.py:2198-2199）\no = make_orch({\"enabled\": True, \"targeted_regression\": True})\neff, targeted, targets = o._resolve_batch_regression_spec(\n    spec, make_wt(), \"run-1\", batch_no=1, is_last_batch=True)\nprint(\"LAST_BATCH\", repr(eff.cmd))\nassert eff.cmd == EXPECT, \"链末批回退须消毒为 tests/\"\nassert targeted is False and targets == [], \"消毒不得翻转分流语义\"\nassert spec.cmd == RAW, \"原 spec 契约对象不被原地改写\"\n\n# 回退出口2：触碰面映射空集（core/code_fix.py:2210-2215）\no = make_orch({\"enabled\": True, \"targeted_regression\": True})\neff, targeted, targets = o._resolve_batch_regression_spec(\n    spec, make_wt(orphan=True), \"run-1\", batch_no=1, is_last_batch=False)\nprint(\"EMPTY_MAP\", repr(eff.cmd))\nassert eff.cmd == EXPECT, \"映射空集回退须消毒为 tests/\"\nassert targeted is False and targets == []\n\n# 回退出口3：定向配置关（core/code_fix.py:2198-2199）\no = make_orch({\"enabled\": True, \"targeted_regression\": False})\neff, targeted, targets = o._resolve_batch_regression_spec(\n    spec, make_wt(), \"run-1\", batch_no=1, is_last_batch=False)\nprint(\"CONFIG_OFF\", repr(eff.cmd))\nassert eff.cmd == EXPECT, \"配置关回退须消毒为 tests/\"\nassert targeted is False and targets == []\n\n# 边界：占位符即整条命令 → 消毒后恰为 tests/\nedge = RegressionSpec(cmd=\"{test_targets}\", output=\".fenix/junit.xml\", timeout_seconds=600)\no = make_orch({\"enabled\": True, \"targeted_regression\": True})\neff, _, _ = o._resolve_batch_regression_spec(edge, make_wt(), \"run-1\", batch_no=1, is_last_batch=True)\nprint(\"EDGE_ONLY\", repr(eff.cmd))\nassert eff.cmd == \"tests/\", \"占位符独占命令消毒后应为 tests/\"\n\nprint(\"P1-OK str 形态三类回退出口消毒\")\n\nFENIX_PROBE",
+        "timeout": 120
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "FALLBACK_CONST 'tests/'"
+      },
+      {
+        "type": "output_match",
+        "expected": "LAST_BATCH 'pytest tests/ -q --junit-xml out.xml'"
+      },
+      {
+        "type": "output_match",
+        "expected": "EMPTY_MAP 'pytest tests/ -q --junit-xml out.xml'"
+      },
+      {
+        "type": "output_match",
+        "expected": "CONFIG_OFF 'pytest tests/ -q --junit-xml out.xml'"
+      },
+      {
+        "type": "output_match",
+        "expected": "EDGE_ONLY 'tests/'"
+      },
+      {
+        "type": "output_match",
+        "expected": "P1-OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "sanitize-fallback-exits-list",
+    "kind": "cli",
+    "description": "占位符在场（list/argv 形态）×三类回退出口：占位元素恰等占位符展开为 tests/（元素级替换），内嵌形态 dir={test_targets} 原位替换为 dir=tests/（非剥离畸变），其余元素逐字保留，原 cmd 不被原地改写。出处 core/code_fix.py:1361-1397（_apply_test_targets list 两态语义）、design「消毒缺省值选型」",
+    "steps": [
+      {
+        "action": "run",
+        "command": "PYTHONPATH=. python3 - <<'FENIX_PROBE'\n\nimport json, tempfile\nfrom pathlib import Path\nfrom types import SimpleNamespace\nfrom core.code_fix import CodeFixOrchestrator\nfrom core.verify_contract import RegressionSpec\n\n\ndef make_orch(segment, agent_runner=None, root=None):\n    logs = []\n    orch = CodeFixOrchestrator(\n        agent_runner=agent_runner,\n        project_root=root or Path(tempfile.mkdtemp(prefix=\"probe-root-\")),\n        config={\"admin\": {\"code_review_fix\": segment}},\n        logger=None,\n    )\n    orch._logger = SimpleNamespace(**{\n        lv: (lambda l: lambda *a, **k: logs.append((l, a[1] if len(a) > 1 else \"\")))(lv)\n        for lv in (\"info\", \"warning\", \"error\")})\n    orch._logs = logs\n    return orch\n\n\ndef make_wt(orphan=False):\n    wt = Path(tempfile.mkdtemp(prefix=\"probe-wt-\"))\n    (wt / \".fenix\" / \"code-review\").mkdir(parents=True)\n    (wt / \"tests\").mkdir()\n    if orphan:\n        fixed = \"core/orphan.py\"\n    else:\n        (wt / \"core\").mkdir()\n        (wt / \"core\" / \"foo.py\").write_text(\"X = 1\\n\", encoding=\"utf-8\")\n        (wt / \"tests\" / \"test_foo.py\").write_text(\n            \"import core.foo\\n\\n\\ndef test_x():\\n    assert core.foo.X == 1\\n\",\n            encoding=\"utf-8\")\n        fixed = \"core/foo.py\"\n    (wt / \".fenix\" / \"code-review\" / \"fix-out-run-1.jsonl\").write_text(\n        json.dumps({\"item_id\": \"a\", \"status\": \"fixed\", \"file\": fixed}) + \"\\n\",\n        encoding=\"utf-8\")\n    return wt\n\n\nEXACT = [\"python3\", \"-m\", \"pytest\", \"{test_targets}\", \"-q\", \"--junit-xml=out.xml\"]\nEXACT_EXPECT = [\"python3\", \"-m\", \"pytest\", \"tests/\", \"-q\", \"--junit-xml=out.xml\"]\nEMBED = [\"python3\", \"-m\", \"pytest\", \"dir={test_targets}\", \"-q\"]\nEMBED_EXPECT = [\"python3\", \"-m\", \"pytest\", \"dir=tests/\", \"-q\"]\n\n\ndef no_placeholder(cmd):\n    return all(\"{test_targets}\" not in str(el) for el in cmd)\n\n\n# 占位元素恰等占位符 × 三类回退出口\nspec = RegressionSpec(cmd=list(EXACT), output=\".fenix/junit.xml\", timeout_seconds=600)\no = make_orch({\"enabled\": True, \"targeted_regression\": True})\neff, targeted, targets = o._resolve_batch_regression_spec(\n    spec, make_wt(), \"run-1\", batch_no=1, is_last_batch=True)\nprint(\"LAST_BATCH_LIST\", eff.cmd)\nassert eff.cmd == EXACT_EXPECT, \"链末批回退 list 形态须元素级替换为 tests/\"\nassert no_placeholder(eff.cmd) and targeted is False and targets == []\nassert spec.cmd == EXACT, \"原 list cmd 不被原地改写\"\n\no = make_orch({\"enabled\": True, \"targeted_regression\": True})\neff, _, _ = o._resolve_batch_regression_spec(\n    spec, make_wt(orphan=True), \"run-1\", batch_no=1, is_last_batch=False)\nprint(\"EMPTY_MAP_LIST\", eff.cmd)\nassert eff.cmd == EXACT_EXPECT, \"映射空集回退 list 形态须消毒\"\n\no = make_orch({\"enabled\": True, \"targeted_regression\": False})\neff, _, _ = o._resolve_batch_regression_spec(\n    spec, make_wt(), \"run-1\", batch_no=1, is_last_batch=False)\nprint(\"CONFIG_OFF_LIST\", eff.cmd)\nassert eff.cmd == EXACT_EXPECT, \"配置关回退 list 形态须消毒\"\n\n# 内嵌形态 dir={test_targets} → dir=tests/（非剥离畸变，design 消毒缺省值选型）\nspec2 = RegressionSpec(cmd=list(EMBED), output=\".fenix/junit.xml\", timeout_seconds=600)\no = make_orch({\"enabled\": True, \"targeted_regression\": True})\neff, _, _ = o._resolve_batch_regression_spec(\n    spec2, make_wt(), \"run-1\", batch_no=1, is_last_batch=True)\nprint(\"EMBED_LIST\", eff.cmd)\nassert eff.cmd == EMBED_EXPECT, \"内嵌占位符须原位替换为 dir=tests/\"\nassert no_placeholder(eff.cmd)\n\nprint(\"P2-OK list 形态三类回退出口消毒（占位元素 + 内嵌）\")\n\nFENIX_PROBE",
+        "timeout": 120
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "LAST_BATCH_LIST ['python3', '-m', 'pytest', 'tests/', '-q', '--junit-xml=out.xml']"
+      },
+      {
+        "type": "output_match",
+        "expected": "EMPTY_MAP_LIST ['python3', '-m', 'pytest', 'tests/', '-q', '--junit-xml=out.xml']"
+      },
+      {
+        "type": "output_match",
+        "expected": "CONFIG_OFF_LIST ['python3', '-m', 'pytest', 'tests/', '-q', '--junit-xml=out.xml']"
+      },
+      {
+        "type": "output_match",
+        "expected": "EMBED_LIST ['python3', '-m', 'pytest', 'dir=tests/', '-q']"
+      },
+      {
+        "type": "output_match",
+        "expected": "P2-OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "zero-migration-no-placeholder",
+    "kind": "cli",
+    "description": "无占位符零迁移：不含占位符的 cmd（str 与 list 两态）经三类回退出口均原样返回同一对象（零副本），命令逐字不变，回退行为与改动前一致。出处 specs/codefix-test-targets-sanitization「Scenario: 无占位符零迁移」、design「可无条件调用」",
+    "steps": [
+      {
+        "action": "run",
+        "command": "PYTHONPATH=. python3 - <<'FENIX_PROBE'\n\nimport json, tempfile\nfrom pathlib import Path\nfrom types import SimpleNamespace\nfrom core.code_fix import CodeFixOrchestrator\nfrom core.verify_contract import RegressionSpec\n\n\ndef make_orch(segment, agent_runner=None, root=None):\n    logs = []\n    orch = CodeFixOrchestrator(\n        agent_runner=agent_runner,\n        project_root=root or Path(tempfile.mkdtemp(prefix=\"probe-root-\")),\n        config={\"admin\": {\"code_review_fix\": segment}},\n        logger=None,\n    )\n    orch._logger = SimpleNamespace(**{\n        lv: (lambda l: lambda *a, **k: logs.append((l, a[1] if len(a) > 1 else \"\")))(lv)\n        for lv in (\"info\", \"warning\", \"error\")})\n    orch._logs = logs\n    return orch\n\n\ndef make_wt(orphan=False):\n    wt = Path(tempfile.mkdtemp(prefix=\"probe-wt-\"))\n    (wt / \".fenix\" / \"code-review\").mkdir(parents=True)\n    (wt / \"tests\").mkdir()\n    if orphan:\n        fixed = \"core/orphan.py\"\n    else:\n        (wt / \"core\").mkdir()\n        (wt / \"core\" / \"foo.py\").write_text(\"X = 1\\n\", encoding=\"utf-8\")\n        (wt / \"tests\" / \"test_foo.py\").write_text(\n            \"import core.foo\\n\\n\\ndef test_x():\\n    assert core.foo.X == 1\\n\",\n            encoding=\"utf-8\")\n        fixed = \"core/foo.py\"\n    (wt / \".fenix\" / \"code-review\" / \"fix-out-run-1.jsonl\").write_text(\n        json.dumps({\"item_id\": \"a\", \"status\": \"fixed\", \"file\": fixed}) + \"\\n\",\n        encoding=\"utf-8\")\n    return wt\n\n\nNP_STR = \"pytest tests/ -q\"\nNP_LIST = [\"python3\", \"-m\", \"pytest\", \"tests/\", \"-q\"]\n\nfor label, np_spec in ((\"str\", RegressionSpec(cmd=NP_STR, output=\".fenix/junit.xml\", timeout_seconds=600)),\n                       (\"list\", RegressionSpec(cmd=list(NP_LIST), output=\".fenix/junit.xml\", timeout_seconds=600))):\n    for exit_name, seg, last in (\n        (\"last_batch\", {\"enabled\": True, \"targeted_regression\": True}, True),\n        (\"empty_map\", {\"enabled\": True, \"targeted_regression\": True}, False),\n        (\"config_off\", {\"enabled\": True, \"targeted_regression\": False}, False),\n    ):\n        o = make_orch(seg)\n        eff, targeted, targets = o._resolve_batch_regression_spec(\n            np_spec, make_wt(orphan=True), \"run-1\", batch_no=1, is_last_batch=last)\n        same = eff is np_spec\n        print(\"ZERO_MIG\", label, exit_name, \"identity=\", same)\n        assert same, f\"无占位符 spec（{label}/{exit_name}）应原样返回同一对象（零副本零迁移）\"\n        assert eff.cmd == np_spec.cmd, f\"无占位符 cmd（{label}/{exit_name}）逐字不变\"\n        assert targeted is False\n\nprint(\"P3-OK 无占位符零迁移（str 与 list 两态 × 三类回退出口）\")\n\nFENIX_PROBE",
+        "timeout": 120
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "ZERO_MIG str last_batch identity= True"
+      },
+      {
+        "type": "output_match",
+        "expected": "ZERO_MIG list empty_map identity= True"
+      },
+      {
+        "type": "output_match",
+        "expected": "ZERO_MIG str config_off identity= True"
+      },
+      {
+        "type": "output_match",
+        "expected": "P3-OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "targeted-path-behavior-unchanged",
+    "kind": "cli",
+    "description": "定向路径行为不变：非末批+配置开+占位符+映射非空仍替换为触碰面映射目标 tests/test_foo.py（而非回退缺省 tests/），返回副本不改写原对象；定向判别依据（原 spec 的占位符声明）不被预替换。出处 core/code_fix.py:2203-2209（定向分支）、:1349（_cmd_has_test_targets 判别）、specs「Scenario: 定向场景逐字回归」",
+    "steps": [
+      {
+        "action": "run",
+        "command": "PYTHONPATH=. python3 - <<'FENIX_PROBE'\n\nimport json, tempfile\nfrom pathlib import Path\nfrom types import SimpleNamespace\nfrom core.code_fix import CodeFixOrchestrator\nfrom core.verify_contract import RegressionSpec\n\n\ndef make_orch(segment, agent_runner=None, root=None):\n    logs = []\n    orch = CodeFixOrchestrator(\n        agent_runner=agent_runner,\n        project_root=root or Path(tempfile.mkdtemp(prefix=\"probe-root-\")),\n        config={\"admin\": {\"code_review_fix\": segment}},\n        logger=None,\n    )\n    orch._logger = SimpleNamespace(**{\n        lv: (lambda l: lambda *a, **k: logs.append((l, a[1] if len(a) > 1 else \"\")))(lv)\n        for lv in (\"info\", \"warning\", \"error\")})\n    orch._logs = logs\n    return orch\n\n\ndef make_wt(orphan=False):\n    wt = Path(tempfile.mkdtemp(prefix=\"probe-wt-\"))\n    (wt / \".fenix\" / \"code-review\").mkdir(parents=True)\n    (wt / \"tests\").mkdir()\n    if orphan:\n        fixed = \"core/orphan.py\"\n    else:\n        (wt / \"core\").mkdir()\n        (wt / \"core\" / \"foo.py\").write_text(\"X = 1\\n\", encoding=\"utf-8\")\n        (wt / \"tests\" / \"test_foo.py\").write_text(\n            \"import core.foo\\n\\n\\ndef test_x():\\n    assert core.foo.X == 1\\n\",\n            encoding=\"utf-8\")\n        fixed = \"core/foo.py\"\n    (wt / \".fenix\" / \"code-review\" / \"fix-out-run-1.jsonl\").write_text(\n        json.dumps({\"item_id\": \"a\", \"status\": \"fixed\", \"file\": fixed}) + \"\\n\",\n        encoding=\"utf-8\")\n    return wt\n\n\nfrom core.code_fix import _cmd_has_test_targets\n\nspec = RegressionSpec(cmd=\"pytest {test_targets} -q --junit-xml out.xml\",\n                      output=\".fenix/junit.xml\", timeout_seconds=600)\no = make_orch({\"enabled\": True, \"targeted_regression\": True})\neff, targeted, targets = o._resolve_batch_regression_spec(\n    spec, make_wt(), \"run-1\", batch_no=1, is_last_batch=False)\nprint(\"TARGETED\", targeted, targets, repr(eff.cmd))\nassert targeted is True, \"非末批+配置开+占位符+映射非空仍走定向分支\"\nassert targets == [\"tests/test_foo.py\"], \"映射目标不变\"\nassert eff.cmd == \"pytest tests/test_foo.py -q --junit-xml out.xml\", (\n    \"定向替换语义维持现状（映射目标，而非回退缺省 tests/）\")\nassert eff is not spec, \"定向仍返回副本、不改写既有契约对象\"\nassert spec.cmd == \"pytest {test_targets} -q --junit-xml out.xml\", \"判别原件不被预替换\"\nassert _cmd_has_test_targets(spec) is True, \"定向判别依据（原 spec 占位符声明）保持在场\"\n\nprint(\"P4-OK 定向路径行为不变（替换双轨 + 判别用原 spec）\")\n\nFENIX_PROBE",
+        "timeout": 120
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "TARGETED True ['tests/test_foo.py'] 'pytest tests/test_foo.py -q --junit-xml out.xml'"
+      },
+      {
+        "type": "output_match",
+        "expected": "P4-OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "retry-round-sanitize-mapped-subset",
+    "kind": "cli",
+    "description": "定向重试轮 mapped=True 态消毒（str 形态）：stub runner 驱动 _run_batch_created 首轮回归失败（junit 明细可映射）→ 定向重试轮的 run_regression 收到消毒 spec（pytest tests/ …，无字面占位符），且 subset_nodeids 仍为失败用例 nodeids（子集语义保持）。出处 core/code_fix.py:3617-3621（重试轮现状字面透传点 reg_spec）、design「双 spec 保留策略」",
+    "steps": [
+      {
+        "action": "run",
+        "command": "PYTHONPATH=. python3 - <<'FENIX_PROBE'\n\nimport json, tempfile\nfrom pathlib import Path\nfrom types import SimpleNamespace\nfrom core.code_fix import CodeFixOrchestrator\nfrom core.verify_contract import RegressionSpec\n\n\ndef make_orch(segment, agent_runner=None, root=None):\n    logs = []\n    orch = CodeFixOrchestrator(\n        agent_runner=agent_runner,\n        project_root=root or Path(tempfile.mkdtemp(prefix=\"probe-root-\")),\n        config={\"admin\": {\"code_review_fix\": segment}},\n        logger=None,\n    )\n    orch._logger = SimpleNamespace(**{\n        lv: (lambda l: lambda *a, **k: logs.append((l, a[1] if len(a) > 1 else \"\")))(lv)\n        for lv in (\"info\", \"warning\", \"error\")})\n    orch._logs = logs\n    return orch\n\n\ndef make_wt(orphan=False):\n    wt = Path(tempfile.mkdtemp(prefix=\"probe-wt-\"))\n    (wt / \".fenix\" / \"code-review\").mkdir(parents=True)\n    (wt / \"tests\").mkdir()\n    if orphan:\n        fixed = \"core/orphan.py\"\n    else:\n        (wt / \"core\").mkdir()\n        (wt / \"core\" / \"foo.py\").write_text(\"X = 1\\n\", encoding=\"utf-8\")\n        (wt / \"tests\" / \"test_foo.py\").write_text(\n            \"import core.foo\\n\\n\\ndef test_x():\\n    assert core.foo.X == 1\\n\",\n            encoding=\"utf-8\")\n        fixed = \"core/foo.py\"\n    (wt / \".fenix\" / \"code-review\" / \"fix-out-run-1.jsonl\").write_text(\n        json.dumps({\"item_id\": \"a\", \"status\": \"fixed\", \"file\": fixed}) + \"\\n\",\n        encoding=\"utf-8\")\n    return wt\n\n\nclass Stop(Exception):\n    pass\n\n\nclass StubRunner:\n    _running_agents = {}\n\n    def __init__(self, project_root):\n        self.project_root = project_root\n        self.reg_calls = 0\n        self.captured = []\n\n    def run_code_fix(self, wt, items, run_id=None, failure_summary=None, **kw):\n        return SimpleNamespace(success=True, run_id=run_id, error=None)\n\n    def run_regression(self, spec, reason=None, project_root=None, lock_root=None,\n                       subset_nodeids=None):\n        self.reg_calls += 1\n        self.captured.append((self.reg_calls, spec.cmd, subset_nodeids))\n        if self.reg_calls == 1:\n            return SimpleNamespace(status=\"failed\", run_id=\"reg-1\",\n                                   snapshot={\"failures\": [{'classname': 'tests.test_foo', 'name': 'test_x', 'message': 'boom'}]})\n        raise Stop()\n\n\nclass StubWm:\n    def cleanup(self, wt, success=True):\n        pass\n\n\nroot = Path(tempfile.mkdtemp(prefix=\"probe-retry-root-\"))\nrunner = StubRunner(root)\norch = CodeFixOrchestrator(\n    agent_runner=runner, project_root=root,\n    config={\"admin\": {\"code_review_fix\": {\"enabled\": True, \"targeted_regression\": True}}},\n    logger=None)\nwt = make_wt()\nspec = RegressionSpec(cmd='pytest {test_targets} -q --junit-xml out.xml', output=\".fenix/junit.xml\", timeout_seconds=600)\nctx = {\"batch_no\": 1, \"items\": [{\"item_id\": \"a\"}], \"item_ids\": [\"a\"],\n       \"total\": 1, \"done\": 0, \"regression_spec\": spec}\ntry:\n    orch._run_batch_created(StubWm(), wt, None, ctx, run_id=\"run-1\")\nexcept Stop:\n    pass\n\nprint(\"CAPTURED\", 'mapped', runner.captured)\nassert len(runner.captured) == 2, \"首轮 + 一轮定向重试共两次回归\"\nfirst_cmd, second_cmd = runner.captured[0][1], runner.captured[1][1]\n\ndef has_literal(cmd):\n    if isinstance(cmd, str):\n        return \"{test_targets}\" in cmd\n    return any(\"{test_targets}\" in str(el) for el in cmd)\n\nassert not has_literal(first_cmd), \"首轮回归（回退出口）不得字面透传占位符\"\nassert not has_literal(second_cmd), \"定向重试轮（两态）不得字面透传占位符\"\nassert second_cmd == 'pytest tests/ -q --junit-xml out.xml', \"重试轮 spec 须为消毒副本（缺省 tests/）\"\n\n\nassert runner.captured[1][2] == [\"tests/test_foo.py::test_x\"], (\n    \"mapped 态子集语义保持：subset_nodeids=失败用例 nodeids\")\nprint(\"P5-OK 重试轮 mapped 态消毒 + 子集保持（str 形态）\")\n\nFENIX_PROBE",
+        "timeout": 120
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "CAPTURED mapped"
+      },
+      {
+        "type": "output_match",
+        "expected": "'pytest tests/ -q --junit-xml out.xml', ['tests/test_foo.py::test_x']"
+      },
+      {
+        "type": "output_match",
+        "expected": "P5-OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "retry-round-sanitize-unmapped-full",
+    "kind": "cli",
+    "description": "定向重试轮 mapped=False 态消毒（list 形态）：首轮回归失败且无结构化明细（fallback_full）→ 重试轮回退全量，收到消毒 spec（占位元素替换为 tests/）且 subset_nodeids=None（全量语义保持）。出处 core/code_fix.py:3609-3612（mapped 真假共用 ctx 原件 reg_spec）、:724-757（_ingest_failure_round fallback_full）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "PYTHONPATH=. python3 - <<'FENIX_PROBE'\n\nimport json, tempfile\nfrom pathlib import Path\nfrom types import SimpleNamespace\nfrom core.code_fix import CodeFixOrchestrator\nfrom core.verify_contract import RegressionSpec\n\n\ndef make_orch(segment, agent_runner=None, root=None):\n    logs = []\n    orch = CodeFixOrchestrator(\n        agent_runner=agent_runner,\n        project_root=root or Path(tempfile.mkdtemp(prefix=\"probe-root-\")),\n        config={\"admin\": {\"code_review_fix\": segment}},\n        logger=None,\n    )\n    orch._logger = SimpleNamespace(**{\n        lv: (lambda l: lambda *a, **k: logs.append((l, a[1] if len(a) > 1 else \"\")))(lv)\n        for lv in (\"info\", \"warning\", \"error\")})\n    orch._logs = logs\n    return orch\n\n\ndef make_wt(orphan=False):\n    wt = Path(tempfile.mkdtemp(prefix=\"probe-wt-\"))\n    (wt / \".fenix\" / \"code-review\").mkdir(parents=True)\n    (wt / \"tests\").mkdir()\n    if orphan:\n        fixed = \"core/orphan.py\"\n    else:\n        (wt / \"core\").mkdir()\n        (wt / \"core\" / \"foo.py\").write_text(\"X = 1\\n\", encoding=\"utf-8\")\n        (wt / \"tests\" / \"test_foo.py\").write_text(\n            \"import core.foo\\n\\n\\ndef test_x():\\n    assert core.foo.X == 1\\n\",\n            encoding=\"utf-8\")\n        fixed = \"core/foo.py\"\n    (wt / \".fenix\" / \"code-review\" / \"fix-out-run-1.jsonl\").write_text(\n        json.dumps({\"item_id\": \"a\", \"status\": \"fixed\", \"file\": fixed}) + \"\\n\",\n        encoding=\"utf-8\")\n    return wt\n\n\nclass Stop(Exception):\n    pass\n\n\nclass StubRunner:\n    _running_agents = {}\n\n    def __init__(self, project_root):\n        self.project_root = project_root\n        self.reg_calls = 0\n        self.captured = []\n\n    def run_code_fix(self, wt, items, run_id=None, failure_summary=None, **kw):\n        return SimpleNamespace(success=True, run_id=run_id, error=None)\n\n    def run_regression(self, spec, reason=None, project_root=None, lock_root=None,\n                       subset_nodeids=None):\n        self.reg_calls += 1\n        self.captured.append((self.reg_calls, spec.cmd, subset_nodeids))\n        if self.reg_calls == 1:\n            return SimpleNamespace(status=\"failed\", run_id=\"reg-1\",\n                                   snapshot={\"failures\": []})\n        raise Stop()\n\n\nclass StubWm:\n    def cleanup(self, wt, success=True):\n        pass\n\n\nroot = Path(tempfile.mkdtemp(prefix=\"probe-retry-root-\"))\nrunner = StubRunner(root)\norch = CodeFixOrchestrator(\n    agent_runner=runner, project_root=root,\n    config={\"admin\": {\"code_review_fix\": {\"enabled\": True, \"targeted_regression\": True}}},\n    logger=None)\nwt = make_wt()\nspec = RegressionSpec(cmd=['python3', '-m', 'pytest', '{test_targets}', '-q', '--junit-xml=out.xml'], output=\".fenix/junit.xml\", timeout_seconds=600)\nctx = {\"batch_no\": 1, \"items\": [{\"item_id\": \"a\"}], \"item_ids\": [\"a\"],\n       \"total\": 1, \"done\": 0, \"regression_spec\": spec}\ntry:\n    orch._run_batch_created(StubWm(), wt, None, ctx, run_id=\"run-1\")\nexcept Stop:\n    pass\n\nprint(\"CAPTURED\", 'unmapped', runner.captured)\nassert len(runner.captured) == 2, \"首轮 + 一轮定向重试共两次回归\"\nfirst_cmd, second_cmd = runner.captured[0][1], runner.captured[1][1]\n\ndef has_literal(cmd):\n    if isinstance(cmd, str):\n        return \"{test_targets}\" in cmd\n    return any(\"{test_targets}\" in str(el) for el in cmd)\n\nassert not has_literal(first_cmd), \"首轮回归（回退出口）不得字面透传占位符\"\nassert not has_literal(second_cmd), \"定向重试轮（两态）不得字面透传占位符\"\nassert second_cmd == ['python3', '-m', 'pytest', 'tests/', '-q', '--junit-xml=out.xml'], \"重试轮 spec 须为消毒副本（缺省 tests/）\"\n\n\nassert runner.captured[1][2] is None, \"mapped=False 回退全量语义保持（subset_nodeids=None）\"\nprint(\"P6-OK 重试轮未映射态消毒 + 全量回退保持（list 形态）\")\n\nFENIX_PROBE",
+        "timeout": 120
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "CAPTURED unmapped"
+      },
+      {
+        "type": "output_match",
+        "expected": "(2, ['python3', '-m', 'pytest', 'tests/', '-q', '--junit-xml=out.xml'], None)"
+      },
+      {
+        "type": "output_match",
+        "expected": "P6-OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "safe-comment-form-noop-shell-exec",
+    "kind": "cli",
+    "description": "fenixd 安全注释形态无害：${FENIX_TEST_TARGETS:-tests/} 加 #{test_targets} 注释位的 verify.yaml 写法经回退消毒后，注释位被替换为 #tests/（词首注释 pytest 不可见）、不产生重复收集参数，回退窗口（FENIX_TEST_TARGETS 不在场）shell 实跑恰收集 1 例通过。出处 .fenix/verify.yaml regression.cmd 安全形态（工作区 13 行写法）、design「兼容性与风险」",
+    "steps": [
+      {
+        "action": "run",
+        "command": "PYTHONPATH=. python3 - <<'FENIX_PROBE'\n\nimport json, tempfile\nfrom pathlib import Path\nfrom types import SimpleNamespace\nfrom core.code_fix import CodeFixOrchestrator\nfrom core.verify_contract import RegressionSpec\n\n\ndef make_orch(segment, agent_runner=None, root=None):\n    logs = []\n    orch = CodeFixOrchestrator(\n        agent_runner=agent_runner,\n        project_root=root or Path(tempfile.mkdtemp(prefix=\"probe-root-\")),\n        config={\"admin\": {\"code_review_fix\": segment}},\n        logger=None,\n    )\n    orch._logger = SimpleNamespace(**{\n        lv: (lambda l: lambda *a, **k: logs.append((l, a[1] if len(a) > 1 else \"\")))(lv)\n        for lv in (\"info\", \"warning\", \"error\")})\n    orch._logs = logs\n    return orch\n\n\ndef make_wt(orphan=False):\n    wt = Path(tempfile.mkdtemp(prefix=\"probe-wt-\"))\n    (wt / \".fenix\" / \"code-review\").mkdir(parents=True)\n    (wt / \"tests\").mkdir()\n    if orphan:\n        fixed = \"core/orphan.py\"\n    else:\n        (wt / \"core\").mkdir()\n        (wt / \"core\" / \"foo.py\").write_text(\"X = 1\\n\", encoding=\"utf-8\")\n        (wt / \"tests\" / \"test_foo.py\").write_text(\n            \"import core.foo\\n\\n\\ndef test_x():\\n    assert core.foo.X == 1\\n\",\n            encoding=\"utf-8\")\n        fixed = \"core/foo.py\"\n    (wt / \".fenix\" / \"code-review\" / \"fix-out-run-1.jsonl\").write_text(\n        json.dumps({\"item_id\": \"a\", \"status\": \"fixed\", \"file\": fixed}) + \"\\n\",\n        encoding=\"utf-8\")\n    return wt\n\n\nimport os\nimport subprocess\n\nSAFE_CMD = (\"python3 -m pytest ${FENIX_TEST_TARGETS:-tests/} -q \"\n            \"--junit-xml=.fenix/regression/junit.xml #{test_targets}\")\nspec = RegressionSpec(cmd=SAFE_CMD, output=\".fenix/regression/junit.xml\", timeout_seconds=600)\n\nwt = Path(tempfile.mkdtemp(prefix=\"probe-safe-wt-\"))\n(wt / \".fenix\" / \"code-review\").mkdir(parents=True)\n(wt / \"tests\").mkdir()\n(wt / \"tests\" / \"test_safe.py\").write_text(\"def test_ok():\\n    assert True\\n\", encoding=\"utf-8\")\n(wt / \".fenix\" / \"code-review\" / \"fix-out-run-1.jsonl\").write_text(\n    json.dumps({\"item_id\": \"a\", \"status\": \"fixed\", \"file\": \"core/orphan.py\"}) + \"\\n\",\n    encoding=\"utf-8\")\n\no = make_orch({\"enabled\": True, \"targeted_regression\": True})\neff, targeted, targets = o._resolve_batch_regression_spec(\n    spec, wt, \"run-1\", batch_no=1, is_last_batch=False)\nprint(\"SANITIZED_SAFE\", repr(eff.cmd))\nassert \"{test_targets}\" not in eff.cmd, \"安全形态注释位中的占位符仍须被消毒替换\"\nassert \"#tests/\" in eff.cmd, \"注释位 token 替换为 #tests/（词首注释，pytest 不可见）\"\nassert targeted is False and targets == []\n\n# 回退窗口 FENIX_TEST_TARGETS 不在场（显式剥离模拟），shell 执行消毒后命令\nenv = {k: v for k, v in os.environ.items() if k != \"FENIX_TEST_TARGETS\"}\nproc = subprocess.run(eff.cmd, shell=True, cwd=wt, env=env,\n                      capture_output=True, text=True, timeout=180)\nprint(\"SHELL_EXIT\", proc.returncode)\nprint(\"\\n\".join((proc.stdout + proc.stderr).splitlines()[-3:]))\nassert proc.returncode == 0, \"消毒后安全形态命令须可正常执行\"\nassert \"1 passed\" in proc.stdout, \"注释位替换不得产生重复收集参数（恰收集 1 例）\"\n\nprint(\"P7-OK fenixd 安全注释形态消毒后无害 no-op\")\n\nFENIX_PROBE",
+        "timeout": 300
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "SANITIZED_SAFE"
+      },
+      {
+        "type": "output_match",
+        "expected": "SHELL_EXIT 0"
+      },
+      {
+        "type": "output_match",
+        "expected": "1 passed"
+      },
+      {
+        "type": "output_match",
+        "expected": "P7-OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "delivered-test-suite-green",
+    "kind": "cli",
+    "description": "交付测试套件全绿（回归点）：tests/test_code_fix_affinity_batching.py 以 -v 运行（不并列 -q），改写的 3 处存量透传断言与新增四组用例全部通过（exit 0 + PASSED 行 + passed 汇总）。出处 tests/test_code_fix_affinity_batching.py:557-632（存量三处 assertIs 改写点）、tasks 2.1/2.2",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_code_fix_affinity_batching.py -v --tb=short",
+        "timeout": 300
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": " passed"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "delivered-new-test-groups-present",
+    "kind": "cli",
+    "description": "交付测试四组新增用例在场：ast 枚举 tests/test_code_fix_affinity_batching.py 的 test_ 函数（基线 37 个），新增后总数 ≥41（占位符×三类回退、重试轮两态消毒、无占位符零迁移、安全注释形态无害，每组覆盖 str/list 两态），并列出全部用例名供审计。出处 tasks 2.2、proposal「测试对齐」",
+    "steps": [
+      {
+        "action": "run",
+        "command": "PYTHONPATH=. python3 - <<'FENIX_PROBE'\n\nimport ast\nimport pathlib\n\nsrc = pathlib.Path(\"tests/test_code_fix_affinity_batching.py\").read_text(encoding=\"utf-8\")\ntree = ast.parse(src)\nnames = sorted(\n    n.name for n in ast.walk(tree)\n    if isinstance(n, ast.FunctionDef) and n.name.startswith(\"test_\"))\nprint(\"TEST_COUNT\", len(names))\nprint(\"\\n\".join(names))\n# 基线 37 个 test_ 函数（本 SPEC 前 ast 实测，与 pytest 收集数一致）；\n# 四组新增（每组至少 1 例，str+list 两态）\nassert len(names) >= 41, f\"应新增至少四组用例（基线 37 → ≥41），实测 {len(names)}\"\nprint(\"P9-OK 交付测试四组新增在场\")\n\nFENIX_PROBE",
+        "timeout": 120
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "TEST_COUNT"
+      },
+      {
+        "type": "output_match",
+        "expected": "P9-OK 交付测试四组新增在场"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "config-template-safety-guidance",
+    "kind": "cli",
+    "description": "配置规约落地（config.template）：targeted_regression 注释段含 MUST NOT 把 {test_targets} 直接写进参数位的警示，并补安全 cmd 写法样例（#{test_targets} 注释位或 ${FENIX_TEST_TARGETS:-…} env 缺省展开形态），纠正原 :471 引导写占位符的表述。出处 .fenix/config.template.yaml:466-476、tasks 3.1",
+    "steps": [
+      {
+        "action": "run",
+        "command": "PYTHONPATH=. python3 - <<'FENIX_PROBE'\n\nimport pathlib\n\ntext = pathlib.Path(\".fenix/config.template.yaml\").read_text(encoding=\"utf-8\")\nlines = text.splitlines()\nidx = [i for i, l in enumerate(lines) if \"targeted_regression:\" in l and l.strip().startswith(\"#\")]\nassert idx, \"config.template.yaml 须保留 targeted_regression 配置键文档\"\ni = idx[0]\nblock = \"\\n\".join(lines[max(0, i - 30):i + 2])\nprint(\"BLOCK_TAIL\", repr(block[-300:]))\nassert \"MUST NOT\" in block, \"targeted_regression 注释段须含 MUST NOT 参数位警示\"\nhas_safe_sample = (\"#{test_targets}\" in block) or (\"${FENIX_TEST_TARGETS:-\" in block)\nassert has_safe_sample, \"注释段须补安全 cmd 写法样例（注释位 #{test_targets} 或 env 缺省展开形态）\"\nprint(\"P10-OK config.template 安全样例与警示在场\")\n\nFENIX_PROBE",
+        "timeout": 120
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "P10-OK config.template 安全样例与警示在场"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "verify-yaml-convention-committed",
+    "kind": "cli",
+    "description": "配置规约落地（verify.yaml 入库）：regression.cmd 采用 ${FENIX_TEST_TARGETS:-tests/} env 缺省展开 + #{test_targets} 注释位双轨写法（YAML 解析后注释位仍在场＝整体加引号入库的间接证明），文件含 MUST NOT 参数位警示的写法规约。出处 .fenix/verify.yaml:101-105（现状裸 cmd）、tasks 3.2（git diff 实测 +12/-1）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "PYTHONPATH=. python3 - <<'FENIX_PROBE'\n\nimport pathlib\n\nimport yaml\n\npath = pathlib.Path(\".fenix/verify.yaml\")\ntext = path.read_text(encoding=\"utf-8\")\ndata = yaml.safe_load(text)\ncmd = (data.get(\"regression\") or {}).get(\"cmd\") or \"\"\nprint(\"VERIFY_CMD\", repr(cmd))\nassert \"${FENIX_TEST_TARGETS:-tests/}\" in cmd, \"regression.cmd 须采用 env 缺省展开注入测试集\"\nassert \"#{test_targets}\" in cmd, (\n    \"cmd 值（YAML 解析后）须含 #{test_targets} 注释位——不加引号会被 YAML 当行内注释剥掉，\"\n    \"解析后仍在场即证明整体加引号入库\")\nassert \"MUST NOT\" in text, \"verify.yaml 须含 MUST NOT 把占位符写进参数位的写法规约\"\nprint(\"P11-OK verify.yaml 13 行写法规约入库\")\n\nFENIX_PROBE",
+        "timeout": 120
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "VERIFY_CMD"
+      },
+      {
+        "type": "output_match",
+        "expected": "P11-OK verify.yaml 13 行写法规约入库"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "regression-facade-end-to-end-sanitized",
+    "kind": "cli",
+    "description": "消毒 spec 端到端（交互流程 + 回归点）：安全形态 cmd 经映射空集回退消毒后，传入真实 run_regression 门面在隔离夹具执行——全量通过且收集 2 例；再以失败 nodeids 子集回归通过且只跑 1 例（消毒后 tests/ 成为可替换收集目标，mapped 态子集语义恢复）。出处 core/agent_runner/maintenance_runs.py:1685（run_regression 门面）、:1622（_apply_pytest_subset）、design「mapped 态子集语义反而恢复」",
+    "steps": [
+      {
+        "action": "run",
+        "command": "PYTHONPATH=. python3 - <<'FENIX_PROBE'\n\nimport json, tempfile\nfrom pathlib import Path\nfrom types import SimpleNamespace\nfrom core.code_fix import CodeFixOrchestrator\nfrom core.verify_contract import RegressionSpec\n\n\ndef make_orch(segment, agent_runner=None, root=None):\n    logs = []\n    orch = CodeFixOrchestrator(\n        agent_runner=agent_runner,\n        project_root=root or Path(tempfile.mkdtemp(prefix=\"probe-root-\")),\n        config={\"admin\": {\"code_review_fix\": segment}},\n        logger=None,\n    )\n    orch._logger = SimpleNamespace(**{\n        lv: (lambda l: lambda *a, **k: logs.append((l, a[1] if len(a) > 1 else \"\")))(lv)\n        for lv in (\"info\", \"warning\", \"error\")})\n    orch._logs = logs\n    return orch\n\n\ndef make_wt(orphan=False):\n    wt = Path(tempfile.mkdtemp(prefix=\"probe-wt-\"))\n    (wt / \".fenix\" / \"code-review\").mkdir(parents=True)\n    (wt / \"tests\").mkdir()\n    if orphan:\n        fixed = \"core/orphan.py\"\n    else:\n        (wt / \"core\").mkdir()\n        (wt / \"core\" / \"foo.py\").write_text(\"X = 1\\n\", encoding=\"utf-8\")\n        (wt / \"tests\" / \"test_foo.py\").write_text(\n            \"import core.foo\\n\\n\\ndef test_x():\\n    assert core.foo.X == 1\\n\",\n            encoding=\"utf-8\")\n        fixed = \"core/foo.py\"\n    (wt / \".fenix\" / \"code-review\" / \"fix-out-run-1.jsonl\").write_text(\n        json.dumps({\"item_id\": \"a\", \"status\": \"fixed\", \"file\": fixed}) + \"\\n\",\n        encoding=\"utf-8\")\n    return wt\n\n\nfrom core.agent_runner.maintenance_runs import run_regression\n\nSAFE_CMD = (\"python3 -m pytest ${FENIX_TEST_TARGETS:-tests/} -q \"\n            \"--junit-xml=.fenix/regression/junit.xml #{test_targets}\")\nspec = RegressionSpec(cmd=SAFE_CMD, output=\".fenix/regression/junit.xml\", timeout_seconds=600)\n\nwt = Path(tempfile.mkdtemp(prefix=\"probe-fac-wt-\"))\n(wt / \".fenix\" / \"code-review\").mkdir(parents=True)\n(wt / \"tests\").mkdir()\n(wt / \"tests\" / \"test_facade.py\").write_text(\n    \"def test_ok():\\n    assert True\\n\\n\\ndef test_two():\\n    assert True\\n\",\n    encoding=\"utf-8\")\n(wt / \".fenix\" / \"code-review\" / \"fix-out-run-1.jsonl\").write_text(\n    json.dumps({\"item_id\": \"a\", \"status\": \"fixed\", \"file\": \"core/orphan.py\"}) + \"\\n\",\n    encoding=\"utf-8\")\nroot = Path(tempfile.mkdtemp(prefix=\"probe-fac-root-\"))\nrunner = SimpleNamespace(project_root=root, logger=None, _running_agents={})\n\no = make_orch({\"enabled\": True, \"targeted_regression\": True}, agent_runner=runner, root=root)\neff, targeted, targets = o._resolve_batch_regression_spec(\n    spec, wt, \"run-1\", batch_no=1, is_last_batch=False)\nprint(\"SANITIZED\", repr(eff.cmd))\nassert \"{test_targets}\" not in eff.cmd, \"门面收到的 spec 须已消毒\"\n\nfull = run_regression(runner, eff, reason=\"probe\", project_root=wt, lock_root=root)\nsnap = full.snapshot or {}\nprint(\"FULL\", full.status, \"total=\", snap.get(\"total\"))\nassert full.status == \"passed\", \"消毒 spec 经真实回归门面全量通过\"\nassert snap.get(\"total\") == 2, \"全量收集 2 例\"\n\n# mapped 态子集语义恢复：消毒后 tests/ 成为可替换收集目标（design 双 spec 保留策略）\nsub = run_regression(runner, eff, reason=\"probe\", project_root=wt, lock_root=root,\n                     subset_nodeids=[\"tests/test_facade.py::test_ok\"])\nsnap2 = sub.snapshot or {}\nprint(\"SUBSET\", sub.status, \"total=\", snap2.get(\"total\"))\nassert sub.status == \"passed\", \"子集回归通过\"\nassert snap2.get(\"total\") == 1, \"子集替换生效：只重跑指定 nodeid（2 例夹具只跑 1 例）\"\n\nprint(\"P12-OK 消毒 spec 端到端经真实回归门面（全量 + mapped 子集恢复）\")\n\nFENIX_PROBE",
+        "timeout": 300
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "SANITIZED"
+      },
+      {
+        "type": "output_match",
+        "expected": "FULL passed total= 2"
+      },
+      {
+        "type": "output_match",
+        "expected": "SUBSET passed total= 1"
+      },
+      {
+        "type": "output_match",
+        "expected": "P12-OK"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  }
+]

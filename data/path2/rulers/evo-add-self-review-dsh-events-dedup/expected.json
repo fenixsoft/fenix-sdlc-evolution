@@ -1,0 +1,40 @@
+{
+  "spec": "evo-add-self-review-dsh-events-dedup",
+  "group": "S",
+  "patient": "0c54c87b6635bde916dd5870434b7d9521a68940",
+  "expected_pass": [
+    "dsh-companion-contract-tests-pass",
+    "companion-and-main-counted-once-probe",
+    "orphan-companion-not-in-stale-probe",
+    "filter-no-false-positive-probe",
+    "full-file-regression-existing-behavior",
+    "combined-dedup-and-filter-both-globs-probe"
+  ],
+  "valid_ids": [
+    "dsh-companion-contract-tests-pass",
+    "companion-and-main-counted-once-probe",
+    "orphan-companion-not-in-stale-probe",
+    "filter-no-false-positive-probe",
+    "full-file-regression-existing-behavior",
+    "combined-dedup-and-filter-both-globs-probe"
+  ],
+  "inferred_all_pass": false,
+  "ruler_valid": true,
+  "final_report_status_by_id": {
+    "dsh-companion-contract-tests-pass": "pass",
+    "companion-and-main-counted-once-probe": "pass",
+    "orphan-companion-not-in-stale-probe": "pass",
+    "filter-no-false-positive-probe": "pass",
+    "full-file-regression-existing-behavior": "pass",
+    "combined-dedup-and-filter-both-globs-probe": "pass"
+  },
+  "final_report_mtime": "2026-10-30T18:05:29",
+  "archived_md_conclusion": "pass",
+  "validation_errors": [],
+  "normalization_notes": [],
+  "source": {
+    "progress_dir": "/root/fenixd/.fenix/verify-progress/evo-add-self-review-dsh-events-dedup",
+    "test_scenarios_sha256": "970688b9c55441e6cbc7034984584a81a40d519980622d2441433edf6d301c53"
+  },
+  "frozen_at": "2026-12-14T07:02:05Z"
+}

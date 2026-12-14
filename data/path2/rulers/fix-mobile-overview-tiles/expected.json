@@ -1,0 +1,95 @@
+{
+  "spec": "fix-mobile-overview-tiles",
+  "group": "R",
+  "patient": "f31300904fde4ccb763a361d6b7f028dca505ac3",
+  "expected_pass": [
+    "mobile-overview-eyebrow-hidden",
+    "mobile-overview-padding-tight",
+    "mobile-overview-numrow-wrap",
+    "mobile-project-searchbox-fullwidth",
+    "mobile-project-searchbox-interaction",
+    "desktop-overview-baseline",
+    "desktop-overview-searchbox-fixed-width",
+    "desktop-overview-card-layout-unchanged"
+  ],
+  "valid_ids": [
+    "mobile-overview-eyebrow-hidden",
+    "mobile-overview-padding-tight",
+    "mobile-overview-numrow-wrap",
+    "mobile-project-searchbox-fullwidth",
+    "mobile-project-searchbox-interaction",
+    "desktop-overview-baseline",
+    "desktop-overview-searchbox-fixed-width",
+    "desktop-overview-card-layout-unchanged"
+  ],
+  "inferred_all_pass": true,
+  "ruler_valid": true,
+  "final_report_status_by_id": {
+    "mobile-overview-eyebrow-hidden": "fail",
+    "mobile-overview-padding-tight": "pass",
+    "mobile-overview-numrow-wrap": "fail",
+    "mobile-project-searchbox-fullwidth": "fail",
+    "desktop-overview-baseline": "fail",
+    "desktop-overview-searchbox-fixed-width": "pass",
+    "desktop-overview-card-layout-unchanged": "pass",
+    "mobile-project-searchbox-interaction": "pass"
+  },
+  "final_report_mtime": "2026-09-07T21:03:57",
+  "archived_md_conclusion": "fail",
+  "validation_errors": [],
+  "normalization_notes": [
+    {
+      "id": "mobile-overview-eyebrow-hidden",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "mobile-overview-padding-tight",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "mobile-overview-numrow-wrap",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "mobile-project-searchbox-fullwidth",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "mobile-project-searchbox-interaction",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "desktop-overview-baseline",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "desktop-overview-searchbox-fixed-width",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "desktop-overview-card-layout-unchanged",
+      "notes": [
+        "kind inferred: web"
+      ]
+    }
+  ],
+  "source": {
+    "progress_dir": "/root/fenixd/.fenix/verify-progress/fix-mobile-overview-tiles",
+    "test_scenarios_sha256": "da34f12df44d03a2bf6d73c124a425d38b05f176b162205e8d02ecd7440b75c2"
+  },
+  "frozen_at": "2026-12-14T07:02:05Z"
+}

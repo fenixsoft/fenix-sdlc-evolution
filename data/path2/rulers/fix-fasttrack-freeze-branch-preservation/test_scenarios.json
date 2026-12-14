@@ -1,0 +1,339 @@
+[
+  {
+    "id": "impl-preservation-suite-green",
+    "kind": "cli",
+    "description": "验收任务 4.1-4.3 自证：新建回归测试文件 tests/test_fasttrack_freeze_preservation.py 存在且全绿，覆盖 S1 事故复现保全、S2 解冻续做闭环、S3 清理守护、S4 零提交退化、S5 保全 IO 异常不阻断冻结五组用例（spec.md Scenario S1-S5）。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_fasttrack_freeze_preservation.py -v --tb=short",
+        "description": "运行 fast-track 冻结保全回归测试套件"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "file_exists",
+        "path": "tests/test_fasttrack_freeze_preservation.py"
+      },
+      {
+        "type": "output_match",
+        "expected": "passed"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "s1-freeze-preserves-impl-site",
+    "kind": "cli",
+    "description": "S1 事故复现→保全生效（R1/R2，验收任务 2.1/4.1）：探针构造 fast-track 现场（main 基线 + 实现分支 fenix/…-1700000001 携 2 个未合并提交 + 独立 worktree + STATE branch/implementer_run 锚点），经零变更哨站点 _handle_fast_track_zero_change 第三次触发冻结转人工（core/pm_engine/dispatch/fast_track.py:2300 → freeze_for_human，core/state_machine.py:2291）。断言冻结后：实现分支存在且未合并提交完好（rev-list ahead=2）、STATE _frozen_hold: True、branch/implementer_run 锚点保留、pre-rmtree snapshot 快照在场（stash list / refs/stash / fsck dangling 提交主题多路判定，快照语义 core/worktree_manager/lifecycle.py:1276）、人工升级告警 evidence 并入保全摘要（分支名 + ahead 数，R2）；随后复驱哨站点断言重复保全幂等（快照计数不增）。实现前现状冒烟：frozen_hold/snapshot/evidence 断言为 false，实现后全绿。出处：specs/fasttrack-freeze-preservation/spec.md S1、design.md 防线 1。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PROBEEOF'\nimport json, os, shutil, subprocess, sys\nfrom pathlib import Path\nfrom types import SimpleNamespace\nfrom unittest.mock import MagicMock\n\nROOT = Path.cwd()\nsys.path.insert(0, str(ROOT))\nWS = ROOT / \".history\" / \"ft-freeze-probe\"\nif WS.exists():\n    shutil.rmtree(WS)\nPROOT = WS / \"proj\"\n(PROOT / \".fenix\").mkdir(parents=True)\n\ndef git(*args):\n    r = subprocess.run(\n        [\"git\", \"-C\", str(PROOT), \"-c\", \"user.email=probe@fenix.local\",\n         \"-c\", \"user.name=probe\"] + list(args),\n        capture_output=True, text=True)\n    if r.returncode != 0:\n        raise RuntimeError(f\"git {args} failed: {r.stderr}\")\n    return r\n\ndef gitw(*args):\n    r = subprocess.run(\n        [\"git\", \"-C\", str(PROOT / \"wt-impl\"), \"-c\", \"user.email=probe@fenix.local\",\n         \"-c\", \"user.name=probe\"] + list(args),\n        capture_output=True, text=True)\n    if r.returncode != 0:\n        raise RuntimeError(f\"git(wt) {args} failed: {r.stderr}\")\n    return r\n\ngit(\"init\", \"-q\", \"-b\", \"main\", \".\")\ngit(\"commit\", \"--allow-empty\", \"-q\", \"-m\", \"baseline\")\nBRANCH = \"fenix/ft-freeze-probe-1700000001\"\n\ndef make_impl_site(n_commits=2):\n    \"\"\"建实现分支（不 checkout 主 repo）+ 独立 worktree + n 个未合并提交。\"\"\"\n    git(\"branch\", \"-q\", BRANCH)\n    git(\"worktree\", \"add\", \"-q\", str(PROOT / \"wt-impl\"), BRANCH)\n    if n_commits >= 1:\n        # 首个提交落已跟踪文件（快照前提：stash create 只快照已跟踪改动）\n        (PROOT / \"wt-impl\" / \"work_0.py\").write_text(\"# impl 0\\n\", encoding=\"utf-8\")\n        gitw(\"add\", \"-A\")\n        gitw(\"commit\", \"-q\", \"-m\", \"impl commit 1\")\n        for i in range(1, n_commits):\n            gitw(\"commit\", \"--allow-empty\", \"-q\", \"-m\", f\"impl commit {i + 1}\")\n        # dirty 已跟踪改动（不提交）→ pre-rmtree 快照可产出（clean 无产出属正常）\n        (PROOT / \"wt-impl\" / \"work_0.py\").write_text(\n            \"# impl 0 modified\\n\", encoding=\"utf-8\")\n    else:\n        for i in range(n_commits):\n            gitw(\"commit\", \"--allow-empty\", \"-q\", \"-m\", f\"impl commit {i + 1}\")\n\nclass RecLogger:\n    def __init__(self):\n        self.records = []\n    def _rec(self, level, comp, text):\n        self.records.append((level, str(text)))\n    def debug(self, comp, text, *a, **k): self._rec(\"debug\", comp, text)\n    def info(self, comp, text, *a, **k): self._rec(\"info\", comp, text)\n    def warning(self, comp, text, *a, **k): self._rec(\"warning\", comp, text)\n    def error(self, comp, text, *a, **k): self._rec(\"error\", comp, text)\n\nLOG = RecLogger()\nfrom core.pm_engine import PMEngine\nfrom core.state_machine import StateMachine\nfrom core.worktree_manager import WorktreeManager\nfrom core.pm_engine.dispatch import Dispatcher\n\nSPEC = \"ft-freeze-probe\"\nsm = StateMachine(PROOT / \".fenix\" / \"STATE.md\", LOG)\nsm.add_spec(SPEC, {\"priority\": 5})\nsm.transition(SPEC, \"ready\")\nsm.update_spec(SPEC, {\"status\": \"implementing\"})\nengine = PMEngine(sm, MagicMock(), {}, PROOT, LOG)\nengine.handle_event = MagicMock()\nwm = WorktreeManager(base_dir=PROOT / \".fenix\", project_root=PROOT, logger=LOG)\nengine.agent_runner = MagicMock()\nengine.agent_runner.worktree_manager = wm\ndispatcher = Dispatcher(engine)\nengine.__dict__[\"_dispatcher_instance\"] = dispatcher\nengine._send_human_escalation_alert = MagicMock()\nresult = SimpleNamespace(run_id=\"run-probe-1\", worktree_dirty=[],\n                         worktree_path=str(PROOT / \"wt-impl\"))\n\ndef branch_alive(name):\n    return subprocess.run(\n        [\"git\", \"-C\", str(PROOT), \"rev-parse\", \"--verify\", name],\n        capture_output=True).returncode == 0\n\ndef ahead_count():\n    r = subprocess.run(\n        [\"git\", \"-C\", str(PROOT), \"rev-list\", \"--count\", f\"main..{BRANCH}\"],\n        capture_output=True, text=True)\n    return int((r.stdout or \"0\").strip() or 0)\n\ndef snapshot_count():\n    n = 0\n    for args in ([\"stash\", \"list\", \"--format=%s %H\"],\n                 [\"log\", \"-g\", \"refs/stash\", \"--format=%s\"]):\n        r = subprocess.run([\"git\", \"-C\", str(PROOT)] + args,\n                           capture_output=True, text=True)\n        n += (r.stdout or \"\").count(\"pre-rmtree snapshot\")\n    r = subprocess.run(\n        [\"git\", \"-C\", str(PROOT), \"fsck\", \"--no-reflogs\", \"--dangling\"],\n        capture_output=True, text=True)\n    for line in ((r.stdout or \"\") + (r.stderr or \"\")).splitlines():\n        if \"dangling commit\" in line:\n            sha = line.split()[-1]\n            m = subprocess.run(\n                [\"git\", \"-C\", str(PROOT), \"log\", \"-1\", \"--format=%s\", sha],\n                capture_output=True, text=True)\n            if \"pre-rmtree snapshot\" in (m.stdout or \"\"):\n                n += 1\n    return n\n\ndef alert_evidence():\n    cb = engine._send_human_escalation_alert\n    if not cb.call_args_list:\n        return \"\"\n    kw = cb.call_args_list[-1].kwargs\n    return \" \".join(str(v) for v in kw.values()) if kw else str(cb.call_args_list[-1])\n\nmake_impl_site(2)\nsm.update_spec(SPEC, {\"branch\": BRANCH, \"implementer_run\": \"impl-run-1\",\n                      \"_zero_change_attempts\": 2})\n# 零变更哨第三次触发冻结（ZERO_CHANGE_BREAKER_ATTEMPTS=3）；\n# R1：冻结前保全（快照 + 分支保留 + _frozen_hold + branch/implementer_run 锚点）。\ndispatcher._handle_fast_track_zero_change(SPEC, result)\nentry = sm.read_one(SPEC) or {}\nc1 = snapshot_count()\nout = {\n    \"branch_exists\": branch_alive(BRANCH),\n    \"ahead_commits\": ahead_count(),\n    \"status_blocked\": entry.get(\"status\") == \"blocked\",\n    \"frozen_true\": entry.get(\"frozen\") is True,\n    \"frozen_hold_true\": entry.get(\"_frozen_hold\") is True,\n    \"state_branch_kept\": entry.get(\"branch\") == BRANCH,\n    # 锚点保留=保全原子写回写当前 run id（fast_track: result.run_id or 既有值）\n    \"impl_run_kept\": entry.get(\"implementer_run\") == \"run-probe-1\",\n    \"snapshot_exists\": c1 >= 1,\n    \"alert_emitted\": bool(engine._send_human_escalation_alert.call_args_list),\n    \"evidence_has_branch\": BRANCH in alert_evidence(),\n    \"evidence_has_ahead\": \"2\" in alert_evidence(),\n}\n# 幂等：重复保全不产重复快照提交（design 幂等条款）\nout[\"idempotent_no_dup_snapshot\"] = False\nif out[\"branch_exists\"] and out[\"status_blocked\"] and out[\"frozen_true\"]:\n    sm.update_spec(SPEC, {\"_zero_change_attempts\": 2})\n    dispatcher._handle_fast_track_zero_change(SPEC, result)\n    out[\"idempotent_no_dup_snapshot\"] = snapshot_count() <= c1\nout[\"branch_still_alive_after_replay\"] = branch_alive(BRANCH)\nprint(json.dumps(out))\nok = all(v is True for k, v in out.items() if k != \"ahead_commits\") \\\n    and out[\"ahead_commits\"] == 2\nsys.exit(0 if ok else 1)\n\nPROBEEOF",
+        "as": "probe",
+        "description": "探针：python3 - stdin 直测 import core，构造 fast-track 冻结现场并输出结构化 JSON 结果"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "frozen_hold_true",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "state_branch_kept",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "impl_run_kept",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "snapshot_exists",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "alert_emitted",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "evidence_has_branch",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "idempotent_no_dup_snapshot",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "branch_still_alive_after_replay",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "ahead_commits",
+        "expected": 2
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "s2-unfreeze-hits-resume-channel",
+    "kind": "cli",
+    "description": "S2 冻结→解冻→续做闭环（R4，验收任务 4.1）：对 S1 同构保全现场（探针内先行复现冻结：零变更哨第三次触发 + 保全生效），裸调 unfreeze_spec(spec, status='implementing')（core/state_machine.py:2542；project_root/worktree_manager 自解析，fix-relocation-writeback-layer D6），断言命中 _resolve_preserved_branch 续做通道（core/state_machine.py:4143）：_recovery_resume: True、_frozen_hold 清零为 False、branch/implementer_run 锚点保留、status 回 implementing、实现分支仍存在且 ahead=2（续做解析命中保全分支而非从零新建）。本能力不改 unfreeze_spec 契约（现状冒烟：hold 未置位 → recovery_resume false，实现后全绿）。出处：specs/fasttrack-freeze-preservation/spec.md S2。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PROBEEOF'\nimport json, os, shutil, subprocess, sys\nfrom pathlib import Path\nfrom types import SimpleNamespace\nfrom unittest.mock import MagicMock\n\nROOT = Path.cwd()\nsys.path.insert(0, str(ROOT))\nWS = ROOT / \".history\" / \"ft-freeze-probe\"\nif WS.exists():\n    shutil.rmtree(WS)\nPROOT = WS / \"proj\"\n(PROOT / \".fenix\").mkdir(parents=True)\n\ndef git(*args):\n    r = subprocess.run(\n        [\"git\", \"-C\", str(PROOT), \"-c\", \"user.email=probe@fenix.local\",\n         \"-c\", \"user.name=probe\"] + list(args),\n        capture_output=True, text=True)\n    if r.returncode != 0:\n        raise RuntimeError(f\"git {args} failed: {r.stderr}\")\n    return r\n\ndef gitw(*args):\n    r = subprocess.run(\n        [\"git\", \"-C\", str(PROOT / \"wt-impl\"), \"-c\", \"user.email=probe@fenix.local\",\n         \"-c\", \"user.name=probe\"] + list(args),\n        capture_output=True, text=True)\n    if r.returncode != 0:\n        raise RuntimeError(f\"git(wt) {args} failed: {r.stderr}\")\n    return r\n\ngit(\"init\", \"-q\", \"-b\", \"main\", \".\")\ngit(\"commit\", \"--allow-empty\", \"-q\", \"-m\", \"baseline\")\nBRANCH = \"fenix/ft-freeze-probe-1700000001\"\n\ndef make_impl_site(n_commits=2):\n    \"\"\"建实现分支（不 checkout 主 repo）+ 独立 worktree + n 个未合并提交。\"\"\"\n    git(\"branch\", \"-q\", BRANCH)\n    git(\"worktree\", \"add\", \"-q\", str(PROOT / \"wt-impl\"), BRANCH)\n    for i in range(n_commits):\n        gitw(\"commit\", \"--allow-empty\", \"-q\", \"-m\", f\"impl commit {i + 1}\")\n\nclass RecLogger:\n    def __init__(self):\n        self.records = []\n    def _rec(self, level, comp, text):\n        self.records.append((level, str(text)))\n    def debug(self, comp, text, *a, **k): self._rec(\"debug\", comp, text)\n    def info(self, comp, text, *a, **k): self._rec(\"info\", comp, text)\n    def warning(self, comp, text, *a, **k): self._rec(\"warning\", comp, text)\n    def error(self, comp, text, *a, **k): self._rec(\"error\", comp, text)\n\nLOG = RecLogger()\nfrom core.pm_engine import PMEngine\nfrom core.state_machine import StateMachine\nfrom core.worktree_manager import WorktreeManager\nfrom core.pm_engine.dispatch import Dispatcher\n\nSPEC = \"ft-freeze-probe\"\nsm = StateMachine(PROOT / \".fenix\" / \"STATE.md\", LOG)\nsm.add_spec(SPEC, {\"priority\": 5})\nsm.transition(SPEC, \"ready\")\nsm.update_spec(SPEC, {\"status\": \"implementing\"})\nengine = PMEngine(sm, MagicMock(), {}, PROOT, LOG)\nengine.handle_event = MagicMock()\nwm = WorktreeManager(base_dir=PROOT / \".fenix\", project_root=PROOT, logger=LOG)\nengine.agent_runner = MagicMock()\nengine.agent_runner.worktree_manager = wm\ndispatcher = Dispatcher(engine)\nengine.__dict__[\"_dispatcher_instance\"] = dispatcher\nengine._send_human_escalation_alert = MagicMock()\nresult = SimpleNamespace(run_id=\"run-probe-1\", worktree_dirty=[])\n\ndef branch_alive(name):\n    return subprocess.run(\n        [\"git\", \"-C\", str(PROOT), \"rev-parse\", \"--verify\", name],\n        capture_output=True).returncode == 0\n\ndef ahead_count():\n    r = subprocess.run(\n        [\"git\", \"-C\", str(PROOT), \"rev-list\", \"--count\", f\"main..{BRANCH}\"],\n        capture_output=True, text=True)\n    return int((r.stdout or \"0\").strip() or 0)\n\ndef snapshot_count():\n    n = 0\n    for args in ([\"stash\", \"list\", \"--format=%s %H\"],\n                 [\"log\", \"-g\", \"refs/stash\", \"--format=%s\"]):\n        r = subprocess.run([\"git\", \"-C\", str(PROOT)] + args,\n                           capture_output=True, text=True)\n        n += (r.stdout or \"\").count(\"pre-rmtree snapshot\")\n    r = subprocess.run(\n        [\"git\", \"-C\", str(PROOT), \"fsck\", \"--no-reflogs\", \"--dangling\"],\n        capture_output=True, text=True)\n    for line in ((r.stdout or \"\") + (r.stderr or \"\")).splitlines():\n        if \"dangling commit\" in line:\n            sha = line.split()[-1]\n            m = subprocess.run(\n                [\"git\", \"-C\", str(PROOT), \"log\", \"-1\", \"--format=%s\", sha],\n                capture_output=True, text=True)\n            if \"pre-rmtree snapshot\" in (m.stdout or \"\"):\n                n += 1\n    return n\n\ndef alert_evidence():\n    cb = engine._send_human_escalation_alert\n    if not cb.call_args_list:\n        return \"\"\n    kw = cb.call_args_list[-1].kwargs\n    return \" \".join(str(v) for v in kw.values()) if kw else str(cb.call_args_list[-1])\n\nmake_impl_site(2)\nsm.update_spec(SPEC, {\"branch\": BRANCH, \"implementer_run\": \"impl-run-1\",\n                      \"_zero_change_attempts\": 2})\ndispatcher._handle_fast_track_zero_change(SPEC, result)\nfrozen = sm.read_one(SPEC) or {}\n# R4：解冻命中 _resolve_preserved_branch 续做通道（裸调自解析 project_root /\n# worktree_manager，fix-relocation-writeback-layer D6）\nsm.unfreeze_spec(SPEC, status=\"implementing\")\nentry = sm.read_one(SPEC) or {}\nout = {\n    \"was_frozen_with_hold\": frozen.get(\"_frozen_hold\") is True,\n    \"recovery_resume_true\": entry.get(\"_recovery_resume\") is True,\n    \"frozen_hold_cleared\": entry.get(\"_frozen_hold\") is False,\n    \"branch_kept\": entry.get(\"branch\") == BRANCH,\n    # 锚点保留=保全原子写回写当前 run id（fast_track: result.run_id or 既有值）\n    \"impl_run_kept\": entry.get(\"implementer_run\") == \"run-probe-1\",\n    \"status_implementing\": entry.get(\"status\") == \"implementing\",\n    \"frozen_cleared\": entry.get(\"frozen\") is False,\n    \"branch_alive\": branch_alive(BRANCH),\n    \"ahead_commits\": ahead_count(),\n}\nprint(json.dumps(out))\nok = all(v is True for k, v in out.items() if k != \"ahead_commits\") \\\n    and out[\"ahead_commits\"] == 2\nsys.exit(0 if ok else 1)\n\nPROBEEOF",
+        "as": "probe",
+        "description": "探针：python3 - stdin 直测 import core，构造 fast-track 冻结现场并输出结构化 JSON 结果"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "was_frozen_with_hold",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "recovery_resume_true",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "frozen_hold_cleared",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "branch_kept",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "impl_run_kept",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "status_implementing",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "frozen_cleared",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "branch_alive",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "ahead_commits",
+        "expected": 2
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "s3-cleanup-guard-skips-preserved-site",
+    "kind": "cli",
+    "description": "S3 清理守护（R3，验收任务 3.1/4.2）：对 S1 同构保全现场（冻结 + 保全生效后），依次驱动可删实现分支/spec worktree 的清理入口——失败收尾清理 wm.cleanup(wt, success=False)（core/worktree_manager/lifecycle.py branch -D 段，proposal 点名删除者候选：register_legacy 判定未覆盖 fast-track partial 形态）与陈旧清扫 wm.cleanup_stale_worktrees()（core/worktree_manager/stale_sweep.py:302，daemon 启动路径入口），断言：实现分支不被删（rev-parse 可解析、ahead=2 提交完好）、worktree 目录不被删、_frozen_hold 保持置位、守卫 WARNING 留痕在场（含 spec 名或分支名且带跳过/保留/守卫语义词）。守卫走一次性 STATE 读取不引入新锁序（R3）。出处：specs/fasttrack-freeze-preservation/spec.md S3。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PROBEEOF'\nimport json, os, shutil, subprocess, sys\nfrom pathlib import Path\nfrom types import SimpleNamespace\nfrom unittest.mock import MagicMock\n\nROOT = Path.cwd()\nsys.path.insert(0, str(ROOT))\nWS = ROOT / \".history\" / \"ft-freeze-probe\"\nif WS.exists():\n    shutil.rmtree(WS)\nPROOT = WS / \"proj\"\n(PROOT / \".fenix\").mkdir(parents=True)\n\ndef git(*args):\n    r = subprocess.run(\n        [\"git\", \"-C\", str(PROOT), \"-c\", \"user.email=probe@fenix.local\",\n         \"-c\", \"user.name=probe\"] + list(args),\n        capture_output=True, text=True)\n    if r.returncode != 0:\n        raise RuntimeError(f\"git {args} failed: {r.stderr}\")\n    return r\n\ndef gitw(*args):\n    r = subprocess.run(\n        [\"git\", \"-C\", str(PROOT / \"wt-impl\"), \"-c\", \"user.email=probe@fenix.local\",\n         \"-c\", \"user.name=probe\"] + list(args),\n        capture_output=True, text=True)\n    if r.returncode != 0:\n        raise RuntimeError(f\"git(wt) {args} failed: {r.stderr}\")\n    return r\n\ngit(\"init\", \"-q\", \"-b\", \"main\", \".\")\ngit(\"commit\", \"--allow-empty\", \"-q\", \"-m\", \"baseline\")\nBRANCH = \"fenix/ft-freeze-probe-1700000001\"\n\ndef make_impl_site(n_commits=2):\n    \"\"\"建实现分支（不 checkout 主 repo）+ 独立 worktree + n 个未合并提交。\"\"\"\n    git(\"branch\", \"-q\", BRANCH)\n    git(\"worktree\", \"add\", \"-q\", str(PROOT / \"wt-impl\"), BRANCH)\n    for i in range(n_commits):\n        gitw(\"commit\", \"--allow-empty\", \"-q\", \"-m\", f\"impl commit {i + 1}\")\n\nclass RecLogger:\n    def __init__(self):\n        self.records = []\n    def _rec(self, level, comp, text):\n        self.records.append((level, str(text)))\n    def debug(self, comp, text, *a, **k): self._rec(\"debug\", comp, text)\n    def info(self, comp, text, *a, **k): self._rec(\"info\", comp, text)\n    def warning(self, comp, text, *a, **k): self._rec(\"warning\", comp, text)\n    def error(self, comp, text, *a, **k): self._rec(\"error\", comp, text)\n\nLOG = RecLogger()\nfrom core.pm_engine import PMEngine\nfrom core.state_machine import StateMachine\nfrom core.worktree_manager import WorktreeManager\nfrom core.pm_engine.dispatch import Dispatcher\n\nSPEC = \"ft-freeze-probe\"\nsm = StateMachine(PROOT / \".fenix\" / \"STATE.md\", LOG)\nsm.add_spec(SPEC, {\"priority\": 5})\nsm.transition(SPEC, \"ready\")\nsm.update_spec(SPEC, {\"status\": \"implementing\"})\nengine = PMEngine(sm, MagicMock(), {}, PROOT, LOG)\nengine.handle_event = MagicMock()\nwm = WorktreeManager(base_dir=PROOT / \".fenix\", project_root=PROOT, logger=LOG)\nengine.agent_runner = MagicMock()\nengine.agent_runner.worktree_manager = wm\ndispatcher = Dispatcher(engine)\nengine.__dict__[\"_dispatcher_instance\"] = dispatcher\nengine._send_human_escalation_alert = MagicMock()\nresult = SimpleNamespace(run_id=\"run-probe-1\", worktree_dirty=[])\n\ndef branch_alive(name):\n    return subprocess.run(\n        [\"git\", \"-C\", str(PROOT), \"rev-parse\", \"--verify\", name],\n        capture_output=True).returncode == 0\n\ndef ahead_count():\n    r = subprocess.run(\n        [\"git\", \"-C\", str(PROOT), \"rev-list\", \"--count\", f\"main..{BRANCH}\"],\n        capture_output=True, text=True)\n    return int((r.stdout or \"0\").strip() or 0)\n\ndef snapshot_count():\n    n = 0\n    for args in ([\"stash\", \"list\", \"--format=%s %H\"],\n                 [\"log\", \"-g\", \"refs/stash\", \"--format=%s\"]):\n        r = subprocess.run([\"git\", \"-C\", str(PROOT)] + args,\n                           capture_output=True, text=True)\n        n += (r.stdout or \"\").count(\"pre-rmtree snapshot\")\n    r = subprocess.run(\n        [\"git\", \"-C\", str(PROOT), \"fsck\", \"--no-reflogs\", \"--dangling\"],\n        capture_output=True, text=True)\n    for line in ((r.stdout or \"\") + (r.stderr or \"\")).splitlines():\n        if \"dangling commit\" in line:\n            sha = line.split()[-1]\n            m = subprocess.run(\n                [\"git\", \"-C\", str(PROOT), \"log\", \"-1\", \"--format=%s\", sha],\n                capture_output=True, text=True)\n            if \"pre-rmtree snapshot\" in (m.stdout or \"\"):\n                n += 1\n    return n\n\ndef alert_evidence():\n    cb = engine._send_human_escalation_alert\n    if not cb.call_args_list:\n        return \"\"\n    kw = cb.call_args_list[-1].kwargs\n    return \" \".join(str(v) for v in kw.values()) if kw else str(cb.call_args_list[-1])\n\nmake_impl_site(2)\nsm.update_spec(SPEC, {\"branch\": BRANCH, \"implementer_run\": \"impl-run-1\",\n                      \"_zero_change_attempts\": 2})\ndispatcher._handle_fast_track_zero_change(SPEC, result)\nfrozen = sm.read_one(SPEC) or {}\n# R3：对保全现场驱动清理入口——陈旧清扫（daemon 启动路径入口）与\n# 失败收尾清理（lifecycle branch -D 段，proposal 点名删除者候选）\nwm.cleanup(PROOT / \"wt-impl\", success=False)\nwm.cleanup_stale_worktrees()\nentry = sm.read_one(SPEC) or {}\nguard_texts = [\n    t for lv, t in LOG.records if lv in (\"warning\", \"error\")\n    and (SPEC in t or BRANCH in t)\n    and any(w in t.lower() for w in (\n        \"跳过\", \"skip\", \"guard\", \"protect\", \"preserv\", \"frozen\", \"hold\",\n        \"保留\", \"遗产\", \"legacy\"))\n]\nout = {\n    \"was_frozen_with_hold\": frozen.get(\"_frozen_hold\") is True,\n    \"branch_alive_after_sweep\": branch_alive(BRANCH),\n    \"worktree_alive_after_cleanup\": (PROOT / \"wt-impl\").exists(),\n    \"ahead_commits\": ahead_count(),\n    \"guard_warning_logged\": bool(guard_texts),\n    \"hold_still_set\": entry.get(\"_frozen_hold\") is True,\n}\nprint(json.dumps(out))\nok = all(v is True for k, v in out.items() if k != \"ahead_commits\") \\\n    and out[\"ahead_commits\"] == 2\nsys.exit(0 if ok else 1)\n\nPROBEEOF",
+        "as": "probe",
+        "description": "探针：python3 - stdin 直测 import core，构造 fast-track 冻结现场并输出结构化 JSON 结果"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "was_frozen_with_hold",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "branch_alive_after_sweep",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "worktree_alive_after_cleanup",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "hold_still_set",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "guard_warning_logged",
+        "expected": true
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "s4-zero-commit-degrades-to-current",
+    "kind": "cli",
+    "description": "S4 零提交退化（R1 退化条款，验收任务 4.3）：探针构造零未合并提交现场（实现分支指向基线 tip，ahead=0），经零变更哨站点第三次触发冻结，断言保全退化为现状行为：不置 _frozen_hold、不产 pre-rmtree snapshot 快照（多路判定计数=0）、冻结照常完成（blocked+frozen+人工升级告警发出）——与 _resolve_preserved_branch 的零提交剔除口径一致（core/state_machine.py:4246 ahead<=0 退化）。现状冒烟：该场景对未实现树亦全绿（退化=现状），作为探针构造/驱动链路的现状基线。出处：specs/fasttrack-freeze-preservation/spec.md S4。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PROBEEOF'\nimport json, os, shutil, subprocess, sys\nfrom pathlib import Path\nfrom types import SimpleNamespace\nfrom unittest.mock import MagicMock\n\nROOT = Path.cwd()\nsys.path.insert(0, str(ROOT))\nWS = ROOT / \".history\" / \"ft-freeze-probe\"\nif WS.exists():\n    shutil.rmtree(WS)\nPROOT = WS / \"proj\"\n(PROOT / \".fenix\").mkdir(parents=True)\n\ndef git(*args):\n    r = subprocess.run(\n        [\"git\", \"-C\", str(PROOT), \"-c\", \"user.email=probe@fenix.local\",\n         \"-c\", \"user.name=probe\"] + list(args),\n        capture_output=True, text=True)\n    if r.returncode != 0:\n        raise RuntimeError(f\"git {args} failed: {r.stderr}\")\n    return r\n\ndef gitw(*args):\n    r = subprocess.run(\n        [\"git\", \"-C\", str(PROOT / \"wt-impl\"), \"-c\", \"user.email=probe@fenix.local\",\n         \"-c\", \"user.name=probe\"] + list(args),\n        capture_output=True, text=True)\n    if r.returncode != 0:\n        raise RuntimeError(f\"git(wt) {args} failed: {r.stderr}\")\n    return r\n\ngit(\"init\", \"-q\", \"-b\", \"main\", \".\")\ngit(\"commit\", \"--allow-empty\", \"-q\", \"-m\", \"baseline\")\nBRANCH = \"fenix/ft-freeze-probe-1700000001\"\n\ndef make_impl_site(n_commits=2):\n    \"\"\"建实现分支（不 checkout 主 repo）+ 独立 worktree + n 个未合并提交。\"\"\"\n    git(\"branch\", \"-q\", BRANCH)\n    git(\"worktree\", \"add\", \"-q\", str(PROOT / \"wt-impl\"), BRANCH)\n    for i in range(n_commits):\n        gitw(\"commit\", \"--allow-empty\", \"-q\", \"-m\", f\"impl commit {i + 1}\")\n\nclass RecLogger:\n    def __init__(self):\n        self.records = []\n    def _rec(self, level, comp, text):\n        self.records.append((level, str(text)))\n    def debug(self, comp, text, *a, **k): self._rec(\"debug\", comp, text)\n    def info(self, comp, text, *a, **k): self._rec(\"info\", comp, text)\n    def warning(self, comp, text, *a, **k): self._rec(\"warning\", comp, text)\n    def error(self, comp, text, *a, **k): self._rec(\"error\", comp, text)\n\nLOG = RecLogger()\nfrom core.pm_engine import PMEngine\nfrom core.state_machine import StateMachine\nfrom core.worktree_manager import WorktreeManager\nfrom core.pm_engine.dispatch import Dispatcher\n\nSPEC = \"ft-freeze-probe\"\nsm = StateMachine(PROOT / \".fenix\" / \"STATE.md\", LOG)\nsm.add_spec(SPEC, {\"priority\": 5})\nsm.transition(SPEC, \"ready\")\nsm.update_spec(SPEC, {\"status\": \"implementing\"})\nengine = PMEngine(sm, MagicMock(), {}, PROOT, LOG)\nengine.handle_event = MagicMock()\nwm = WorktreeManager(base_dir=PROOT / \".fenix\", project_root=PROOT, logger=LOG)\nengine.agent_runner = MagicMock()\nengine.agent_runner.worktree_manager = wm\ndispatcher = Dispatcher(engine)\nengine.__dict__[\"_dispatcher_instance\"] = dispatcher\nengine._send_human_escalation_alert = MagicMock()\nresult = SimpleNamespace(run_id=\"run-probe-1\", worktree_dirty=[])\n\ndef branch_alive(name):\n    return subprocess.run(\n        [\"git\", \"-C\", str(PROOT), \"rev-parse\", \"--verify\", name],\n        capture_output=True).returncode == 0\n\ndef ahead_count():\n    r = subprocess.run(\n        [\"git\", \"-C\", str(PROOT), \"rev-list\", \"--count\", f\"main..{BRANCH}\"],\n        capture_output=True, text=True)\n    return int((r.stdout or \"0\").strip() or 0)\n\ndef snapshot_count():\n    n = 0\n    for args in ([\"stash\", \"list\", \"--format=%s %H\"],\n                 [\"log\", \"-g\", \"refs/stash\", \"--format=%s\"]):\n        r = subprocess.run([\"git\", \"-C\", str(PROOT)] + args,\n                           capture_output=True, text=True)\n        n += (r.stdout or \"\").count(\"pre-rmtree snapshot\")\n    r = subprocess.run(\n        [\"git\", \"-C\", str(PROOT), \"fsck\", \"--no-reflogs\", \"--dangling\"],\n        capture_output=True, text=True)\n    for line in ((r.stdout or \"\") + (r.stderr or \"\")).splitlines():\n        if \"dangling commit\" in line:\n            sha = line.split()[-1]\n            m = subprocess.run(\n                [\"git\", \"-C\", str(PROOT), \"log\", \"-1\", \"--format=%s\", sha],\n                capture_output=True, text=True)\n            if \"pre-rmtree snapshot\" in (m.stdout or \"\"):\n                n += 1\n    return n\n\ndef alert_evidence():\n    cb = engine._send_human_escalation_alert\n    if not cb.call_args_list:\n        return \"\"\n    kw = cb.call_args_list[-1].kwargs\n    return \" \".join(str(v) for v in kw.values()) if kw else str(cb.call_args_list[-1])\n\n# 零未合并提交形态：实现分支指向基线 tip\nmake_impl_site(0)\nsm.update_spec(SPEC, {\"branch\": BRANCH, \"implementer_run\": \"impl-run-1\",\n                      \"_zero_change_attempts\": 2})\ndispatcher._handle_fast_track_zero_change(SPEC, result)\nentry = sm.read_one(SPEC) or {}\nout = {\n    \"frozen_hold_not_set\": entry.get(\"_frozen_hold\") is not True,\n    \"no_snapshot\": snapshot_count() == 0,\n    \"frozen_true\": entry.get(\"frozen\") is True,\n    \"status_blocked\": entry.get(\"status\") == \"blocked\",\n    \"alert_emitted\": bool(engine._send_human_escalation_alert.call_args_list),\n}\nprint(json.dumps(out))\nsys.exit(0 if all(v is True for v in out.values()) else 1)\n\nPROBEEOF",
+        "as": "probe",
+        "description": "探针：python3 - stdin 直测 import core，构造 fast-track 冻结现场并输出结构化 JSON 结果"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "frozen_hold_not_set",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "no_snapshot",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "frozen_true",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "status_blocked",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "alert_emitted",
+        "expected": true
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "s5-preserve-failure-fail-open",
+    "kind": "cli",
+    "description": "S5 保全失败不阻断冻结（R1 fail-open 条款，验收任务 4.3）：探针在 S1 同构现场上注入保全动作层 IO 异常（monkeypatch subprocess.run：git stash create 子进程抛 OSError 'injected: snapshot io failure'；rev-list 不受影响，保全解析可命中分支），驱动冻结站点断言：异常不上抛（站点驱动正常返回，fail-open 结构生效）、冻结本身成功完成（blocked+frozen+人工升级告警发出）、保全失败 ERROR/WARNING 审计留痕在场（注入后新增留痕 ≥1）、实现分支仍保留。与 fast_track.py 既有「冻结 IO 失败不放大处置」守卫同向（core/pm_engine/dispatch/fast_track.py:2294 try/except 收口）。现状冒烟：当前树无保全逻辑，该场景亦绿（fail-open 不回潮守护），机制存在性由 S1/S2 验收。出处：specs/fasttrack-freeze-preservation/spec.md S5。",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PROBEEOF'\nimport json, os, shutil, subprocess, sys\nfrom pathlib import Path\nfrom types import SimpleNamespace\nfrom unittest.mock import MagicMock\n\nROOT = Path.cwd()\nsys.path.insert(0, str(ROOT))\nWS = ROOT / \".history\" / \"ft-freeze-probe\"\nif WS.exists():\n    shutil.rmtree(WS)\nPROOT = WS / \"proj\"\n(PROOT / \".fenix\").mkdir(parents=True)\n\ndef git(*args):\n    r = subprocess.run(\n        [\"git\", \"-C\", str(PROOT), \"-c\", \"user.email=probe@fenix.local\",\n         \"-c\", \"user.name=probe\"] + list(args),\n        capture_output=True, text=True)\n    if r.returncode != 0:\n        raise RuntimeError(f\"git {args} failed: {r.stderr}\")\n    return r\n\ndef gitw(*args):\n    r = subprocess.run(\n        [\"git\", \"-C\", str(PROOT / \"wt-impl\"), \"-c\", \"user.email=probe@fenix.local\",\n         \"-c\", \"user.name=probe\"] + list(args),\n        capture_output=True, text=True)\n    if r.returncode != 0:\n        raise RuntimeError(f\"git(wt) {args} failed: {r.stderr}\")\n    return r\n\ngit(\"init\", \"-q\", \"-b\", \"main\", \".\")\ngit(\"commit\", \"--allow-empty\", \"-q\", \"-m\", \"baseline\")\nBRANCH = \"fenix/ft-freeze-probe-1700000001\"\n\ndef make_impl_site(n_commits=2):\n    \"\"\"建实现分支（不 checkout 主 repo）+ 独立 worktree + n 个未合并提交。\"\"\"\n    git(\"branch\", \"-q\", BRANCH)\n    git(\"worktree\", \"add\", \"-q\", str(PROOT / \"wt-impl\"), BRANCH)\n    for i in range(n_commits):\n        gitw(\"commit\", \"--allow-empty\", \"-q\", \"-m\", f\"impl commit {i + 1}\")\n\nclass RecLogger:\n    def __init__(self):\n        self.records = []\n    def _rec(self, level, comp, text):\n        self.records.append((level, str(text)))\n    def debug(self, comp, text, *a, **k): self._rec(\"debug\", comp, text)\n    def info(self, comp, text, *a, **k): self._rec(\"info\", comp, text)\n    def warning(self, comp, text, *a, **k): self._rec(\"warning\", comp, text)\n    def error(self, comp, text, *a, **k): self._rec(\"error\", comp, text)\n\nLOG = RecLogger()\nfrom core.pm_engine import PMEngine\nfrom core.state_machine import StateMachine\nfrom core.worktree_manager import WorktreeManager\nfrom core.pm_engine.dispatch import Dispatcher\n\nSPEC = \"ft-freeze-probe\"\nsm = StateMachine(PROOT / \".fenix\" / \"STATE.md\", LOG)\nsm.add_spec(SPEC, {\"priority\": 5})\nsm.transition(SPEC, \"ready\")\nsm.update_spec(SPEC, {\"status\": \"implementing\"})\nengine = PMEngine(sm, MagicMock(), {}, PROOT, LOG)\nengine.handle_event = MagicMock()\nwm = WorktreeManager(base_dir=PROOT / \".fenix\", project_root=PROOT, logger=LOG)\nengine.agent_runner = MagicMock()\nengine.agent_runner.worktree_manager = wm\ndispatcher = Dispatcher(engine)\nengine.__dict__[\"_dispatcher_instance\"] = dispatcher\nengine._send_human_escalation_alert = MagicMock()\nresult = SimpleNamespace(run_id=\"run-probe-1\", worktree_dirty=[])\n\ndef branch_alive(name):\n    return subprocess.run(\n        [\"git\", \"-C\", str(PROOT), \"rev-parse\", \"--verify\", name],\n        capture_output=True).returncode == 0\n\ndef ahead_count():\n    r = subprocess.run(\n        [\"git\", \"-C\", str(PROOT), \"rev-list\", \"--count\", f\"main..{BRANCH}\"],\n        capture_output=True, text=True)\n    return int((r.stdout or \"0\").strip() or 0)\n\ndef snapshot_count():\n    n = 0\n    for args in ([\"stash\", \"list\", \"--format=%s %H\"],\n                 [\"log\", \"-g\", \"refs/stash\", \"--format=%s\"]):\n        r = subprocess.run([\"git\", \"-C\", str(PROOT)] + args,\n                           capture_output=True, text=True)\n        n += (r.stdout or \"\").count(\"pre-rmtree snapshot\")\n    r = subprocess.run(\n        [\"git\", \"-C\", str(PROOT), \"fsck\", \"--no-reflogs\", \"--dangling\"],\n        capture_output=True, text=True)\n    for line in ((r.stdout or \"\") + (r.stderr or \"\")).splitlines():\n        if \"dangling commit\" in line:\n            sha = line.split()[-1]\n            m = subprocess.run(\n                [\"git\", \"-C\", str(PROOT), \"log\", \"-1\", \"--format=%s\", sha],\n                capture_output=True, text=True)\n            if \"pre-rmtree snapshot\" in (m.stdout or \"\"):\n                n += 1\n    return n\n\ndef alert_evidence():\n    cb = engine._send_human_escalation_alert\n    if not cb.call_args_list:\n        return \"\"\n    kw = cb.call_args_list[-1].kwargs\n    return \" \".join(str(v) for v in kw.values()) if kw else str(cb.call_args_list[-1])\n\nmake_impl_site(2)\nsm.update_spec(SPEC, {\"branch\": BRANCH, \"implementer_run\": \"impl-run-1\",\n                      \"_zero_change_attempts\": 2})\n# 注入保全动作层 IO 异常：git stash create 子进程抛 OSError（rev-list 不受影响，\n# 保全解析可命中分支；快照动作失败 → R1 fail-open 条款）\nimport subprocess as sp\n_orig_run = sp.run\ndef _boom(cmd, *a, **k):\n    argv = cmd if isinstance(cmd, (list, tuple)) else [str(cmd)]\n    if any(\"stash\" in str(x) for x in argv):\n        raise OSError(\"injected: snapshot io failure\")\n    return _orig_run(cmd, *a, **k)\nrec_before = len(LOG.records)\nsp.run = _boom\nraised = False\ntry:\n    dispatcher._handle_fast_track_zero_change(SPEC, result)\nexcept Exception:\n    raised = True\nfinally:\n    sp.run = _orig_run\nnew_records = LOG.records[rec_before:]\nentry = sm.read_one(SPEC) or {}\nout = {\n    \"drive_not_raised\": not raised,\n    \"status_blocked\": entry.get(\"status\") == \"blocked\",\n    \"frozen_true\": entry.get(\"frozen\") is True,\n    \"alert_emitted\": bool(engine._send_human_escalation_alert.call_args_list),\n    \"audit_trail_left\": len(\n        [r for r in new_records if r[0] in (\"warning\", \"error\")]) >= 1,\n    \"branch_alive\": branch_alive(BRANCH),\n}\nprint(json.dumps(out))\nsys.exit(0 if all(v is True for v in out.values()) else 1)\n\nPROBEEOF",
+        "as": "probe",
+        "description": "探针：python3 - stdin 直测 import core，构造 fast-track 冻结现场并输出结构化 JSON 结果"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "drive_not_raised",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "status_blocked",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "frozen_true",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "alert_emitted",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "audit_trail_left",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe",
+        "path": "branch_alive",
+        "expected": true
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  }
+]

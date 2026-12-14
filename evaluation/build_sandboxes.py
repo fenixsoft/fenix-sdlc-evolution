@@ -63,6 +63,8 @@ REPO_ROOT = EVAL_ROOT.parent
 DEFAULT_MANIFEST = REPO_ROOT / "data" / "path2" / "snapshot_manifest.json"
 DEFAULT_FENIXD_ROOT = Path("/root/fenixd")
 SANDBOX_BASE = EVAL_ROOT / "sandboxes"
+# 冻结尺（协议 v2.1）：data/path2/freeze_rulers.py 产出的场景集 + 期望状态
+RULERS_DIR = REPO_ROOT / "data" / "path2" / "rulers"
 
 
 def load_manifest(path: Path):
@@ -396,6 +398,79 @@ def build_config(entry, sandbox: Path, fenixd_root: Path, manifest_path: Path):
     )
 
 
+def seed_frozen_ruler(entry, sandbox: Path) -> list:
+    """注入冻结尺（协议 v2.1）：rulers/<spec>/{test_scenarios.json,_scenarios_full.json}
+    → 沙箱 .fenix/verify-progress/<spec>/。
+
+    引擎在 testing 进入时见到既有场景集且无并行出题标记即走「场景冻结复用」
+    （跳过重新出题）——重放执行的就是冻结 ID，尺子名级比对才成立（12-04 版
+    「不注入、重放重新出题」设计下 ID 由 LLM 逐次发明，比对零灵敏度）。
+    与原始运行的可见性对等：原运行中 planner-plan 与 implementer 并行、同一
+    路径落盘，implementer 本就可读到场景集。返回复制的文件名列表。
+    """
+    src = RULERS_DIR / entry["name"]
+    dst = sandbox / ".fenix" / "verify-progress" / entry["name"]
+    dst.mkdir(parents=True, exist_ok=True)
+    copied = []
+    for fname in ("test_scenarios.json", "_scenarios_full.json"):
+        if (src / fname).is_file():
+            shutil.copy2(src / fname, dst / fname)
+            copied.append(fname)
+    if "test_scenarios.json" not in copied:
+        raise RuntimeError(
+            f"冻结尺缺失: {src / 'test_scenarios.json'}（先运行 data/path2/freeze_rulers.py）"
+        )
+    return copied
+
+
+def seed_verify_contract(entry, sandbox: Path) -> str | None:
+    """按冻结集 kind 生成沙箱验证契约（协议 v2.1 环境重建）。
+
+    - 纯 cli 场景集：不生成文件（契约语义全省，引擎不 serve）；
+    - 含 web/api：serve = 患者树自带 bin/fenix_dashboard.py --serve，ready =
+      /api/alerts 200；prepare 按患者时代——v3 dashboard（core/dashboard/static/
+      package.json 在场）需 npm install/build，Sep 期静态站（无 package.json）
+      无需构建。无 regression 段（沙箱不做周期回归）。返回形态描述或 None。
+    """
+    out = sandbox / ".fenix" / "verify.yaml"
+    if out.is_file():
+        # 患者提交已跟踪项目契约（26/30 患者）：原运行就是在该契约下验证的，
+        # 保真优先，不覆盖（含其 prepare 夹具/构建步骤）
+        return "tracked"
+    frozen = json.loads(
+        (sandbox / ".fenix" / "verify-progress" / entry["name"] / "test_scenarios.json")
+        .read_text(encoding="utf-8")
+    )
+    kinds = {it.get("kind") for it in frozen if isinstance(it, dict)}
+    if not (kinds & {"web", "api"}):
+        return None
+    v3 = (sandbox / "core" / "dashboard" / "static" / "package.json").is_file()
+    lines = [
+        "# .fenix/verify.yaml — 重放沙箱验证契约（evaluation/build_sandboxes.py 按患者时代生成，协议 v2.1）",
+        "# 含 web/api 冻结场景时生成；纯 cli 场景集不生成（引擎不 serve）。无 regression 段。",
+    ]
+    if v3:
+        lines += [
+            "prepare:",
+            "  - run: npm install --no-audit --no-fund",
+            "    cwd: core/dashboard/static",
+            "  - run: npm run build",
+            "    cwd: core/dashboard/static",
+        ]
+    lines += [
+        "serve:",
+        "  kind: command",
+        "  cmd: python3 bin/fenix_dashboard.py --serve --port {port}",
+        "ready:",
+        "  url: /api/alerts",
+        "  expect: 200",
+        "  timeout: 60",
+    ]
+    out = sandbox / ".fenix" / "verify.yaml"
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return "v3-build+serve" if v3 else "serve-only"
+
+
 def build_one(entry, fenixd_root: Path, manifest_path: Path, force: bool):
     """构建单个患者沙箱。返回 dict(spec, status, reason?)。"""
     name = entry["name"]
@@ -436,6 +511,8 @@ def build_one(entry, fenixd_root: Path, manifest_path: Path, force: bool):
         )
         restored, missing = restore_knowledge(entry, sandbox, fenixd_root)
         build_config(entry, sandbox, fenixd_root, manifest_path)
+        ruler_files = seed_frozen_ruler(entry, sandbox)
+        contract_form = seed_verify_contract(entry, sandbox)
     except Exception as e:
         # build_config 对损坏模板抛 yaml.YAMLError 等非 RuntimeError/OSError
         # 异常，会击穿 main 的逐条容错使整轮终止、汇总不落盘，故一律转译
@@ -448,6 +525,8 @@ def build_one(entry, fenixd_root: Path, manifest_path: Path, force: bool):
     meta = json.loads(meta_p.read_text(encoding="utf-8"))
     meta["knowledge_restored"] = restored
     meta["knowledge_missing"] = missing
+    meta["frozen_ruler_seeded"] = ruler_files
+    meta["verify_contract"] = contract_form
     meta_p.write_text(
         json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"
     )
@@ -490,7 +569,12 @@ def main(argv=None) -> int:
     )
     ap.add_argument("--fenixd-root", default=str(DEFAULT_FENIXD_ROOT))
     ap.add_argument("--manifest", default=str(DEFAULT_MANIFEST))
+    ap.add_argument("--sandbox-base",
+                    help="覆盖沙箱根目录（缺省 evaluation/sandboxes；测试用 tmp 根做密闭 validate）")
     args = ap.parse_args(argv)
+    if getattr(args, "sandbox_base", None):
+        global SANDBOX_BASE
+        SANDBOX_BASE = Path(args.sandbox_base).resolve()
 
     if not args.validate:  # validate 不解包知识快照，无需 tarfile filter 支持
         ensure_tarfile_filter_support()

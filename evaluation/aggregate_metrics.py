@@ -124,6 +124,26 @@ def token_total(rec) -> int | None:
     return None
 
 
+def _dist(values) -> dict | None:
+    """数值分布 {n, median, p90, max}（P1 协议 v2.1：rounds/wallclock 聚合口径）；空返回 None。"""
+    vals = sorted(v for v in values if isinstance(v, (int, float)))
+    if not vals:
+        return None
+    p90 = statistics.quantiles(vals, n=10)[8] if len(vals) >= 10 else max(vals)
+    return {"n": len(vals), "median": round(statistics.median(vals), 1),
+            "p90": round(p90, 1), "max": round(max(vals), 1)}
+
+
+def retention_fraction(rec) -> float | None:
+    """场景级保持率 = 1 - 回归场景数 / 期望 pass 数（verdict 可判定格才有意义）。"""
+    if rec.get("verdict") not in ("pass", "fail"):
+        return None
+    n = rec.get("frozen_pass_n")
+    if not n:
+        return None
+    return round(1 - len(rec.get("regressed_scenarios") or []) / n, 4)
+
+
 def spec_level(records) -> tuple[dict, dict]:
     by_arm: dict[str, list] = {}
     for rec in records:
@@ -192,10 +212,28 @@ def spec_level(records) -> tuple[dict, dict]:
             pass_rate_at_arm_p50_budget = None
             cost_per_pass = None
 
+        # 分组分桶（R 重放修复 / A 人工裁决 / S 基线）：按组给通过率与格数
+        by_group: dict[str, list] = {}
+        for r in valid:
+            by_group.setdefault(str(r.get("group") or "?"), []).append(r)
+        group_rates = {
+            g: {"n": len(rs),
+                "first_pass_rate": round(sum(1 for r in rs if r["verdict"] == "pass") / len(rs), 4)}
+            for g, rs in sorted(by_group.items())
+        }
+        rets = [retention_fraction(r) for r in valid]
+        rets = [x for x in rets if x is not None]
         out[arm] = {
             "n_runs": len(recs),
             "n_valid": len(valid),
             "first_pass_rate": first_pass_rate,
+            "group_breakdown": group_rates,
+            "scenario_retention_mean": round(sum(rets) / len(rets), 4) if rets else None,
+            "rounds": _dist(r.get("rounds") for r in first),
+            "wallclock": _dist(r.get("wallclock") for r in first),
+            "tokens": _dist(token_total(r) for r in first),
+            "blocked_parked_n": sum(1 for r in first if r.get("blocked_parked")),
+            "ruler_mismatch_n": sum(1 for r in first if r.get("verdict") == "ruler-mismatch"),
             "rework_loop_tokens": rework,
             "attribution_dist": attribution,
             "breaker_rate": breaker_rate,
@@ -253,7 +291,21 @@ def period_level(records) -> dict:
         "verdict_fail": sum(1 for r in records if r.get("verdict") == "fail"),
         "frozen_pass_n_zero": sum(
             1 for r in records if r.get("frozen_pass_n") == 0),
+        # 协议 v2.1 新增结局类：尺子不可比对 / 尺子无效 / blocked 停靠（有效结局非 infra）
+        "verdict_ruler_mismatch": sum(1 for r in records if r.get("verdict") == "ruler-mismatch"),
+        "verdict_ruler_invalid": sum(1 for r in records if r.get("verdict") == "ruler-invalid"),
+        "verdict_framework_error": sum(1 for r in records if r.get("verdict") == "framework-error"),
+        "blocked_parked": sum(1 for r in records if r.get("blocked_parked")),
+        "daemon_final_status_dist": _status_dist(records),
     }
+
+
+def _status_dist(records) -> dict:
+    d: dict[str, int] = {}
+    for r in records:
+        k = str(r.get("daemon_final_status"))
+        d[k] = d.get(k, 0) + 1
+    return dict(sorted(d.items(), key=lambda kv: -kv[1]))
 
 
 # 冻结尺健康度探针：run_replay judge 在冻结尺无一 pass 场景（渲染器格式漂移/

@@ -1,0 +1,541 @@
+[
+  {
+    "id": "seed-hooks-data",
+    "kind": "api",
+    "description": "写入测试 hooks 数据到 scheduling-showcase 项目（供所有依赖 hooks 数据的 web 场景使用）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "http_request",
+        "method": "POST",
+        "url": "http://127.0.0.1:56245/api/config?project=scheduling-showcase",
+        "body": "{\"hooks\":{\"global\":[{\"id\":\"h-test-mobile-001\",\"enabled\":true,\"events\":[\"done\"],\"action\":\"shell\",\"command\":\"echo global-hook\"}],\"specs\":{\"c-sched-set\":[{\"id\":\"h-test-mobile-002\",\"enabled\":true,\"events\":[\"blocked\"],\"action\":\"webhook\",\"url\":\"http://127.0.0.1:56245/hook\"}]}}}",
+        "body_type": "json"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "status_code",
+        "expected": 200
+      }
+    ]
+  },
+  {
+    "id": "bp-unification-page-container-padding",
+    "description": "空窗带内留白收紧生效：600px视口打开任意PageContainer页面，padding-inline为12px（出处：specs/mobile-breakpoint-unification/spec.md Scenario 1）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:56245/#/overview"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-pro-page-container-children-container",
+        "label": "PageContainer容器可见"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "bp-unification-page-container-padding_baseline",
+    "covers": [
+      "mobile-breakpoint-unification"
+    ],
+    "viewport": {
+      "width": 600,
+      "height": 900
+    },
+    "kind": "web"
+  },
+  {
+    "id": "bp-unification-settings-label-wrap",
+    "description": "空窗带内设置页label换行规则生效：600px视口打开设置页，表单label以block排版正常换行（出处：specs/mobile-breakpoint-unification/spec.md Scenario 2）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:56245/#/settings"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".settings-page .ant-form-item-label",
+        "label": "设置页表单label可见"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "bp-unification-settings-label-wrap_baseline",
+    "covers": [
+      "mobile-breakpoint-unification"
+    ],
+    "viewport": {
+      "width": 600,
+      "height": 900
+    },
+    "kind": "web"
+  },
+  {
+    "id": "bp-unification-pc-no-change",
+    "description": "PC端样式零影响：>=768px视口下:is(.screen-xs,.screen-sm)规则全部不命中，桌面端渲染与改动前一致（出处：specs/mobile-breakpoint-unification/spec.md Scenario 3）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:56245/#/overview"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-pro-page-container-children-container",
+        "label": "PageContainer容器可见"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "bp-unification-pc-no-change_baseline",
+    "covers": [
+      "mobile-breakpoint-unification"
+    ],
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "kind": "web"
+  },
+  {
+    "id": "hook-adapt-scroll-no-page-overflow-390",
+    "description": "390px视口下整页不横滚：390×844视口打开spec详情页Hook页签，document.scrollingElement.scrollWidth等于390，页面无横向滚动（出处：specs/hook-tables-mobile-adaptation/spec.md Scenario 1）",
+    "depends_on": [
+      "seed-hooks-data"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:56245/#/projects/scheduling-showcase/c-sched-set"
+      },
+      {
+        "action": "click",
+        "target": "text=Hook",
+        "description": "点击Hook页签"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "text=Hook",
+        "label": "Hook页签可见"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "hook-adapt-scroll-no-page-overflow-390_baseline",
+    "covers": [
+      "hook-tables-mobile-adaptation"
+    ],
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "kind": "web"
+  },
+  {
+    "id": "hook-adapt-settings-panel-scroll",
+    "description": "设置页项目作用域Hook面板同受兜底：390px视口在设置页切换到项目级作用域并打开Hook面板，页面scrollWidth等于390（出处：specs/hook-tables-mobile-adaptation/spec.md Scenario 2）",
+    "depends_on": [
+      "seed-hooks-data"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:56245/#/settings"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select",
+        "description": "打开作用域下拉"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select-item-option:has-text('scheduling-showcase')",
+        "description": "选择项目级作用域"
+      },
+      {
+        "action": "click",
+        "target": "text=Hook",
+        "description": "点击Hook菜单项"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".settings-page",
+        "label": "设置页面板可见"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "hook-adapt-settings-panel-scroll_baseline",
+    "covers": [
+      "hook-tables-mobile-adaptation"
+    ],
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "kind": "web"
+  },
+  {
+    "id": "hook-adapt-pc-table-unchanged",
+    "description": "PC端表格渲染不变：>=768px视口且内容区宽度足够容纳表格，三张表格的列数、列宽、无横向滚动条的表现与改动前一致（出处：specs/hook-tables-mobile-adaptation/spec.md Scenario 3）",
+    "depends_on": [
+      "seed-hooks-data"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:56245/#/projects/scheduling-showcase/c-sched-set"
+      },
+      {
+        "action": "click",
+        "target": "text=Hook",
+        "description": "点击Hook页签"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "text=Hook",
+        "label": "Hook页签可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-table",
+        "label": "表格可见（PC端）"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "hook-adapt-pc-table-unchanged_baseline",
+    "covers": [
+      "hook-tables-mobile-adaptation"
+    ],
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "kind": "web"
+  },
+  {
+    "id": "hook-adapt-effective-card-fields",
+    "description": "生效合并卡字段完整：390px视口打开含生效Hooks的spec详情Hook页签，每条生效Hook以卡片呈现：来源标注Tag、事件Tag列表、动作名称、启用/停用状态Tag、参数全文（出处：specs/hook-tables-mobile-adaptation/spec.md Scenario 4）",
+    "depends_on": [
+      "seed-hooks-data"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:56245/#/projects/scheduling-showcase/c-sched-set"
+      },
+      {
+        "action": "click",
+        "target": "text=Hook",
+        "description": "点击Hook页签"
+      },
+      {
+        "action": "wait",
+        "target": ".ant-list-item",
+        "description": "等待异步配置加载完成"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "text=Hook",
+        "label": "Hook页签可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-list-item",
+        "label": "Hook卡片可见"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "hook-adapt-effective-card-fields_baseline",
+    "covers": [
+      "hook-tables-mobile-adaptation"
+    ],
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "kind": "web"
+  },
+  {
+    "id": "hook-adapt-crud-card-interaction",
+    "description": "CRUD Hook卡交互保留：390px视口下Hook列表存在可编辑Hook，卡片上启停Switch可切换且立即保存生效；编辑按钮打开既有Modal且表单回填正确；删除按钮经Popconfirm确认后删除（出处：specs/hook-tables-mobile-adaptation/spec.md Scenario 5）",
+    "depends_on": [
+      "seed-hooks-data"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:56245/#/projects/scheduling-showcase/c-sched-set"
+      },
+      {
+        "action": "click",
+        "target": "text=Hook",
+        "description": "点击Hook页签"
+      },
+      {
+        "action": "click",
+        "target": ".ant-switch",
+        "description": "切换Hook启用状态"
+      },
+      {
+        "action": "click",
+        "target": "button:has(.anticon-edit)",
+        "description": "点击编辑按钮"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "text=Hook",
+        "label": "Hook页签可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-modal",
+        "label": "编辑Modal可见"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "hook-adapt-crud-card-interaction_baseline",
+    "covers": [
+      "hook-tables-mobile-adaptation"
+    ],
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "kind": "web"
+  },
+  {
+    "id": "hook-adapt-readonly-final-state",
+    "description": "终态只读形态：390px视口打开已推送（终态）spec的详情页，Hook页签不渲染——产品行为：pushed spec不显示Hook页签（detail.tsx L1374-1382），终态无需状态订阅即天然只读（出处：specs/hook-tables-mobile-adaptation/spec.md Scenario 6）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:56245/#/projects/fenixd/fix-archived-spec-doc-readback"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".spec-detail-card",
+        "label": "详情卡片可见"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": ".ant-tabs-tab:has-text('Hook')",
+        "label": "Hook页签不存在（终态无 Hook 页签）"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "hook-adapt-readonly-final-state_baseline",
+    "covers": [
+      "hook-tables-mobile-adaptation"
+    ],
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "kind": "web"
+  },
+  {
+    "id": "hook-adapt-audit-card-info",
+    "description": "审计卡信息完整：390px视口查看「最近执行」审计卡片，每卡呈现执行时间、结果Tag、SPEC名、动作、耗时与摘要全文（出处：specs/hook-tables-mobile-adaptation/spec.md Scenario 7）",
+    "depends_on": [
+      "seed-hooks-data"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:56245/#/projects/scheduling-showcase/c-sched-set"
+      },
+      {
+        "action": "click",
+        "target": "text=Hook",
+        "description": "点击Hook页签"
+      },
+      {
+        "action": "scroll",
+        "target": "text=最近执行",
+        "description": "滚动到审计区域"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "text=最近执行",
+        "label": "审计区域可见"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "hook-adapt-audit-card-info_baseline",
+    "covers": [
+      "hook-tables-mobile-adaptation"
+    ],
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "kind": "web"
+  },
+  {
+    "id": "hook-adapt-pc-interaction-unchanged",
+    "description": "PC端交互路径不变：>=768px视口打开Hook页签，三张表格按既有Table渲染，启停/编辑/删除经表格内控件操作，行为与改动前一致（出处：specs/hook-tables-mobile-adaptation/spec.md Scenario 8）",
+    "depends_on": [
+      "seed-hooks-data"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:56245/#/projects/scheduling-showcase/c-sched-set"
+      },
+      {
+        "action": "click",
+        "target": "text=Hook",
+        "description": "点击Hook页签"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "text=Hook",
+        "label": "Hook页签可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-table",
+        "label": "表格可见（PC端）"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "hook-adapt-pc-interaction-unchanged_baseline",
+    "covers": [
+      "hook-tables-mobile-adaptation"
+    ],
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "kind": "web"
+  },
+  {
+    "id": "bp-unification-modal-mobile-limit",
+    "description": "固定宽度Modal不溢出视口：390px视口下打开HookManager的新增/编辑Hook Modal，Modal实际宽度≤358px（出处：specs/mobile-breakpoint-unification/spec.md Scenario 4）",
+    "depends_on": [
+      "seed-hooks-data"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:56245/#/projects/scheduling-showcase/c-sched-set"
+      },
+      {
+        "action": "click",
+        "target": "text=Hook",
+        "description": "点击Hook页签"
+      },
+      {
+        "action": "click",
+        "target": "button:has-text('新增 Hook')",
+        "description": "点击新增Hook按钮"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-modal",
+        "label": "Modal弹窗可见"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "bp-unification-modal-mobile-limit_baseline",
+    "covers": [
+      "mobile-breakpoint-unification"
+    ],
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "kind": "web"
+  },
+  {
+    "id": "bp-unification-modal-pc-normal",
+    "description": "PC端Modal宽度不受限：>=768px视口打开同一Modal，Modal宽度仍为桌面设定值（出处：specs/mobile-breakpoint-unification/spec.md Scenario 5）",
+    "depends_on": [
+      "seed-hooks-data"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:56245/#/projects/scheduling-showcase/c-sched-set"
+      },
+      {
+        "action": "click",
+        "target": "text=Hook",
+        "description": "点击Hook页签"
+      },
+      {
+        "action": "click",
+        "target": "button:has-text('新增 Hook')",
+        "description": "点击新增Hook按钮"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-modal",
+        "label": "Modal弹窗可见"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "visual_baseline": "bp-unification-modal-pc-normal_baseline",
+    "covers": [
+      "mobile-breakpoint-unification"
+    ],
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "kind": "web"
+  }
+]

@@ -1,0 +1,158 @@
+{
+  "spec": "add-spec-archive",
+  "group": "R",
+  "patient": "49e7cdc7376612507e9a5513869a7cdcb65c379e",
+  "expected_pass": [
+    "archive-menu-enabled-terminal-spec",
+    "archive-menu-disabled-non-terminal-spec",
+    "archive-confirm-flow",
+    "archive-cancel-no-side-effect",
+    "archive-filter-default-shows-unarchived",
+    "archive-filter-toggle-to-archived",
+    "archive-archived-view-menu-limited",
+    "settings-threshold-input-visible",
+    "settings-threshold-save-valid",
+    "settings-threshold-invalid-input",
+    "archive-api-returns-archived-field",
+    "archive-api-non-terminal-rejected",
+    "archive-api-conflict-target-exists",
+    "archive-filter-toggle-back-to-unarchived",
+    "archive-filter-persists-auto-refresh"
+  ],
+  "valid_ids": [
+    "archive-menu-enabled-terminal-spec",
+    "archive-menu-disabled-non-terminal-spec",
+    "archive-confirm-flow",
+    "archive-cancel-no-side-effect",
+    "archive-filter-default-shows-unarchived",
+    "archive-filter-toggle-to-archived",
+    "archive-archived-view-menu-limited",
+    "settings-threshold-input-visible",
+    "settings-threshold-save-valid",
+    "settings-threshold-invalid-input",
+    "archive-api-returns-archived-field",
+    "archive-api-non-terminal-rejected",
+    "archive-api-conflict-target-exists",
+    "archive-filter-toggle-back-to-unarchived",
+    "archive-filter-persists-auto-refresh"
+  ],
+  "inferred_all_pass": true,
+  "ruler_valid": true,
+  "final_report_status_by_id": {
+    "archive-menu-enabled-terminal-spec": "fail",
+    "archive-menu-disabled-non-terminal-spec": "fail",
+    "archive-confirm-flow": "fail",
+    "archive-cancel-no-side-effect": "fail",
+    "archive-filter-default-shows-unarchived": "fail",
+    "settings-threshold-input-visible": "fail",
+    "archive-api-returns-archived-field": "fail",
+    "archive-api-non-terminal-rejected": "fail",
+    "archive-api-conflict-target-exists": "fail",
+    "archive-filter-toggle-to-archived": "fail",
+    "settings-threshold-save-valid": "fail",
+    "settings-threshold-invalid-input": "fail",
+    "archive-archived-view-menu-limited": "fail",
+    "archive-filter-toggle-back-to-unarchived": "fail",
+    "archive-filter-persists-auto-refresh": "fail"
+  },
+  "final_report_mtime": "2026-09-02T19:08:10",
+  "archived_md_conclusion": "fail",
+  "validation_errors": [],
+  "normalization_notes": [
+    {
+      "id": "archive-menu-enabled-terminal-spec",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "archive-menu-disabled-non-terminal-spec",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "archive-confirm-flow",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "archive-cancel-no-side-effect",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "archive-filter-default-shows-unarchived",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "archive-filter-toggle-to-archived",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "archive-archived-view-menu-limited",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "settings-threshold-input-visible",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "settings-threshold-save-valid",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "settings-threshold-invalid-input",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "archive-api-returns-archived-field",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "archive-api-non-terminal-rejected",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "archive-api-conflict-target-exists",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "archive-filter-toggle-back-to-unarchived",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "archive-filter-persists-auto-refresh",
+      "notes": [
+        "kind inferred: web"
+      ]
+    }
+  ],
+  "source": {
+    "progress_dir": "/root/fenixd/.fenix/verify-progress/add-spec-archive",
+    "test_scenarios_sha256": "64df231575c329a3094ef527e1dcba6ddcf2b8ac13b15be68efad140555449d1"
+  },
+  "frozen_at": "2026-12-14T07:02:05Z"
+}

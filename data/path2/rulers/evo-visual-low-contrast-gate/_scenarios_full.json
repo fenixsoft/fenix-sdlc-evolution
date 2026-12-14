@@ -1,0 +1,827 @@
+[
+  {
+    "id": "lab-constants-and-helper-contract",
+    "kind": "cli",
+    "description": "R1 阈值常量与场景名匹配助手契约：LOW_CONTRAST_STD_UPPER=0.08、LOW_CONTRAST_STD_UPPER_RELAXED=0.095（放宽档>缺省档）；声明性子串（empty/zero-state/placeholder/low-contrast/low_contrast）大小写不敏感命中、连字符与下划线两形态均覆盖；未声明名与非字符串上下文（None/int）回退缺省 0.08。出处 core/verify_engine/screenshot_lab.py:32-76",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport json\nfrom core.verify_engine.screenshot_lab import (\n    LOW_CONTRAST_STD_UPPER,\n    LOW_CONTRAST_STD_UPPER_RELAXED,\n    LOW_CONTRAST_SCENARIO_MARKERS,\n    is_low_contrast_declared_scenario,\n    low_contrast_upper_for_scenario,\n)\nfacts = {\n    \"default_upper\": LOW_CONTRAST_STD_UPPER,\n    \"relaxed_upper\": LOW_CONTRAST_STD_UPPER_RELAXED,\n    \"relaxed_gt_default\": LOW_CONTRAST_STD_UPPER_RELAXED > LOW_CONTRAST_STD_UPPER,\n}\ndeclared = [\"bigscreen-empty-state\", \"zero-state\", \"Zero_State_Placeholder\",\n            \"chart-low-contrast\", \"sc_low_contrast\", \"EMPTY-STATE\",\n            \"table-with-empty-rows\", \"PLACEHOLDER-VIEW\", \"Low-Contrast\"]\nfacts[\"all_declared_match\"] = all(is_low_contrast_declared_scenario(n) for n in declared)\nfacts[\"all_declared_relaxed\"] = all(low_contrast_upper_for_scenario(n) == LOW_CONTRAST_STD_UPPER_RELAXED for n in declared)\nundeclared = [\"bigscreen-view\", \"login-flow\", \"settings-save\", \"normal-scenario-1\", \"\"]\nfacts[\"undeclared_default\"] = all((not is_low_contrast_declared_scenario(n)) and low_contrast_upper_for_scenario(n) == LOW_CONTRAST_STD_UPPER for n in undeclared)\nfacts[\"non_str_default\"] = ((not is_low_contrast_declared_scenario(None))\n                            and low_contrast_upper_for_scenario(None) == LOW_CONTRAST_STD_UPPER\n                            and (not is_low_contrast_declared_scenario(123))\n                            and low_contrast_upper_for_scenario(123) == LOW_CONTRAST_STD_UPPER)\nfacts[\"markers_contain_five\"] = set(LOW_CONTRAST_SCENARIO_MARKERS) >= {\"empty\", \"zero-state\", \"placeholder\", \"low-contrast\", \"low_contrast\"}\nprint(\"PROBE_JSON:\" + json.dumps(facts))\nPYEOF",
+        "description": "运行验证探针: lab-constants-and-helper-contract"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "\"default_upper\": 0.08",
+        "description": "缺省上限恒为 0.08"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"relaxed_upper\": 0.095",
+        "description": "放宽上限恒为 0.095"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"relaxed_gt_default\": true",
+        "description": "放宽档严格大于缺省档"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"markers_contain_five\": true",
+        "description": "五类声明性子串齐全"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"all_declared_match\": true",
+        "description": "声明性名（大小写/连字符/下划线）全部命中"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"all_declared_relaxed\": true",
+        "description": "声明性名全部取放宽上限"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"undeclared_default\": true",
+        "description": "未声明名维持缺省 0.08"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"non_str_default\": true",
+        "description": "非字符串上下文（None/int）回退缺省不抛错"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "classify-relaxed-band-mechanism",
+    "kind": "cli",
+    "description": "R1 判定带机制：同一贴阈值合成画面（pixel_std∈[0.08,0.095)，确定性种子生成）在缺省 0.08 上限下无标签、在放宽 0.095 上限下判 low_contrast（带扩宽生效）；深度低对比（std≈0.011）两档均判；真空白（纯白）在放宽上限下仍判 blank_screenshot（放宽不影响 blank 通道）；正常高方差画面两档均无标签（缺标签=正常态契约不变）。出处 core/verify_engine/screenshot_lab.py:184-192（判定分支）、:39（放宽常量）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport json, tempfile, shutil\nfrom pathlib import Path\nimport numpy as np\nfrom PIL import Image\nfrom core.verify_engine.screenshot_lab import (\n    LOW_CONTRAST_STD_UPPER, LOW_CONTRAST_STD_UPPER_RELAXED, classify_screenshot,\n)\n\ntmp = Path(tempfile.mkdtemp())\ndef save(name, arr):\n    p = tmp / name\n    Image.fromarray(arr.astype(np.uint8), \"RGB\").save(str(p))\n    return p\n\ndef near():\n    rng = np.random.default_rng(11)\n    base = np.full((300, 400, 3), 180, dtype=np.uint8)\n    noise = rng.integers(-38, 39, size=(300, 400, 3), dtype=np.int16)\n    return np.clip(base.astype(np.int16) + noise, 0, 255)\n\ndef deep():\n    rng = np.random.default_rng(7)\n    base = np.full((100, 100, 3), 180, dtype=np.uint8)\n    noise = rng.integers(-5, 6, size=(100, 100, 3), dtype=np.int16)\n    return np.clip(base.astype(np.int16) + noise, 0, 255)\n\nnear_p = save(\"near.png\", near())\ndeep_p = save(\"deep.png\", deep())\nblank_p = save(\"blank.png\", np.full((100, 100, 3), 255))\nnormal_p = save(\"normal.png\", np.random.default_rng(123).integers(0, 256, size=(100, 100, 3)))\n\nnear_default = classify_screenshot(str(near_p))\nnear_relaxed = classify_screenshot(str(near_p), low_contrast_upper=LOW_CONTRAST_STD_UPPER_RELAXED)\ndeep_default = classify_screenshot(str(deep_p))\ndeep_relaxed = classify_screenshot(str(deep_p), low_contrast_upper=LOW_CONTRAST_STD_UPPER_RELAXED)\nblank_relaxed = classify_screenshot(str(blank_p), low_contrast_upper=LOW_CONTRAST_STD_UPPER_RELAXED)\nnormal_default = classify_screenshot(str(normal_p))\nnormal_relaxed = classify_screenshot(str(normal_p), low_contrast_upper=LOW_CONTRAST_STD_UPPER_RELAXED)\n\nfacts = {\n    \"near_std_in_band\": 0.08 <= near_default[\"pixel_std\"] < 0.095,\n    \"near_default_no_label\": (\"low_contrast\" not in near_default) and (\"blank_screenshot\" not in near_default),\n    \"near_relaxed_low_contrast\": bool(near_relaxed.get(\"low_contrast\")),\n    \"near_relaxed_not_blank\": \"blank_screenshot\" not in near_relaxed,\n    \"deep_default_low\": bool(deep_default.get(\"low_contrast\")),\n    \"deep_relaxed_low\": bool(deep_relaxed.get(\"low_contrast\")),\n    \"blank_relaxed_blank\": bool(blank_relaxed.get(\"blank_screenshot\")),\n    \"normal_default_clean\": (\"low_contrast\" not in normal_default) and (\"blank_screenshot\" not in normal_default),\n    \"normal_relaxed_clean\": (\"low_contrast\" not in normal_relaxed) and (\"blank_screenshot\" not in normal_relaxed),\n}\nprint(\"PROBE_JSON:\" + json.dumps(facts))\nshutil.rmtree(tmp, ignore_errors=True)\nPYEOF",
+        "description": "运行验证探针: classify-relaxed-band-mechanism"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "\"near_std_in_band\": true",
+        "description": "测试画面 std 落在 [0.08,0.095) 贴阈值窗口"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"near_default_no_label\": true",
+        "description": "缺省 0.08 上限不产标签"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"near_relaxed_low_contrast\": true",
+        "description": "放宽 0.095 上限判 low_contrast"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"near_relaxed_not_blank\": true",
+        "description": "放宽不产生 blank 误标"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"deep_default_low\": true",
+        "description": "深度低对比缺省档仍判 low_contrast"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"deep_relaxed_low\": true",
+        "description": "深度低对比放宽档仍判 low_contrast（带不收窄）"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"blank_relaxed_blank\": true",
+        "description": "真空白在放宽档仍判 blank_screenshot"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"normal_default_clean\": true",
+        "description": "正常画面缺省档无标签"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"normal_relaxed_clean\": true",
+        "description": "正常画面放宽档无标签"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "pytest-screenshot-lab-suite-green",
+    "kind": "cli",
+    "description": "交付测试套件 tests/test_screenshot_lab.py 全绿（19 用例，-v 逐用例 PASSED）：场景感知放宽（TestScenarioAwareLowContrastUpper）、匹配助手（TestScenarioAwareHelper）、两调用侧传参（TestScenarioAwareCallSites）、异常安全（TestClassifyScreenshotExceptionSafety）。出处 tests/test_screenshot_lab.py:148-349、tasks.md 3.1",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_screenshot_lab.py -v --tb=short",
+        "description": "运行验证探针: pytest-screenshot-lab-suite-green"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "test_pixel_std_in_relaxed_window PASSED",
+        "description": "贴阈值窗口守卫用例过"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_default_threshold_not_label_near_band PASSED",
+        "description": "缺省阈值不标贴阈值带"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_relaxed_upper_widens_low_contrast_band PASSED",
+        "description": "放宽上限扩带生效用例过"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_true_blank_still_blank_under_relaxed PASSED",
+        "description": "真空白不受放宽影响用例过"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_declared_names_use_relaxed_upper PASSED",
+        "description": "声明性名放宽用例过"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_undeclared_names_keep_default_upper PASSED",
+        "description": "未声明名缺省用例过"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_pollution_gate_applies_relaxed_upper_to_declared_scenario PASSED",
+        "description": "污染门调用侧传参用例过"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_pollution_gate_default_threshold_unchanged PASSED",
+        "description": "污染门缺省不变用例过"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_screenshot_labeling_applies_scenario_upper PASSED",
+        "description": "标注路径传参用例过"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_nonexistent_file_returns_empty_dict PASSED",
+        "description": "异常安全（文件缺失）用例过"
+      },
+      {
+        "type": "output_match",
+        "expected": " passed",
+        "description": "pytest 汇总行存在（配合 exit_code 0 证明全量通过）"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "pytest-anti-pollution-suite-green",
+    "kind": "cli",
+    "description": "交付测试套件 tests/test_visual_baseline_anti_pollution.py 全绿（12 用例，-v 逐用例 PASSED）：白屏拒绝/正常固化/拒绝后重建（TestVisualBaselineAntiPollution）、门内收敛复核与证据落盘（TestGateConvergenceRecheck：收敛放行、仍污染拒绝、复测失败 fail-closed、证据落盘非阻塞、干净首截不重截）、baseline_rejected 状态映射。出处 tests/test_visual_baseline_anti_pollution.py:69-258、tasks.md 3.2",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_visual_baseline_anti_pollution.py -v --tb=short",
+        "description": "运行验证探针: pytest-anti-pollution-suite-green"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "test_white_baseline_rejected PASSED",
+        "description": "白屏拒绝固化用例过"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_normal_baseline_created PASSED",
+        "description": "正常固化用例过"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_baseline_rejected_next_round_normal_creates PASSED",
+        "description": "拒绝后下一轮重建用例过"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_recheck_converged_creates_baseline_from_retake_frame PASSED",
+        "description": "门内收敛放行+回写用例过"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_recheck_still_polluted_rejected_with_single_retake PASSED",
+        "description": "仍污染拒绝+单次重截用例过"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_recheck_failure_falls_closed_to_first_frame PASSED",
+        "description": "复测失败 fail-closed 用例过"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_recheck_not_triggered_when_first_frame_clean PASSED",
+        "description": "干净首截不重截用例过"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_evidence_dump_failure_does_not_block_gate PASSED",
+        "description": "证据落盘失败不阻断门用例过"
+      },
+      {
+        "type": "output_match",
+        "expected": " passed",
+        "description": "pytest 汇总行存在（配合 exit_code 0 证明全量通过）"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "gate-declared-scenario-relaxed-upper-rejects-near-band",
+    "kind": "cli",
+    "description": "R1×污染门调用侧：声明性场景 id（bigscreen-empty-state）对贴阈值画面（std≈0.087）按场景传放宽上限判 low_contrast → 防污染门命中（R3 证据落盘恰 2 份：首截+复测件 r1）→ 门内重截恰一次（R2，确定性画面复测不变）→ baseline_rejected，基线文件不落地，note 含「拒绝固化」。出处 core/verify_engine/visual_diff.py:254-263（按场景传参）、:266-356（证据+复测+拒绝）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport asyncio, json, shutil, tempfile\nfrom pathlib import Path\nfrom unittest.mock import AsyncMock, MagicMock\nimport numpy as np\nfrom PIL import Image\nfrom core.verify_engine.visual_diff import VisualDiffer\n\ndef near_pixels():\n    rng = np.random.default_rng(11)\n    base = np.full((300, 400, 3), 180, dtype=np.uint8)\n    noise = rng.integers(-38, 39, size=(300, 400, 3), dtype=np.int16)\n    return np.clip(base.astype(np.int16) + noise, 0, 255).astype(np.uint8)\n\ndef make_page(arr):\n    def fake(path, full_page=False):\n        Image.fromarray(arr, \"RGB\").save(str(path))\n    page = MagicMock()\n    page.screenshot = AsyncMock(side_effect=fake)\n    return page\n\ntmp = Path(tempfile.mkdtemp())\ndiffer = VisualDiffer(\"probe_gates\", tmp, config={\"verify_engine\": {\"visual_settle_timeout_ms\": 0}})\narr = near_pixels()\n\npage1 = make_page(arr)\nr1 = asyncio.run(differ.compare(page1, \"bl_declared\", \"bigscreen-empty-state\"))\nevidence = sorted((tmp / \".fenix\" / \"verify-evidence\" / \"probe_gates\").glob(\"*.png\"))\n\nfacts = {\n    \"declared_status\": r1[0][\"status\"],\n    \"declared_low_contrast\": bool((r1[0].get(\"screenshot_labels\") or {}).get(\"low_contrast\")),\n    \"declared_note_reject\": \"拒绝固化\" in (r1[0].get(\"note\") or \"\"),\n    \"declared_await_count\": page1.screenshot.await_count,\n    \"declared_baseline_absent\": not (differ.base_dir / \"baselines\" / \"bl_declared.png\").exists(),\n    \"declared_evidence_count\": len(evidence),\n    \"declared_evidence_r1\": len([e.name for e in evidence if e.name.endswith(\"_r1.png\")]),\n}\nprint(\"PROBE_JSON:\" + json.dumps(facts))\nshutil.rmtree(tmp, ignore_errors=True)\nPYEOF",
+        "description": "运行验证探针: gate-declared-scenario-relaxed-upper-rejects-near-band"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "\"declared_status\": \"baseline_rejected\"",
+        "description": "声明性场景贴阈值画面被门拒绝"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"declared_low_contrast\": true",
+        "description": "拒绝结果带 low_contrast 标签"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"declared_note_reject\": true",
+        "description": "note 含拒绝固化说明"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"declared_await_count\": 2",
+        "description": "首截+门内一次复测（无第三次）"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"declared_baseline_absent\": true",
+        "description": "污染画面基线未落地"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"declared_evidence_count\": 2",
+        "description": "R3 证据恰两份（首截+复测件）"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"declared_evidence_r1\": 1",
+        "description": "复测件恰一份带 r1 后缀"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "gate-undeclared-scenario-default-upper-unchanged",
+    "kind": "cli",
+    "description": "R1 回归点（普通场景门强度不变）：同一贴阈值画面、未声明场景 id（bigscreen-view）维持缺省 0.08 上限 → 无标签 → 照常固化 baseline_created，单次截图（不触发门内重截）、无污染证据落盘、无健全性标签（缺标签=正常态契约不变）。出处 core/verify_engine/visual_diff.py:254-263、tasks.md 1.1「普通场景缺省 0.08 行为不变」",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport asyncio, json, shutil, tempfile\nfrom pathlib import Path\nfrom unittest.mock import AsyncMock, MagicMock\nimport numpy as np\nfrom PIL import Image\nfrom core.verify_engine.visual_diff import VisualDiffer\n\ndef near_pixels():\n    rng = np.random.default_rng(11)\n    base = np.full((300, 400, 3), 180, dtype=np.uint8)\n    noise = rng.integers(-38, 39, size=(300, 400, 3), dtype=np.int16)\n    return np.clip(base.astype(np.int16) + noise, 0, 255).astype(np.uint8)\n\ndef make_page(arr):\n    def fake(path, full_page=False):\n        Image.fromarray(arr, \"RGB\").save(str(path))\n    page = MagicMock()\n    page.screenshot = AsyncMock(side_effect=fake)\n    return page\n\ntmp = Path(tempfile.mkdtemp())\ndiffer = VisualDiffer(\"probe_gates_normal\", tmp, config={\"verify_engine\": {\"visual_settle_timeout_ms\": 0}})\narr = near_pixels()\n\npage = make_page(arr)\nr = asyncio.run(differ.compare(page, \"bl_normal\", \"bigscreen-view\"))\nevidence = sorted((tmp / \".fenix\" / \"verify-evidence\" / \"probe_gates_normal\").glob(\"*.png\"))\n\nfacts = {\n    \"normal_status\": r[0][\"status\"],\n    \"normal_pass\": bool(r[0][\"pass\"]),\n    \"normal_await_count\": page.screenshot.await_count,\n    \"normal_baseline_exists\": (differ.base_dir / \"baselines\" / \"bl_normal.png\").exists(),\n    \"normal_labels_clean\": not (r[0].get(\"screenshot_labels\") or {}),\n    \"normal_no_evidence\": len(evidence) == 0,\n}\nprint(\"PROBE_JSON:\" + json.dumps(facts))\nshutil.rmtree(tmp, ignore_errors=True)\nPYEOF",
+        "description": "运行验证探针: gate-undeclared-scenario-default-upper-unchanged"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "\"normal_status\": \"baseline_created\"",
+        "description": "普通场景照常固化基线"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"normal_pass\": true",
+        "description": "固化结果为 pass"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"normal_await_count\": 1",
+        "description": "单次截图（无门内重截）"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"normal_baseline_exists\": true",
+        "description": "基线文件已落地"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"normal_labels_clean\": true",
+        "description": "无健全性标签"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"normal_no_evidence\": true",
+        "description": "无污染证据落盘"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "gate-recheck-converged-fixes-baseline-from-retake",
+    "kind": "cli",
+    "description": "R2 门内收敛复核正向：首截深度低对比、复测正常画面 → 收敛放行 baseline_created；固化基线内容=复测件（回写断言：基线文件与 current_path 均为复测帧，非污染首图），轮次命名工作副本 r1 不留盘；截图恰 2 次（首截+一次复测）；R3 证据目录恰 2 份（首截无后缀+复测件 r1，均以场景名 polluted 前缀命名）。出处 core/verify_engine/visual_diff.py:271-325（复测与回写）、:413-458（固化自 current_path 复制）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport asyncio, json, shutil, tempfile\nfrom pathlib import Path\nfrom unittest.mock import AsyncMock, MagicMock\nimport numpy as np\nfrom PIL import Image\nfrom core.verify_engine.visual_diff import VisualDiffer\n\ndef low_pixels():\n    rng = np.random.default_rng(7)\n    base = np.full((100, 100, 3), 180, dtype=np.uint8)\n    noise = rng.integers(-5, 6, size=(100, 100, 3), dtype=np.int16)\n    return np.clip(base.astype(np.int16) + noise, 0, 255).astype(np.uint8)\n\ndef normal_pixels():\n    return np.random.default_rng(123).integers(0, 256, size=(100, 100, 3)).astype(np.uint8)\n\ndef seq_page(seq):\n    state = {\"call\": 0}\n    def fake(path, full_page=False):\n        idx = min(state[\"call\"], len(seq) - 1)\n        Image.fromarray(seq[idx], \"RGB\").save(str(path))\n        state[\"call\"] += 1\n    page = MagicMock()\n    page.screenshot = AsyncMock(side_effect=fake)\n    return page\n\ndef read_png(p):\n    with Image.open(str(p)) as im:\n        return np.array(im.convert(\"RGB\"))\n\ntmp = Path(tempfile.mkdtemp())\ndiffer = VisualDiffer(\"probe_r2\", tmp, config={\"verify_engine\": {\"visual_settle_timeout_ms\": 0}})\nevdir = tmp / \".fenix\" / \"verify-evidence\" / \"probe_r2\"\n\nfirst, retake = low_pixels(), normal_pixels()\npage = seq_page([first, retake])\nr1 = asyncio.run(differ.compare(page, \"bl1\", \"s1\"))\nbl = differ.base_dir / \"baselines\" / \"bl1.png\"\ncur = differ.base_dir / \"screenshots\" / \"s1_current.png\"\ne1 = sorted(evdir.glob(\"*.png\"))\nfacts = {\n    \"converged_status\": r1[0][\"status\"],\n    \"converged_pass\": bool(r1[0][\"pass\"]),\n    \"converged_baseline_eq_retake\": bl.exists() and bool((read_png(bl) == retake).all()),\n    \"converged_current_eq_retake\": cur.exists() and bool((read_png(cur) == retake).all()),\n    \"converged_no_workfile\": not (differ.base_dir / \"screenshots\" / \"s1_current_r1.png\").exists(),\n    \"converged_await\": page.screenshot.await_count,\n    \"converged_evidence_count\": len(e1),\n    \"converged_evidence_named\": all(n.startswith(\"s1_polluted_\") for n in [p.name for p in e1]),\n    \"converged_evidence_r1\": len([p.name for p in e1 if p.name.endswith(\"_r1.png\")]),\n}\nprint(\"PROBE_JSON:\" + json.dumps(facts))\nshutil.rmtree(tmp, ignore_errors=True)\nPYEOF",
+        "description": "运行验证探针: gate-recheck-converged-fixes-baseline-from-retake"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "\"converged_status\": \"baseline_created\"",
+        "description": "复测收敛放行"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"converged_pass\": true",
+        "description": "结果为 pass"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"converged_baseline_eq_retake\": true",
+        "description": "固化基线内容=复测件（回写生效）"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"converged_current_eq_retake\": true",
+        "description": "标准证据路径同步回写复测件"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"converged_no_workfile\": true",
+        "description": "轮次命名工作副本不留盘"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"converged_await\": 2",
+        "description": "截图恰 2 次（首截+一次复测）"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"converged_evidence_count\": 2",
+        "description": "证据恰两份"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"converged_evidence_named\": true",
+        "description": "证据命名含场景名 polluted 前缀"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"converged_evidence_r1\": 1",
+        "description": "复测件带 r1 后缀"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "gate-recheck-still-polluted-rejects-with-single-retake",
+    "kind": "cli",
+    "description": "R2 负向（每场景每轮至多一次重截防死循环）：首截与复测均白屏 → 复测仍污染才 baseline_rejected，note 留复测痕迹且含「拒绝固化」；截图恰 2 次无第 3 次；未收敛不回写——current_path 保持首截内容；基线不落地；R3 证据 2 份（复测件 r1）、工作副本不留盘。出处 core/verify_engine/visual_diff.py:275-356（POLLUTION_RECHECK_MAX=1 与早返回）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport asyncio, json, shutil, tempfile\nfrom pathlib import Path\nfrom unittest.mock import AsyncMock, MagicMock\nimport numpy as np\nfrom PIL import Image\nfrom core.verify_engine.visual_diff import VisualDiffer\n\ndef seq_page(seq):\n    state = {\"call\": 0}\n    def fake(path, full_page=False):\n        idx = min(state[\"call\"], len(seq) - 1)\n        Image.fromarray(seq[idx], \"RGB\").save(str(path))\n        state[\"call\"] += 1\n    page = MagicMock()\n    page.screenshot = AsyncMock(side_effect=fake)\n    return page\n\ndef read_png(p):\n    with Image.open(str(p)) as im:\n        return np.array(im.convert(\"RGB\"))\n\ntmp = Path(tempfile.mkdtemp())\ndiffer = VisualDiffer(\"probe_r2b\", tmp, config={\"verify_engine\": {\"visual_settle_timeout_ms\": 0}})\nevdir = tmp / \".fenix\" / \"verify-evidence\" / \"probe_r2b\"\n\nwhite = np.full((100, 100, 3), 255, dtype=np.uint8)\npage2 = seq_page([white, white])\nr2 = asyncio.run(differ.compare(page2, \"bl2\", \"s2\"))\ne2 = sorted(evdir.glob(\"s2_polluted_*.png\"))\nfacts = {\n    \"polluted_status\": r2[0][\"status\"],\n    \"polluted_note_recheck\": (\"复测\" in (r2[0].get(\"note\") or \"\")) and (\"拒绝固化\" in (r2[0].get(\"note\") or \"\")),\n    \"polluted_blank_label\": bool((r2[0].get(\"screenshot_labels\") or {}).get(\"blank_screenshot\")),\n    \"polluted_await_exact2\": page2.screenshot.await_count == 2,\n    \"polluted_no_baseline\": not (differ.base_dir / \"baselines\" / \"bl2.png\").exists(),\n    \"polluted_current_eq_first\": bool((read_png(differ.base_dir / \"screenshots\" / \"s2_current.png\") == white).all()),\n    \"polluted_evidence_count\": len(e2),\n    \"polluted_evidence_r1\": len([p.name for p in e2 if p.name.endswith(\"_r1.png\")]),\n    \"polluted_no_workfile\": not (differ.base_dir / \"screenshots\" / \"s2_current_r1.png\").exists(),\n}\nprint(\"PROBE_JSON:\" + json.dumps(facts))\nshutil.rmtree(tmp, ignore_errors=True)\nPYEOF",
+        "description": "运行验证探针: gate-recheck-still-polluted-rejects-with-single-retake"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "\"polluted_status\": \"baseline_rejected\"",
+        "description": "复测仍污染最终拒绝"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"polluted_note_recheck\": true",
+        "description": "note 留复测痕迹并含拒绝固化"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"polluted_blank_label\": true",
+        "description": "标签保留 blank_screenshot"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"polluted_await_exact2\": true",
+        "description": "重截至多一次（恰 2 次截图）"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"polluted_no_baseline\": true",
+        "description": "污染基线未固化"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"polluted_current_eq_first\": true",
+        "description": "未收敛不回写（首截保持标准路径）"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"polluted_evidence_count\": 2",
+        "description": "首截+复测件均落证据目录"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"polluted_evidence_r1\": 1",
+        "description": "复测件带 r1 后缀"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"polluted_no_workfile\": true",
+        "description": "工作副本不留盘"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "gate-recheck-crash-fails-closed-to-first-frame",
+    "kind": "cli",
+    "description": "R2 异常路径（fail-closed）：复测自身失败（截图抛 RuntimeError 模拟页面崩溃）不掩盖污染判定——按首截污染 baseline_rejected，blank_screenshot 标签保留，基线不固化，note 含「拒绝固化」，截图恰 2 次（首截+失败复测尝试）。出处 core/verify_engine/visual_diff.py:308-314（复测异常按首截污染拒绝）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport asyncio, json, shutil, tempfile\nfrom pathlib import Path\nfrom unittest.mock import AsyncMock, MagicMock\nimport numpy as np\nfrom PIL import Image\nfrom core.verify_engine.visual_diff import VisualDiffer\n\ntmp = Path(tempfile.mkdtemp())\ndiffer = VisualDiffer(\"probe_r2c\", tmp, config={\"verify_engine\": {\"visual_settle_timeout_ms\": 0}})\n\nwhite = np.full((100, 100, 3), 255, dtype=np.uint8)\ncalls = {\"n\": 0}\ndef flaky(path, full_page=False):\n    if calls[\"n\"] == 0:\n        Image.fromarray(white, \"RGB\").save(str(path))\n    else:\n        raise RuntimeError(\"page crashed\")\n    calls[\"n\"] += 1\npage = MagicMock()\npage.screenshot = AsyncMock(side_effect=flaky)\nr = asyncio.run(differ.compare(page, \"bl4\", \"s4\"))\nfacts = {\n    \"crash_status\": r[0][\"status\"],\n    \"crash_blank_label\": bool((r[0].get(\"screenshot_labels\") or {}).get(\"blank_screenshot\")),\n    \"crash_no_baseline\": not (differ.base_dir / \"baselines\" / \"bl4.png\").exists(),\n    \"crash_await2\": page.screenshot.await_count == 2,\n    \"crash_note_reject\": \"拒绝固化\" in (r[0].get(\"note\") or \"\"),\n}\nprint(\"PROBE_JSON:\" + json.dumps(facts))\nshutil.rmtree(tmp, ignore_errors=True)\nPYEOF",
+        "description": "运行验证探针: gate-recheck-crash-fails-closed-to-first-frame"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "\"crash_status\": \"baseline_rejected\"",
+        "description": "复测失败按首截污染拒绝"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"crash_blank_label\": true",
+        "description": "blank 标签保留"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"crash_no_baseline\": true",
+        "description": "基线不固化"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"crash_await2\": true",
+        "description": "截图恰 2 次"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"crash_note_reject\": true",
+        "description": "note 含拒绝固化"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "gate-clean-first-frame-skips-recheck-and-evidence",
+    "kind": "cli",
+    "description": "R2/R3 回归点（干净首截不触发门内重截与证据落盘）：正常画面首截 → 单次截图直接 baseline_created，污染证据目录零落盘——门内重截与证据复制仅在污染命中分支发生，正常路径零开销。出处 core/verify_engine/visual_diff.py:246-263、tests/test_visual_baseline_anti_pollution.py:249-258",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport asyncio, json, shutil, tempfile\nfrom pathlib import Path\nfrom unittest.mock import AsyncMock, MagicMock\nimport numpy as np\nfrom PIL import Image\nfrom core.verify_engine.visual_diff import VisualDiffer\n\ndef make_page(arr):\n    def fake(path, full_page=False):\n        Image.fromarray(arr, \"RGB\").save(str(path))\n    page = MagicMock()\n    page.screenshot = AsyncMock(side_effect=fake)\n    return page\n\ntmp = Path(tempfile.mkdtemp())\ndiffer = VisualDiffer(\"probe_clean\", tmp, config={\"verify_engine\": {\"visual_settle_timeout_ms\": 0}})\nnormal = np.random.default_rng(123).integers(0, 256, size=(100, 100, 3)).astype(np.uint8)\npage = make_page(normal)\nr = asyncio.run(differ.compare(page, \"bl3\", \"s3\"))\nevdir = tmp / \".fenix\" / \"verify-evidence\" / \"probe_clean\"\nfacts = {\n    \"clean_status\": r[0][\"status\"],\n    \"clean_pass\": bool(r[0][\"pass\"]),\n    \"clean_await1\": page.screenshot.await_count == 1,\n    \"clean_no_evidence\": len(sorted(evdir.glob(\"*.png\"))) == 0,\n    \"clean_baseline_exists\": (differ.base_dir / \"baselines\" / \"bl3.png\").exists(),\n}\nprint(\"PROBE_JSON:\" + json.dumps(facts))\nshutil.rmtree(tmp, ignore_errors=True)\nPYEOF",
+        "description": "运行验证探针: gate-clean-first-frame-skips-recheck-and-evidence"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "\"clean_status\": \"baseline_created\"",
+        "description": "干净首截直接固化"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"clean_pass\": true",
+        "description": "结果为 pass"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"clean_await1\": true",
+        "description": "单次截图（不触发重截）"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"clean_no_evidence\": true",
+        "description": "无污染证据落盘"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"clean_baseline_exists\": true",
+        "description": "基线文件落地"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "evidence-dump-spec-scoped-naming-and-nonblocking",
+    "kind": "cli",
+    "description": "R3 证据自动落盘：污染命中轮截图复制到 .fenix/verify-evidence/<spec>/，命名含场景名+polluted+时间戳，复测件带 r1 后缀、首截无后缀；不同 spec（spec-alpha/spec-beta）证据目录互相隔离互不串扰（各恰 2 份）；证据落盘失败（shutil.copy 抛 OSError）只记 warning 不阻断门判定（仍 baseline_rejected）。出处 core/verify_engine/visual_diff.py:748-782（_evidence_dir/_copy_pollution_evidence）、spec R3 与 evo-verify-evidence-tiered-retention 落位共存",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport asyncio, json, shutil, tempfile\nfrom pathlib import Path\nfrom unittest.mock import AsyncMock, MagicMock, patch\nimport numpy as np\nfrom PIL import Image\nfrom core.verify_engine.visual_diff import VisualDiffer\n\nwhite = np.full((100, 100, 3), 255, dtype=np.uint8)\n\ndef make_page(arr):\n    def fake(path, full_page=False):\n        Image.fromarray(arr, \"RGB\").save(str(path))\n    page = MagicMock()\n    page.screenshot = AsyncMock(side_effect=fake)\n    return page\n\ntmp = Path(tempfile.mkdtemp())\nfacts = {}\n\nda = VisualDiffer(\"spec-alpha\", tmp, config={\"verify_engine\": {\"visual_settle_timeout_ms\": 0}})\ndb = VisualDiffer(\"spec-beta\", tmp, config={\"verify_engine\": {\"visual_settle_timeout_ms\": 0}})\nra = asyncio.run(da.compare(make_page(white), \"bl\", \"s1\"))\nrb = asyncio.run(db.compare(make_page(white), \"bl\", \"s2\"))\neva = sorted((tmp / \".fenix\" / \"verify-evidence\" / \"spec-alpha\").glob(\"*.png\"))\nevb = sorted((tmp / \".fenix\" / \"verify-evidence\" / \"spec-beta\").glob(\"*.png\"))\nfacts[\"iso_status_a\"] = ra[0][\"status\"]\nfacts[\"iso_status_b\"] = rb[0][\"status\"]\nfacts[\"iso_dir_a_count\"] = len(eva)\nfacts[\"iso_dir_b_count\"] = len(evb)\nfacts[\"iso_names_scoped\"] = all(p.name.startswith(\"s1_polluted_\") for p in eva) and all(p.name.startswith(\"s2_polluted_\") for p in evb)\nfacts[\"iso_r1_in_both\"] = (len([p for p in eva if p.name.endswith(\"_r1.png\")]) == 1\n                           and len([p for p in evb if p.name.endswith(\"_r1.png\")]) == 1)\n\nwith patch(\"core.verify_engine.visual_diff.shutil.copy\", side_effect=OSError(\"disk full\")):\n    rd = asyncio.run(da.compare(make_page(white), \"bl_dumpfail\", \"s3\"))\nfacts[\"dumpfail_status\"] = rd[0][\"status\"]\nfacts[\"dumpfail_note_reject\"] = \"拒绝固化\" in (rd[0].get(\"note\") or \"\")\n\nprint(\"PROBE_JSON:\" + json.dumps(facts))\nshutil.rmtree(tmp, ignore_errors=True)\nPYEOF",
+        "description": "运行验证探针: evidence-dump-spec-scoped-naming-and-nonblocking"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "\"iso_status_a\": \"baseline_rejected\"",
+        "description": "spec-alpha 污染命中"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"iso_status_b\": \"baseline_rejected\"",
+        "description": "spec-beta 污染命中"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"iso_dir_a_count\": 2",
+        "description": "spec-alpha 证据恰 2 份"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"iso_dir_b_count\": 2",
+        "description": "spec-beta 证据恰 2 份"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"iso_names_scoped\": true",
+        "description": "证据命名按场景名隔离"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"iso_r1_in_both\": true",
+        "description": "两 spec 复测件均带 r1"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"dumpfail_status\": \"baseline_rejected\"",
+        "description": "证据落盘失败不阻断门判定"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"dumpfail_note_reject\": true",
+        "description": "落盘失败仍留拒绝说明"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "labeling-path-browser-screenshot-scenario-aware",
+    "kind": "cli",
+    "description": "R1×标注路径调用侧：BrowserManager.screenshot 对同一贴阈值画面（std≈0.087），声明性场景名（sc-empty-state）产 low_contrast 标签、普通场景名（sc-view）无标签（缺标签=正常态契约不变）；纯白画面在声明性名下仍产 blank_screenshot（真空白标签不受放宽影响）；两次截图落盘路径不同名（实例内单调序号防覆盖）。出处 core/verify_engine/browser.py:1812-1858（screenshot 标注路径按 name 传参）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport asyncio, json, shutil, tempfile\nfrom pathlib import Path\nfrom unittest.mock import AsyncMock, MagicMock\nimport numpy as np\nfrom PIL import Image\nfrom core.verify_engine.browser import BrowserManager\n\ndef near_pixels():\n    rng = np.random.default_rng(11)\n    base = np.full((300, 400, 3), 180, dtype=np.uint8)\n    noise = rng.integers(-38, 39, size=(300, 400, 3), dtype=np.int16)\n    return np.clip(base.astype(np.int16) + noise, 0, 255).astype(np.uint8)\n\ndef make_page(arr):\n    def fake(path, full_page=False):\n        Image.fromarray(arr, \"RGB\").save(str(path))\n    page = MagicMock()\n    page.screenshot = AsyncMock(side_effect=fake)\n    return page\n\ntmp = Path(tempfile.mkdtemp())\nfacts = {}\nmgr = BrowserManager(project_root=tmp)\nshots = tmp / \"shots\"\nout1 = asyncio.run(mgr.screenshot(make_page(near_pixels()), \"sc-empty-state\", shots))\nout2 = asyncio.run(mgr.screenshot(make_page(near_pixels()), \"sc-view\", shots))\nout3 = asyncio.run(mgr.screenshot(make_page(np.full((100, 100, 3), 255, dtype=np.uint8)), \"sc-empty-state\", shots))\nfacts[\"label_declared_low\"] = bool(out1[\"labels\"].get(\"low_contrast\"))\nfacts[\"label_undeclared_clean\"] = (\"low_contrast\" not in out2[\"labels\"]) and (\"blank_screenshot\" not in out2[\"labels\"])\nfacts[\"label_blank_still_blank\"] = bool(out3[\"labels\"].get(\"blank_screenshot\"))\np1, p2 = Path(out1[\"path\"]), Path(out2[\"path\"])\nfacts[\"label_files_distinct\"] = p1.exists() and p2.exists() and (p1 != p2)\nprint(\"PROBE_JSON:\" + json.dumps(facts))\nshutil.rmtree(tmp, ignore_errors=True)\nPYEOF",
+        "description": "运行验证探针: labeling-path-browser-screenshot-scenario-aware"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "\"label_declared_low\": true",
+        "description": "声明性场景名产 low_contrast 标签"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"label_undeclared_clean\": true",
+        "description": "普通场景名无标签"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"label_blank_still_blank\": true",
+        "description": "真空白标签不受放宽影响"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"label_files_distinct\": true",
+        "description": "截图落盘路径防覆盖"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "gate-blank-and-saturated-color-not-admitted-by-relaxation",
+    "kind": "cli",
+    "description": "设计风险守卫（放宽不引入真空白漏检；blank 判定独立于 std 通道）：声明性场景 id 下纯白（std≈0）与饱和纯色（整屏 (0,128,0)，跨通道 std>0.2 但主色占比 100%）均经 blank_screenshot 通道判污染 → 门内复测仍污染 → baseline_rejected，两类基线均不落地——放宽上限不放过纯色渲染失败/伪造证据形态。出处 core/verify_engine/screenshot_lab.py:26（BLANK_DOMINANT_COLOR_PCT）、:184-188（blank 判定分支）、design.md 风险条款",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport asyncio, json, shutil, tempfile\nfrom pathlib import Path\nfrom unittest.mock import AsyncMock, MagicMock\nimport numpy as np\nfrom PIL import Image\nfrom core.verify_engine.visual_diff import VisualDiffer\n\nwhite = np.full((100, 100, 3), 255, dtype=np.uint8)\ngreen = np.full((100, 100, 3), (0, 128, 0), dtype=np.uint8)\n\ndef make_page(arr):\n    def fake(path, full_page=False):\n        Image.fromarray(arr, \"RGB\").save(str(path))\n    page = MagicMock()\n    page.screenshot = AsyncMock(side_effect=fake)\n    return page\n\ntmp = Path(tempfile.mkdtemp())\ndc = VisualDiffer(\"probe_guard\", tmp, config={\"verify_engine\": {\"visual_settle_timeout_ms\": 0}})\nrw = asyncio.run(dc.compare(make_page(white), \"blw\", \"chart-low-contrast\"))\nrs = asyncio.run(dc.compare(make_page(green), \"blg\", \"chart-low-contrast\"))\nfacts = {\n    \"guard_blank_rejected\": rw[0][\"status\"] == \"baseline_rejected\" and bool((rw[0].get(\"screenshot_labels\") or {}).get(\"blank_screenshot\")),\n    \"guard_saturated_blank\": rs[0][\"status\"] == \"baseline_rejected\" and bool((rs[0].get(\"screenshot_labels\") or {}).get(\"blank_screenshot\")),\n    \"guard_green_std_high\": float((rs[0].get(\"screenshot_labels\") or {}).get(\"pixel_std\", 0)) > 0.2,\n    \"guard_no_baselines\": (not (dc.base_dir / \"baselines\" / \"blw.png\").exists()) and (not (dc.base_dir / \"baselines\" / \"blg.png\").exists()),\n}\nprint(\"PROBE_JSON:\" + json.dumps(facts))\nshutil.rmtree(tmp, ignore_errors=True)\nPYEOF",
+        "description": "运行验证探针: gate-blank-and-saturated-color-not-admitted-by-relaxation"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "\"guard_blank_rejected\": true",
+        "description": "纯白经 blank 通道拒绝"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"guard_saturated_blank\": true",
+        "description": "饱和纯色经 blank 通道拒绝"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"guard_green_std_high\": true",
+        "description": "饱和纯色跨通道 std 虚高仍被判 blank（std 无关性）"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"guard_no_baselines\": true",
+        "description": "两类污染基线均未固化"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "gate-classify-failure-defers-baseline",
+    "kind": "cli",
+    "description": "判定失败防护回归（classify 异常 fail-open 与防污染门衔接）：截图写入非图像垃圾字节 → classify_screenshot 捕获异常返回空 dict（缺 pixel_std/dominant_color_pct 量化键）→ baseline_deferred 顺延下轮，基线不固化、无污染证据落盘（判定失败防护非污染命中分支，不误触 R2/R3）。出处 core/verify_engine/visual_diff.py:358-387（判定失败防护）、core/verify_engine/screenshot_lab.py:109-120（异常返回空 dict）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport asyncio, json, shutil, tempfile\nfrom pathlib import Path\nfrom unittest.mock import AsyncMock, MagicMock\nfrom core.verify_engine.visual_diff import VisualDiffer\n\ntmp = Path(tempfile.mkdtemp())\ndef garbage(path, full_page=False):\n    Path(path).write_bytes(b\"not an image at all\")\npage = MagicMock()\npage.screenshot = AsyncMock(side_effect=garbage)\ndiffer = VisualDiffer(\"probe_defer\", tmp, config={\"verify_engine\": {\"visual_settle_timeout_ms\": 0}})\nr = asyncio.run(differ.compare(page, \"bl\", \"s9\"))\nfacts = {\n    \"defer_status\": r[0][\"status\"],\n    \"defer_no_baseline\": not (differ.base_dir / \"baselines\" / \"bl.png\").exists(),\n    \"defer_note_defer\": \"顺延\" in (r[0].get(\"note\") or \"\"),\n    \"defer_no_evidence\": len(sorted((tmp / \".fenix\" / \"verify-evidence\" / \"probe_defer\").glob(\"*.png\"))) == 0,\n}\nprint(\"PROBE_JSON:\" + json.dumps(facts))\nshutil.rmtree(tmp, ignore_errors=True)\nPYEOF",
+        "description": "运行验证探针: gate-classify-failure-defers-baseline"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "\"defer_status\": \"baseline_deferred\"",
+        "description": "判定失败顺延非拒绝"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"defer_no_baseline\": true",
+        "description": "基线不固化"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"defer_note_defer\": true",
+        "description": "note 含顺延说明"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"defer_no_evidence\": true",
+        "description": "不误触污染证据落盘"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "visual-compare-flow-intact-after-gate-changes",
+    "kind": "cli",
+    "description": "视觉对比主流程回归（R1-R3 改动不破坏既有门序）：正常画面首截 baseline_created → 同帧复比 pass（SSIM/像素降级任一标尺）→ 换帧复比 diff_detected——基线固化、对比与判定全链路不回归，污染门改动对已固化基线的常规对比路径零影响。出处 core/verify_engine/visual_diff.py:413-523（固化与对比主流程）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport asyncio, json, shutil, tempfile\nfrom pathlib import Path\nfrom unittest.mock import AsyncMock, MagicMock\nimport numpy as np\nfrom PIL import Image\nfrom core.verify_engine.visual_diff import VisualDiffer\n\ndef make_page(arr):\n    def fake(path, full_page=False):\n        Image.fromarray(arr, \"RGB\").save(str(path))\n    page = MagicMock()\n    page.screenshot = AsyncMock(side_effect=fake)\n    return page\n\ntmp = Path(tempfile.mkdtemp())\ndiffer = VisualDiffer(\"probe_flow\", tmp, config={\"verify_engine\": {\"visual_settle_timeout_ms\": 0}})\nframe_a = np.random.default_rng(42).integers(0, 256, size=(100, 100, 3)).astype(np.uint8)\nframe_b = np.random.default_rng(99).integers(0, 256, size=(100, 100, 3)).astype(np.uint8)\n\nr1 = asyncio.run(differ.compare(make_page(frame_a), \"bl\", \"s1\"))[0]\nr2 = asyncio.run(differ.compare(make_page(frame_a), \"bl\", \"s1\"))[0]\nr3 = asyncio.run(differ.compare(make_page(frame_b), \"bl\", \"s1\"))[0]\nfacts = {\n    \"first\": r1[\"status\"],\n    \"first_pass\": bool(r1[\"pass\"]),\n    \"second\": r2[\"status\"],\n    \"second_pass\": bool(r2[\"pass\"]),\n    \"third\": r3[\"status\"],\n    \"third_not_pass\": not bool(r3[\"pass\"]),\n    \"baseline_exists\": (differ.base_dir / \"baselines\" / \"bl.png\").exists(),\n}\nprint(\"PROBE_JSON:\" + json.dumps(facts))\nshutil.rmtree(tmp, ignore_errors=True)\nPYEOF",
+        "description": "运行验证探针: visual-compare-flow-intact-after-gate-changes"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "\"first\": \"baseline_created\"",
+        "description": "首截固化基线"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"first_pass\": true",
+        "description": "首截结果 pass"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"second\": \"pass\"",
+        "description": "同帧复比通过"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"second_pass\": true",
+        "description": "复比结果 pass"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"third\": \"diff_detected\"",
+        "description": "换帧复比检出差异"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"third_not_pass\": true",
+        "description": "差异轮不判 pass"
+      },
+      {
+        "type": "output_match",
+        "expected": "\"baseline_exists\": true",
+        "description": "基线文件存在"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  }
+]

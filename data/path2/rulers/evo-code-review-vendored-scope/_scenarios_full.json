@@ -1,0 +1,363 @@
+[
+  {
+    "id": "full-collect-excludes-vendored",
+    "kind": "cli",
+    "description": "full 档全仓收集中 thirdparty/third_party/vendor 目录段文件不入 manifest，非 vendored 源码照常收集（spec vendored-review-scope「vendored 文件不入 manifest」；出处 core/code_review.py:858 collect_manifest、:815 _is_source_file，vendored 排除表 :790-792）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "full-probe",
+        "cwd": ".",
+        "command": "python3 - <<'PYEOF'\nimport json, subprocess, tempfile, shutil\nfrom pathlib import Path\nfrom core.code_review import collect_manifest\nroot = Path(tempfile.mkdtemp(prefix=\"vendored-full-probe-\"))\ntry:\n    for rel in (\"thirdparty/x/a.py\", \"third_party/y/b.py\", \"vendor/z/c.py\",\n                \"libs/thirdparty/deep.py\", \"core_src/normal.py\", \"app/util.ts\"):\n        p = root / rel\n        p.parent.mkdir(parents=True, exist_ok=True)\n        p.write_text(\"x = 1\\n\")\n    subprocess.run([\"git\", \"-C\", str(root), \"init\", \"-q\"], check=True, capture_output=True)\n    subprocess.run([\"git\", \"-C\", str(root), \"add\", \".\"], check=True, capture_output=True)\n    files = collect_manifest(root, \"full\")\n    vendored = [f for f in files if any(s in f.split(\"/\") for s in (\"thirdparty\", \"third_party\", \"vendor\"))]\n    print(json.dumps({\n        \"full_vendored_count\": len(vendored),\n        \"full_has_normal_py\": \"core_src/normal.py\" in files,\n        \"full_has_normal_ts\": \"app/util.ts\" in files,\n        \"full_has_deep_vendored_excluded\": \"libs/thirdparty/deep.py\" not in files,\n        \"full_manifest_size\": len(files),\n    }))\nfinally:\n    shutil.rmtree(root, ignore_errors=True)\nPYEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "full-probe",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "full-probe",
+        "expected": "full_vendored_count"
+      },
+      {
+        "type": "json_output",
+        "step": "full-probe",
+        "path": "full_vendored_count",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "full-probe",
+        "path": "full_has_normal_py",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "full-probe",
+        "path": "full_has_normal_ts",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "full-probe",
+        "path": "full_has_deep_vendored_excluded",
+        "expected": true
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "window-collect-excludes-vendored",
+    "kind": "cli",
+    "description": "window 档变更面收集对 vendored 路径改动同样排除，非 vendored 改动照常收集（spec vendored-review-scope「window 档同样生效」；出处 core/code_review.py:858 collect_manifest window 分支，admin_monitor 侧共用消费点 core/admin_monitor.py:1569-1571）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "window-probe",
+        "cwd": ".",
+        "command": "python3 - <<'PYEOF'\nimport json, subprocess, tempfile, shutil\nfrom pathlib import Path\nfrom datetime import datetime, timedelta\nfrom core.code_review import collect_manifest\nroot = Path(tempfile.mkdtemp(prefix=\"vendored-win-probe-\"))\ntry:\n    for rel in (\"thirdparty/x/a.py\", \"third_party/y/b.py\", \"vendor/z/c.py\", \"core_src/normal.py\"):\n        p = root / rel\n        p.parent.mkdir(parents=True, exist_ok=True)\n        p.write_text(\"x = 1\\n\")\n    def git(*args):\n        subprocess.run([\"git\", \"-C\", str(root), \"-c\", \"user.email=t@t\", \"-c\", \"user.name=t\", *args], check=True, capture_output=True)\n    git(\"init\", \"-q\")\n    git(\"add\", \".\")\n    git(\"commit\", \"-q\", \"-m\", \"init\")\n    files = collect_manifest(root, \"window\", datetime.now() - timedelta(days=1))\n    vendored = [f for f in files if any(s in f.split(\"/\") for s in (\"thirdparty\", \"third_party\", \"vendor\"))]\n    print(json.dumps({\n        \"window_vendored_count\": len(vendored),\n        \"window_has_normal\": \"core_src/normal.py\" in files,\n    }))\nfinally:\n    shutil.rmtree(root, ignore_errors=True)\nPYEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "window-probe",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "window-probe",
+        "path": "window_vendored_count",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "window-probe",
+        "path": "window_has_normal",
+        "expected": true
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "vendored-dir-segment-exact-match",
+    "kind": "cli",
+    "description": "vendored 目录段精确匹配：任意层级目录段命中即排除，近名目录（vendors/vendorkit）与 external 自有代码不误伤，非 vendored 收集行为不变（spec「非 vendored 路径的收集行为 MUST NOT 变化」+ 目录段精确匹配语义，external 歧义大不收；出处 core/code_review.py:798 _EXCLUDED_DIRS 单段比较、:805 _EXCLUDED_PREFIXES）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "exact-probe",
+        "cwd": ".",
+        "command": "python3 - <<'PYEOF'\nimport json, subprocess, tempfile, shutil\nfrom pathlib import Path\nfrom core.code_review import collect_manifest\nroot = Path(tempfile.mkdtemp(prefix=\"vendored-exact-probe-\"))\ntry:\n    for rel in (\"thirdparty/x/a.py\", \"third_party/y/b.py\", \"vendor/z/c.py\",\n                \"libs/thirdparty/deep.py\", \"libs/vendors/keep.py\",\n                \"app/vendorkit/keep.ts\", \"external/own.py\", \"core_src/normal.py\"):\n        p = root / rel\n        p.parent.mkdir(parents=True, exist_ok=True)\n        p.write_text(\"x = 1\\n\")\n    subprocess.run([\"git\", \"-C\", str(root), \"init\", \"-q\"], check=True, capture_output=True)\n    subprocess.run([\"git\", \"-C\", str(root), \"add\", \".\"], check=True, capture_output=True)\n    files = collect_manifest(root, \"full\")\n    vendored = [f for f in files if any(s in f.split(\"/\") for s in (\"thirdparty\", \"third_party\", \"vendor\"))]\n    print(json.dumps({\n        \"vendored_leaked_count\": len(vendored),\n        \"keep_vendors_nearname\": \"libs/vendors/keep.py\" in files,\n        \"keep_vendorkit_nearname\": \"app/vendorkit/keep.ts\" in files,\n        \"keep_external_own\": \"external/own.py\" in files,\n        \"keep_normal\": \"core_src/normal.py\" in files,\n    }))\nfinally:\n    shutil.rmtree(root, ignore_errors=True)\nPYEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "exact-probe",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "exact-probe",
+        "path": "vendored_leaked_count",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "exact-probe",
+        "path": "keep_vendors_nearname",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "exact-probe",
+        "path": "keep_vendorkit_nearname",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "exact-probe",
+        "path": "keep_external_own",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "exact-probe",
+        "path": "keep_normal",
+        "expected": true
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "exclusion-table-single-source",
+    "kind": "cli",
+    "description": "排除表单表派生：_EXCLUDED_TOP_DIRS 含三段 vendored 目录，_EXCLUDED_DIRS 为其超集、_EXCLUDED_PREFIXES 覆盖其前缀派生（tasks 1.1「单表派生消除漂移面」约束，MUST NOT 在派生表重复手写；出处 core/code_review.py:773-805）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "derive-probe",
+        "cwd": ".",
+        "command": "python3 - <<'PYEOF'\nimport json\nfrom core.code_review import _EXCLUDED_TOP_DIRS, _EXCLUDED_DIRS, _EXCLUDED_PREFIXES\nderived = tuple(f\"{d}/\" for d in _EXCLUDED_TOP_DIRS)\nprint(json.dumps({\n    \"top_has_thirdparty\": \"thirdparty\" in _EXCLUDED_TOP_DIRS,\n    \"top_has_third_party\": \"third_party\" in _EXCLUDED_TOP_DIRS,\n    \"top_has_vendor\": \"vendor\" in _EXCLUDED_TOP_DIRS,\n    \"dirs_superset_of_top\": set(_EXCLUDED_TOP_DIRS).issubset(_EXCLUDED_DIRS),\n    \"prefixes_cover_top\": all(p in _EXCLUDED_PREFIXES for p in derived),\n}))\nPYEOF"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "derive-probe",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "derive-probe",
+        "path": "top_has_thirdparty",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "derive-probe",
+        "path": "top_has_third_party",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "derive-probe",
+        "path": "top_has_vendor",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "derive-probe",
+        "path": "dirs_superset_of_top",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "derive-probe",
+        "path": "prefixes_cover_top",
+        "expected": true
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "prompt-honest-collection-scope",
+    "kind": "cli",
+    "description": "评审提示词如实描述收集范围：说明框架侧已排除测试/文档/生成物与 vendored 第三方目录（thirdparty / third_party / vendor），旧措辞「其中的路径是产品代码」不再出现（tasks 1.2；出处 agents/code-review.md:20 区域）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "prompt-scope",
+        "cwd": ".",
+        "command": "cat agents/code-review.md"
+      },
+      {
+        "action": "run",
+        "as": "old-wording-absent",
+        "cwd": ".",
+        "command": "! grep -q \"其中的路径是产品代码\" agents/code-review.md"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "prompt-scope",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "prompt-scope",
+        "expected": "框架侧收集时已排除测试代码、文档、构建生成物与 vendored 第三方目录"
+      },
+      {
+        "type": "output_match",
+        "step": "prompt-scope",
+        "expected": "thirdparty / third_party / vendor"
+      },
+      {
+        "type": "output_match",
+        "step": "prompt-scope",
+        "expected": "vendored 文件的缺陷由上游同步流程承接"
+      },
+      {
+        "type": "exit_code",
+        "step": "old-wording-absent",
+        "expected": 0
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "prompt-fenix-ignore-second-line",
+    "kind": "cli",
+    "description": "评审提示词第二道防线：对漏出排除表但带 fenix-ignore 标注且理由为保持上游同步的文件，复核规则指示只记录不上报缺陷条目、findings 置空数组（spec「漏出文件按标注不出题」的规则面，tasks 1.2；出处 agents/code-review.md:63 第二道防线段）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "prompt-secondline",
+        "cwd": ".",
+        "command": "cat agents/code-review.md"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "prompt-secondline",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "prompt-secondline",
+        "expected": "第二道防线（vendored 上游同步标注）"
+      },
+      {
+        "type": "output_match",
+        "step": "prompt-secondline",
+        "expected": "只记录这一事实、不上报缺陷条目"
+      },
+      {
+        "type": "output_match",
+        "step": "prompt-secondline",
+        "expected": "MUST 置空数组"
+      },
+      {
+        "type": "output_match",
+        "step": "prompt-secondline",
+        "expected": "保持上游同步"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "pytest-vendored-exclusion-cases",
+    "kind": "cli",
+    "description": "交付物测试：tests/test_code_review.py 的 vendored 排除用例（full 档 test_excludes_vendored_dirs + window 档 test_window_scope_excludes_vendored_dirs）在交付树上全部通过（tasks 2.1；出处 tests/test_code_review.py:1152/:1178）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "pytest-vendored",
+        "cwd": ".",
+        "command": "python3 -m pytest tests/test_code_review.py -k \"vendored\" -v --tb=short"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "pytest-vendored",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "pytest-vendored",
+        "expected": "test_excludes_vendored_dirs PASSED"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest-vendored",
+        "expected": "test_window_scope_excludes_vendored_dirs PASSED"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest-vendored",
+        "expected": "2 passed"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "pytest-legacy-exclusion-regression",
+    "kind": "cli",
+    "description": "回归点：既有排除语义用例（tests/ 目录排除 test_excludes_tests、生成物排除 test_excludes_generated_artifacts）在 vendored 排除合入后仍通过，排除表扩展不破坏既有排除（出处 tests/test_code_review.py:1144/:1191）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "as": "pytest-legacy",
+        "cwd": ".",
+        "command": "python3 -m pytest tests/test_code_review.py -k \"excludes and not vendored\" -v --tb=short"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "pytest-legacy",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "pytest-legacy",
+        "expected": "test_excludes_tests PASSED"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest-legacy",
+        "expected": "test_excludes_generated_artifacts PASSED"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest-legacy",
+        "expected": "2 passed"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  }
+]

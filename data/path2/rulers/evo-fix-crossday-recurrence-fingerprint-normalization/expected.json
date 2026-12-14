@@ -1,0 +1,49 @@
+{
+  "spec": "evo-fix-crossday-recurrence-fingerprint-normalization",
+  "group": "S",
+  "patient": "643a80097eb62696e327a24727d9e6dcd366cfec",
+  "expected_pass": [
+    "fp-normalize-decimal-unit-same-fingerprint",
+    "fp-distinct-rootcauses-stay-distinct",
+    "crossday-same-shape-escalates-via-normalized-fp",
+    "fp-memory-persists-across-restart",
+    "fp-fallback-retrieval-beyond-256kb-tail",
+    "fp-corrupt-memory-degrades-to-log-fallback",
+    "crossday-escalation-read-only-no-autoaction",
+    "crossday-outside-tolerance-no-false-merge",
+    "crossday-regression-existing-suite-green"
+  ],
+  "valid_ids": [
+    "fp-normalize-decimal-unit-same-fingerprint",
+    "fp-distinct-rootcauses-stay-distinct",
+    "crossday-same-shape-escalates-via-normalized-fp",
+    "fp-memory-persists-across-restart",
+    "fp-fallback-retrieval-beyond-256kb-tail",
+    "fp-corrupt-memory-degrades-to-log-fallback",
+    "crossday-escalation-read-only-no-autoaction",
+    "crossday-outside-tolerance-no-false-merge",
+    "crossday-regression-existing-suite-green"
+  ],
+  "inferred_all_pass": false,
+  "ruler_valid": true,
+  "final_report_status_by_id": {
+    "fp-normalize-decimal-unit-same-fingerprint": "pass",
+    "fp-distinct-rootcauses-stay-distinct": "pass",
+    "crossday-same-shape-escalates-via-normalized-fp": "pass",
+    "fp-memory-persists-across-restart": "pass",
+    "fp-fallback-retrieval-beyond-256kb-tail": "pass",
+    "fp-corrupt-memory-degrades-to-log-fallback": "pass",
+    "crossday-escalation-read-only-no-autoaction": "pass",
+    "crossday-outside-tolerance-no-false-merge": "pass",
+    "crossday-regression-existing-suite-green": "pass"
+  },
+  "final_report_mtime": "2026-10-05T02:23:33",
+  "archived_md_conclusion": "pass",
+  "validation_errors": [],
+  "normalization_notes": [],
+  "source": {
+    "progress_dir": "/root/fenixd/.fenix/verify-progress/evo-fix-crossday-recurrence-fingerprint-normalization",
+    "test_scenarios_sha256": "1aae620e282f6c9a9b86e585ae1c544f3f6a52af0d8a0d241d4c597a69e70938"
+  },
+  "frozen_at": "2026-12-14T07:02:05Z"
+}

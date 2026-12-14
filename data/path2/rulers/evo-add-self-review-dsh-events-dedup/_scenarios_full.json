@@ -1,0 +1,196 @@
+[
+  {
+    "id": "dsh-companion-contract-tests-pass",
+    "kind": "cli",
+    "description": "契约测试交付物验证（tasks 2.1/2.2）：-k 过滤运行 tests/test_self_review_archive_stats.py 中本 SPEC 新增的三个契约用例（伴随流计 1 次、孤儿伴随流不入 stale 桶、过滤零误伤），全部 PASSED。出处：tests/test_self_review_archive_stats.py:83-146",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_self_review_archive_stats.py -v --tb=short -k \"dsh_events or filter_no_false_positive\"",
+        "cwd": "."
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "test_dsh_events_companion_counted_once PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_dsh_events_companion_not_in_stale_bucket PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_filter_no_false_positive_on_normal_runs PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "3 passed"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "companion-and-main-counted-once-probe",
+    "kind": "cli",
+    "description": "SPEC 场景「主文件与伴随流并存」直测库函数：归档目录构造同 run 的 impl-dsh-1.jsonl 主文件与 impl-dsh-1.dsh-events.jsonl 伴随流并存，_collect_run_files 收集集仅含主文件、伴随流文件本体不被删改（仍作深扫证据源），collect_runs_stats 统计 total=1/succeeded=1/stale=0/running=0。出处：core/self_review.py:547-586（合并点统一过滤 :586）、core/agent_runner/liveness.py:171-184（同源判式）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "cwd": ".",
+        "command": [
+          "python3",
+          "-c",
+          "import json, os, sys, tempfile, time\nfrom datetime import datetime\nfrom pathlib import Path\nfrom core.self_review import _collect_run_files, collect_runs_stats\nroot = Path(tempfile.mkdtemp(prefix='dsh-probe-')) / 'proj'\narc = root / '.fenix' / 'runs' / 'archive'\narc.mkdir(parents=True)\n(arc / 'impl-dsh-1.jsonl').write_text(json.dumps({'type':'result','result':'任务完成，验证通过','num_turns':2})+'\\n', encoding='utf-8')\ncomp = arc / 'impl-dsh-1.dsh-events.jsonl'\ncomp.write_text('{\"type\":\"assistant\"}\\n', encoding='utf-8')\nfiles = _collect_run_files(root / '.fenix' / 'runs')\nstems = [f.stem for f in files]\nassert stems == ['impl-dsh-1'], f'stems={stems}'\nassert comp.exists(), 'companion must remain untouched'\nstats = collect_runs_stats(root, datetime(2000,1,1).astimezone())\nassert stats['total'] == 1 and stats['succeeded'] == 1 and stats['stale'] == 0 and stats['running'] == 0, stats\nprint('PROBE-OK companion-counted-once stems=%s total=1' % stems)\n"
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "PROBE-OK companion-counted-once stems=['impl-dsh-1'] total=1"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "orphan-companion-not-in-stale-probe",
+    "kind": "cli",
+    "description": "SPEC 场景「伴随流不得进入 stale 桶」直测库函数（空状态/修复前事故形态）：孤儿伴随流（无终态事件 + mtime 超 RUN_STALE_SECONDS 注入陈旧戳）经收集面过滤后收集集为空，collect_runs_stats 统计 total=0/stale=0/running=0，不落入 stale（无终态残留）桶。出处：core/self_review.py:585-586、core/dashboard/data/runs.py RUN_STALE_SECONDS",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "cwd": ".",
+        "command": [
+          "python3",
+          "-c",
+          "import json, os, sys, tempfile, time\nfrom datetime import datetime\nfrom pathlib import Path\nfrom core.self_review import _collect_run_files, collect_runs_stats\nfrom core.dashboard.data.runs import RUN_STALE_SECONDS\nroot = Path(tempfile.mkdtemp(prefix='dsh-stale-')) / 'proj'\narc = root / '.fenix' / 'runs' / 'archive'\narc.mkdir(parents=True)\ncomp = arc / 'impl-dsh-orphan-1.dsh-events.jsonl'\ncomp.write_text('{\"type\":\"assistant\"}\\n', encoding='utf-8')\nold = time.time() - RUN_STALE_SECONDS - 60\nos.utime(comp, (old, old))\nfiles = _collect_run_files(root / '.fenix' / 'runs')\nassert files == [], f'files={[f.name for f in files]}'\nstats = collect_runs_stats(root, datetime(2000,1,1).astimezone())\nassert stats['total'] == 0 and stats['stale'] == 0 and stats['running'] == 0, stats\nprint('PROBE-OK orphan-companion-no-stale total=0 stale=0')\n"
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "PROBE-OK orphan-companion-no-stale total=0 stale=0"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "filter-no-false-positive-probe",
+    "kind": "cli",
+    "description": "SPEC 场景「合法 run 不受影响」直测库函数：run_id 中段含 dsh-events 字样的正常 run（判式锚定 stem 尾部不误伤）与当前目录伴随流并存（当前目录 glob 侧过滤覆盖），收集集恰为两个正常 run，统计 total=2/succeeded=2/stale=0/running=0 与既有行为一致。出处：core/self_review.py:571-586、tests/test_self_review_archive_stats.py:122-146",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "cwd": ".",
+        "command": [
+          "python3",
+          "-c",
+          "import json, os, sys, tempfile, time\nfrom datetime import datetime\nfrom pathlib import Path\nfrom core.self_review import _collect_run_files, collect_runs_stats\nroot = Path(tempfile.mkdtemp(prefix='dsh-nofp-')) / 'proj'\nruns = root / '.fenix' / 'runs'\narc = runs / 'archive'\narc.mkdir(parents=True)\n(runs / 'impl-dsh-events-probe-1.jsonl').write_text(json.dumps({'type':'result','result':'任务完成','num_turns':2})+'\\n', encoding='utf-8')\n(arc / 'impl-plain-1.jsonl').write_text(json.dumps({'type':'result','result':'任务完成','num_turns':2})+'\\n', encoding='utf-8')\n(runs / 'impl-plain-1.dsh-events.jsonl').write_text('{\"type\":\"assistant\"}\\n', encoding='utf-8')\nfiles = _collect_run_files(runs)\nstems = sorted(f.stem for f in files)\nassert stems == ['impl-dsh-events-probe-1', 'impl-plain-1'], stems\nstats = collect_runs_stats(root, datetime(2000,1,1).astimezone())\nassert stats['total'] == 2 and stats['succeeded'] == 2 and stats['stale'] == 0 and stats['running'] == 0, stats\nprint('PROBE-OK no-false-positive total=2 succeeded=2')\n"
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "PROBE-OK no-false-positive total=2 succeeded=2"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "full-file-regression-existing-behavior",
+    "kind": "cli",
+    "description": "回归点：全量运行 tests/test_self_review_archive_stats.py 全部 18 个既有+新增用例（覆盖归档并集统计、跨窗口归属、同 run_id 去重、review- 前缀排除、失败样本同源），确认过滤不误伤既有统计行为。出处：tests/test_self_review_archive_stats.py:1-337（实测输出 18 passed, 6 warnings）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_self_review_archive_stats.py -v --tb=short",
+        "cwd": "."
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "18 passed"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_dedup_current_wins PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_archived_review_excluded PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_no_runs_dir_returns_zero PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_missing_archive_samples_current_only PASSED"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "combined-dedup-and-filter-both-globs-probe",
+    "kind": "cli",
+    "description": "组合交互流程（两处 glob 一次覆盖 × 同 run_id 去重）：当前目录与归档目录同时存在同 run_id 的主文件与伴随流（当前目录主文件成功、归档主文件失败，伴随流双侧并存），收集集恰为 1 个（当前目录优先去重）且无任何 .dsh-events 伪 run_id，统计 total=1/succeeded=1/failed=0/stale=0。出处：core/self_review.py:576-586（归档并入+合并点过滤）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "cwd": ".",
+        "command": [
+          "python3",
+          "-c",
+          "import json, os, sys, tempfile, time\nfrom datetime import datetime\nfrom pathlib import Path\nfrom core.self_review import _collect_run_files, collect_runs_stats\nroot = Path(tempfile.mkdtemp(prefix='dsh-combo-')) / 'proj'\nruns = root / '.fenix' / 'runs'\narc = runs / 'archive'\narc.mkdir(parents=True)\n(runs / 'impl-dup-2.jsonl').write_text(json.dumps({'type':'result','result':'任务完成','num_turns':3})+'\\n', encoding='utf-8')\n(arc / 'impl-dup-2.jsonl').write_text(json.dumps({'type':'result','result':'SPEC 内容缺失','num_turns':1})+'\\n', encoding='utf-8')\n(runs / 'impl-dup-2.dsh-events.jsonl').write_text('{\"type\":\"assistant\"}\\n', encoding='utf-8')\n(arc / 'impl-dup-2.dsh-events.jsonl').write_text('{\"type\":\"assistant\"}\\n', encoding='utf-8')\nfiles = _collect_run_files(runs)\nassert len(files) == 1 and files[0].parent == runs and files[0].stem == 'impl-dup-2', [str(f) for f in files]\nassert not any(f.name.endswith('.dsh-events.jsonl') for f in files)\nstats = collect_runs_stats(root, datetime(2000,1,1).astimezone())\nassert stats['total'] == 1 and stats['succeeded'] == 1 and stats['failed'] == 0 and stats['stale'] == 0 and stats['running'] == 0, stats\nprint('PROBE-OK combined-dedup-and-filter count=1 total=1 succeeded=1')\n"
+        ]
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "PROBE-OK combined-dedup-and-filter count=1 total=1 succeeded=1"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  }
+]

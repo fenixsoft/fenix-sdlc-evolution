@@ -1,0 +1,46 @@
+{
+  "spec": "evo-code-review-vendored-scope",
+  "group": "A",
+  "patient": "6b2dd9b3a0a26c7b6ce23fc92c3f0c9e127f34bb",
+  "expected_pass": [
+    "full-collect-excludes-vendored",
+    "window-collect-excludes-vendored",
+    "vendored-dir-segment-exact-match",
+    "exclusion-table-single-source",
+    "prompt-honest-collection-scope",
+    "prompt-fenix-ignore-second-line",
+    "pytest-vendored-exclusion-cases",
+    "pytest-legacy-exclusion-regression"
+  ],
+  "valid_ids": [
+    "full-collect-excludes-vendored",
+    "window-collect-excludes-vendored",
+    "vendored-dir-segment-exact-match",
+    "exclusion-table-single-source",
+    "prompt-honest-collection-scope",
+    "prompt-fenix-ignore-second-line",
+    "pytest-vendored-exclusion-cases",
+    "pytest-legacy-exclusion-regression"
+  ],
+  "inferred_all_pass": false,
+  "ruler_valid": true,
+  "final_report_status_by_id": {
+    "full-collect-excludes-vendored": "pass",
+    "window-collect-excludes-vendored": "pass",
+    "vendored-dir-segment-exact-match": "pass",
+    "exclusion-table-single-source": "pass",
+    "prompt-honest-collection-scope": "pass",
+    "prompt-fenix-ignore-second-line": "pass",
+    "pytest-vendored-exclusion-cases": "pass",
+    "pytest-legacy-exclusion-regression": "pass"
+  },
+  "final_report_mtime": "2026-10-07T03:54:24",
+  "archived_md_conclusion": "pass",
+  "validation_errors": [],
+  "normalization_notes": [],
+  "source": {
+    "progress_dir": "/root/fenixd/.fenix/verify-progress/evo-code-review-vendored-scope",
+    "test_scenarios_sha256": "a551c69a5753ff9ddb84ee8dfdbf9817c7a0c85f7e85da0abc20699610e4a936"
+  },
+  "frozen_at": "2026-12-14T07:02:05Z"
+}

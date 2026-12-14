@@ -1,0 +1,184 @@
+{
+  "spec": "v2-run-stream-modal",
+  "group": "R",
+  "patient": "e1ef63b76c373413a281179fc478a0742e0ef2c3",
+  "expected_pass": [
+    "run-mode-open-dialog-tail-and-live",
+    "run-mode-event-forms-rendering",
+    "run-mode-markdown-rendering",
+    "run-mode-html-escape-prevention",
+    "run-mode-thinking-tokens-merge",
+    "run-mode-tail-300-clamp",
+    "run-mode-empty-run-live",
+    "run-mode-done-run-status",
+    "run-mode-load-failure-404",
+    "run-mode-sticky-scroll-release",
+    "run-mode-sticky-scroll-restick",
+    "run-mode-close-cleanup",
+    "run-mode-close-reopen-cycle",
+    "admin-mode-waiting-state",
+    "admin-mode-waiting-resolve-switch",
+    "admin-mode-resolved-stream-close-cleanup",
+    "admin-mode-invoke-failure-500"
+  ],
+  "valid_ids": [
+    "run-mode-open-dialog-tail-and-live",
+    "run-mode-event-forms-rendering",
+    "run-mode-markdown-rendering",
+    "run-mode-html-escape-prevention",
+    "run-mode-thinking-tokens-merge",
+    "run-mode-tail-300-clamp",
+    "run-mode-empty-run-live",
+    "run-mode-done-run-status",
+    "run-mode-load-failure-404",
+    "run-mode-sticky-scroll-release",
+    "run-mode-sticky-scroll-restick",
+    "run-mode-close-cleanup",
+    "run-mode-close-reopen-cycle",
+    "admin-mode-409-conflict",
+    "admin-mode-waiting-state",
+    "admin-mode-waiting-resolve-switch",
+    "admin-mode-resolved-stream-close-cleanup",
+    "admin-mode-invoke-failure-500"
+  ],
+  "inferred_all_pass": false,
+  "ruler_valid": true,
+  "final_report_status_by_id": {
+    "run-mode-open-dialog-tail-and-live": "pass",
+    "run-mode-event-forms-rendering": "pass",
+    "run-mode-markdown-rendering": "pass",
+    "run-mode-html-escape-prevention": "pass",
+    "run-mode-thinking-tokens-merge": "pass",
+    "run-mode-tail-300-clamp": "pass",
+    "run-mode-empty-run-live": "pass",
+    "run-mode-done-run-status": "pass",
+    "run-mode-load-failure-404": "pass",
+    "run-mode-sticky-scroll-release": "pass",
+    "run-mode-sticky-scroll-restick": "pass",
+    "run-mode-close-cleanup": "pass",
+    "run-mode-close-reopen-cycle": "pass",
+    "admin-mode-409-conflict": "warning",
+    "admin-mode-waiting-state": "pass",
+    "admin-mode-waiting-resolve-switch": "pass",
+    "admin-mode-resolved-stream-close-cleanup": "pass",
+    "admin-mode-invoke-failure-500": "pass"
+  },
+  "final_report_mtime": "2026-08-30T05:00:11",
+  "archived_md_conclusion": "fail",
+  "validation_errors": [],
+  "normalization_notes": [
+    {
+      "id": "run-mode-open-dialog-tail-and-live",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "run-mode-event-forms-rendering",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "run-mode-markdown-rendering",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "run-mode-html-escape-prevention",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "run-mode-thinking-tokens-merge",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "run-mode-tail-300-clamp",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "run-mode-empty-run-live",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "run-mode-done-run-status",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "run-mode-load-failure-404",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "run-mode-sticky-scroll-release",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "run-mode-sticky-scroll-restick",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "run-mode-close-cleanup",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "run-mode-close-reopen-cycle",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "admin-mode-409-conflict",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "admin-mode-waiting-state",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "admin-mode-waiting-resolve-switch",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "admin-mode-resolved-stream-close-cleanup",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "admin-mode-invoke-failure-500",
+      "notes": [
+        "kind inferred: web"
+      ]
+    }
+  ],
+  "source": {
+    "progress_dir": "/root/fenixd/.fenix/verify-progress/v2-run-stream-modal",
+    "test_scenarios_sha256": "1a0032578debaee02680ffc8ec112917701ab658dcb55d4cae5528a44dd470a1"
+  },
+  "frozen_at": "2026-12-14T07:02:05Z"
+}

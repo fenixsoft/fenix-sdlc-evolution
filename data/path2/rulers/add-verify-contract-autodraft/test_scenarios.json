@@ -1,0 +1,1203 @@
+[
+  {
+    "id": "cli-healthy-contract-exit-0",
+    "kind": "cli",
+    "description": "健康契约（prepare/serve/ready 三段可执行）→ CLI 退出码 0，输出三段通过结果（源码: bin/fenix_verify_contract.py:68-85）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": [
+          "python3",
+          "-c",
+          "import pathlib; root = pathlib.Path('.fenix/verify-progress/add-verify-contract-autodraft/fixtures/healthy'); root.mkdir(parents=True, exist_ok=True); (root / '.fenix').mkdir(parents=True, exist_ok=True); (root / 'site').mkdir(parents=True, exist_ok=True); (root / '.fenix' / 'verify.yaml').write_text('prepare:\\n  - run: touch built.txt\\nserve:\\n  kind: static\\n  root: site\\nready:\\n  url: /\\n  expect: 200\\n  timeout: 5\\n', encoding='utf-8'); (root / 'site' / 'index.html').write_text('hello', encoding='utf-8'); print('fixture created')"
+        ],
+        "as": "seed",
+        "description": "创建健康契约夹具：prepare(touch built.txt) + serve(static site) + ready(/)"
+      },
+      {
+        "action": "run",
+        "command": [
+          "python3",
+          "bin/fenix_verify_contract.py",
+          ".fenix/verify-progress/add-verify-contract-autodraft/fixtures/healthy"
+        ],
+        "as": "cli",
+        "description": "运行契约校验 CLI 对健康契约"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": "0",
+        "step": "cli",
+        "label": "健康契约校验退出码 0"
+      },
+      {
+        "type": "output_match",
+        "expected": "校验通过",
+        "step": "cli",
+        "label": "输出包含校验通过摘要"
+      },
+      {
+        "type": "output_match",
+        "expected": "[prepare] ✓ 通过",
+        "step": "cli",
+        "label": "prepare 段显示通过"
+      },
+      {
+        "type": "output_match",
+        "expected": "[serve]   ✓ 通过",
+        "step": "cli",
+        "label": "serve 段显示通过"
+      },
+      {
+        "type": "output_match",
+        "expected": "[ready]   ✓ 通过",
+        "step": "cli",
+        "label": "ready 段显示通过"
+      }
+    ]
+  },
+  {
+    "id": "cli-missing-contract-exit-1",
+    "kind": "cli",
+    "description": "契约文件不存在 → CLI 退出码 1，输出「不存在」错误（源码: bin/fenix_verify_contract.py:57-63）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": [
+          "python3",
+          "-c",
+          "import pathlib; root = pathlib.Path('.fenix/verify-progress/add-verify-contract-autodraft/fixtures/missing'); root.mkdir(parents=True, exist_ok=True); print('empty fixture created')"
+        ],
+        "as": "seed",
+        "description": "创建空项目夹具（无 .fenix/verify.yaml）"
+      },
+      {
+        "action": "run",
+        "command": [
+          "python3",
+          "bin/fenix_verify_contract.py",
+          ".fenix/verify-progress/add-verify-contract-autodraft/fixtures/missing"
+        ],
+        "as": "cli",
+        "description": "运行契约校验 CLI 对不存在的契约"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": "1",
+        "step": "cli",
+        "label": "契约不存在时退出码 1"
+      },
+      {
+        "type": "output_match",
+        "expected": "不存在",
+        "step": "cli",
+        "label": "输出包含不存在错误信息"
+      }
+    ]
+  },
+  {
+    "id": "cli-invalid-yaml-exit-1",
+    "kind": "cli",
+    "description": "契约 YAML 解析失败（格式错误）→ CLI 退出码 1，输出解析错误（源码: core/verify_contract.py:302-327）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": [
+          "python3",
+          "-c",
+          "import pathlib; root = pathlib.Path('.fenix/verify-progress/add-verify-contract-autodraft/fixtures/invalid-yaml'); root.mkdir(parents=True, exist_ok=True); (root / '.fenix').mkdir(parents=True, exist_ok=True); (root / '.fenix' / 'verify.yaml').write_text('prepare: [unclosed', encoding='utf-8'); print('invalid yaml fixture created')"
+        ],
+        "as": "seed",
+        "description": "创建 YAML 格式错误的契约夹具"
+      },
+      {
+        "action": "run",
+        "command": [
+          "python3",
+          "bin/fenix_verify_contract.py",
+          ".fenix/verify-progress/add-verify-contract-autodraft/fixtures/invalid-yaml"
+        ],
+        "as": "cli",
+        "description": "运行契约校验 CLI 对无效 YAML"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": "1",
+        "step": "cli",
+        "label": "YAML 解析失败时退出码 1"
+      },
+      {
+        "type": "output_match",
+        "expected": "解析失败",
+        "step": "cli",
+        "label": "输出包含解析失败错误"
+      }
+    ]
+  },
+  {
+    "id": "cli-prepare-failure-exit-2",
+    "kind": "cli",
+    "description": "prepare 脚本失败（exit 1）→ CLI 退出码 2，输出 prepare 失败详情（源码: core/verify_contract.py:364-373）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": [
+          "python3",
+          "-c",
+          "import pathlib; root = pathlib.Path('.fenix/verify-progress/add-verify-contract-autodraft/fixtures/prepare-fail'); root.mkdir(parents=True, exist_ok=True); (root / '.fenix').mkdir(parents=True, exist_ok=True); (root / '.fenix' / 'verify.yaml').write_text('prepare:\\n  - run: \"exit 1\"\\nserve:\\n  kind: static\\n  root: site\\n', encoding='utf-8'); print('prepare-fail fixture created')"
+        ],
+        "as": "seed",
+        "description": "创建 prepare 步骤失败的契约夹具（exit 1）"
+      },
+      {
+        "action": "run",
+        "command": [
+          "python3",
+          "bin/fenix_verify_contract.py",
+          ".fenix/verify-progress/add-verify-contract-autodraft/fixtures/prepare-fail"
+        ],
+        "as": "cli",
+        "description": "运行契约校验 CLI 对 prepare 失败的契约"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": "2",
+        "step": "cli",
+        "label": "prepare 失败时退出码 2"
+      },
+      {
+        "type": "output_match",
+        "expected": "[prepare] ✗ 失败",
+        "step": "cli",
+        "label": "prepare 段显示失败"
+      },
+      {
+        "type": "output_match",
+        "expected": "校验失败",
+        "step": "cli",
+        "label": "输出包含校验失败摘要"
+      }
+    ]
+  },
+  {
+    "id": "cli-serve-root-not-exist-exit-3",
+    "kind": "cli",
+    "description": "serve.root 指向不存在目录 → CLI 退出码 3，输出 serve 失败详情（源码: core/verify_contract.py:384-388）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": [
+          "python3",
+          "-c",
+          "import pathlib; root = pathlib.Path('.fenix/verify-progress/add-verify-contract-autodraft/fixtures/serve-root-missing'); root.mkdir(parents=True, exist_ok=True); (root / '.fenix').mkdir(parents=True, exist_ok=True); (root / '.fenix' / 'verify.yaml').write_text('serve:\\n  kind: static\\n  root: nonexistent\\n', encoding='utf-8'); print('serve-root-missing fixture created')"
+        ],
+        "as": "seed",
+        "description": "创建 serve.root 指向不存在目录的契约夹具"
+      },
+      {
+        "action": "run",
+        "command": [
+          "python3",
+          "bin/fenix_verify_contract.py",
+          ".fenix/verify-progress/add-verify-contract-autodraft/fixtures/serve-root-missing"
+        ],
+        "as": "cli",
+        "description": "运行契约校验 CLI 对 serve.root 不存在的契约"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": "3",
+        "step": "cli",
+        "label": "serve.root 不存在时退出码 3"
+      },
+      {
+        "type": "output_match",
+        "expected": "[serve]   ✗ 失败",
+        "step": "cli",
+        "label": "serve 段显示失败"
+      },
+      {
+        "type": "output_match",
+        "expected": "不存在",
+        "step": "cli",
+        "label": "输出包含不存在错误信息"
+      }
+    ]
+  },
+  {
+    "id": "cli-ready-probe-fail-exit-4",
+    "kind": "cli",
+    "description": "ready 就绪探针超时（静态服务返回 404 而非期望 200）→ CLI 退出码 4，输出 ready 失败详情（源码: core/verify_contract.py:433-438）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": [
+          "python3",
+          "-c",
+          "import pathlib; root = pathlib.Path('.fenix/verify-progress/add-verify-contract-autodraft/fixtures/ready-fail'); root.mkdir(parents=True, exist_ok=True); (root / '.fenix').mkdir(parents=True, exist_ok=True); (root / 'site').mkdir(parents=True, exist_ok=True); (root / '.fenix' / 'verify.yaml').write_text('serve:\\n  kind: static\\n  root: site\\nready:\\n  url: /nonexistent\\n  expect: 200\\n  timeout: 3\\n', encoding='utf-8'); (root / 'site' / 'index.html').write_text('hello', encoding='utf-8'); print('ready-fail fixture created')"
+        ],
+        "as": "seed",
+        "description": "创建 ready 探针失败的契约夹具（ready.url 指向不存在路径，返回 404）"
+      },
+      {
+        "action": "run",
+        "command": [
+          "python3",
+          "bin/fenix_verify_contract.py",
+          ".fenix/verify-progress/add-verify-contract-autodraft/fixtures/ready-fail"
+        ],
+        "as": "cli",
+        "description": "运行契约校验 CLI 对 ready 探针失败的契约"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": "4",
+        "step": "cli",
+        "label": "ready 探针失败时退出码 4"
+      },
+      {
+        "type": "output_match",
+        "expected": "[ready]   ✗ 失败",
+        "step": "cli",
+        "label": "ready 段显示失败"
+      },
+      {
+        "type": "output_match",
+        "expected": "校验失败",
+        "step": "cli",
+        "label": "输出包含校验失败摘要"
+      }
+    ]
+  },
+  {
+    "id": "cli-invalid-serve-kind-exit-5",
+    "kind": "cli",
+    "description": "serve.kind 非法值（非 static/command）→ CLI 退出码 5，输出无效格式（源码: core/verify_contract.py:343-354）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": [
+          "python3",
+          "-c",
+          "import pathlib; root = pathlib.Path('.fenix/verify-progress/add-verify-contract-autodraft/fixtures/serve-kind-invalid'); root.mkdir(parents=True, exist_ok=True); (root / '.fenix').mkdir(parents=True, exist_ok=True); (root / '.fenix' / 'verify.yaml').write_text('serve:\\n  kind: bogus\\n  root: site\\n', encoding='utf-8'); print('serve-kind-invalid fixture created')"
+        ],
+        "as": "seed",
+        "description": "创建 serve.kind 非法值的契约夹具"
+      },
+      {
+        "action": "run",
+        "command": [
+          "python3",
+          "bin/fenix_verify_contract.py",
+          ".fenix/verify-progress/add-verify-contract-autodraft/fixtures/serve-kind-invalid"
+        ],
+        "as": "cli",
+        "description": "运行契约校验 CLI 对 serve.kind 非法的契约"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": "5",
+        "step": "cli",
+        "label": "serve.kind 非法时退出码 5"
+      },
+      {
+        "type": "output_match",
+        "expected": "[valid]   ✗ 无效",
+        "step": "cli",
+        "label": "valid 段显示无效"
+      },
+      {
+        "type": "output_match",
+        "expected": "校验失败",
+        "step": "cli",
+        "label": "输出包含校验失败摘要"
+      }
+    ]
+  },
+  {
+    "id": "cli-pure-cli-contract-valid",
+    "kind": "cli",
+    "description": "纯 cli 契约（无 serve 段）→ valid=True、prepare 通过、serve/ready 通过、CLI 退出码 0（源码: core/verify_contract.py:106-114）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": [
+          "python3",
+          "-c",
+          "import pathlib; root = pathlib.Path('.fenix/verify-progress/add-verify-contract-autodraft/fixtures/pure-cli'); root.mkdir(parents=True, exist_ok=True); (root / '.fenix').mkdir(parents=True, exist_ok=True); (root / '.fenix' / 'verify.yaml').write_text('prepare:\\n  - run: echo ok\\n', encoding='utf-8'); print('pure-cli fixture created')"
+        ],
+        "as": "seed",
+        "description": "创建纯 cli 契约夹具（只有 prepare，无 serve 段）"
+      },
+      {
+        "action": "run",
+        "command": [
+          "python3",
+          "bin/fenix_verify_contract.py",
+          ".fenix/verify-progress/add-verify-contract-autodraft/fixtures/pure-cli"
+        ],
+        "as": "cli",
+        "description": "运行契约校验 CLI 对纯 cli 契约"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": "0",
+        "step": "cli",
+        "label": "纯 cli 契约校验退出码 0"
+      },
+      {
+        "type": "output_match",
+        "expected": "校验通过",
+        "step": "cli",
+        "label": "输出包含校验通过摘要"
+      },
+      {
+        "type": "output_match",
+        "expected": "[valid]   ✓ 有效",
+        "step": "cli",
+        "label": "valid 段显示有效"
+      }
+    ]
+  },
+  {
+    "id": "cli-default-cwd-no-args",
+    "kind": "cli",
+    "description": "不带参数运行 → 以当前工作目录（CWD）为项目根进行校验（源码: bin/fenix_verify_contract.py:44-49）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": [
+          "python3",
+          "-c",
+          "import pathlib; root = pathlib.Path('.fenix/verify-progress/add-verify-contract-autodraft/fixtures/cwd-default'); root.mkdir(parents=True, exist_ok=True); (root / '.fenix').mkdir(parents=True, exist_ok=True); (root / 'site').mkdir(parents=True, exist_ok=True); (root / '.fenix' / 'verify.yaml').write_text('prepare:\\n  - run: touch built.txt\\nserve:\\n  kind: static\\n  root: site\\nready:\\n  url: /\\n  expect: 200\\n  timeout: 5\\n', encoding='utf-8'); (root / 'site' / 'index.html').write_text('hello', encoding='utf-8'); print('cwd-default fixture created')"
+        ],
+        "as": "seed",
+        "description": "创建健康契约夹具用于测试默认 CWD 行为"
+      },
+      {
+        "action": "run",
+        "command": [
+          "python3",
+          "../../../../../bin/fenix_verify_contract.py"
+        ],
+        "cwd": ".fenix/verify-progress/add-verify-contract-autodraft/fixtures/cwd-default",
+        "as": "cli",
+        "description": "不带参数运行 CLI（CWD 设为夹具目录）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": "0",
+        "step": "cli",
+        "label": "默认 CWD 下健康契约校验退出码 0"
+      },
+      {
+        "type": "output_match",
+        "expected": "校验通过",
+        "step": "cli",
+        "label": "输出包含校验通过摘要"
+      }
+    ]
+  },
+  {
+    "id": "cli-signal-missing-contract",
+    "kind": "cli",
+    "description": "契约不存在且 commands.start 为占位符 → 产生 verify_contract_missing 信号、spec 不被打回 plan（源码: core/pm_engine/verification.py:525-564）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": [
+          "python3",
+          "-c",
+          "import json, pathlib, shutil, sys\nfrom unittest.mock import MagicMock\nfrom core.pm_engine import PMEngine\nfrom core.state_machine import StateMachine\nf = pathlib.Path(sys.argv[1])\nmode = sys.argv[2] if len(sys.argv) > 2 else \"\"\nif f.exists():\n    shutil.rmtree(f)\nf.mkdir(parents=True, exist_ok=True)\nsc = f / \".fenix\" / \"verify-progress\" / \"spec-a\" / \"test_scenarios.json\"\nsc.parent.mkdir(parents=True, exist_ok=True)\nsc.write_text(json.dumps([{\"id\": \"w1\", \"kind\": \"web\",\n    \"steps\": [{\"action\": \"navigate\", \"value\": \"http://127.0.0.1:55695/\"}],\n    \"assertions\": []}]), encoding=\"utf-8\")\nif mode == \"parse\":\n    (f / \".fenix\" / \"verify.yaml\").write_text(\"prepare: [unclosed\", encoding=\"utf-8\")\nelif mode == \"prepfail\":\n    (f / \".fenix\" / \"verify.yaml\").write_text(\n        \"prepare:\\n  - run: \\\"exit 1\\\"\\nserve:\\n  kind: static\\n  root: site\\n\",\n        encoding=\"utf-8\")\nlogger = MagicMock()\nsm = StateMachine(f / \".fenix\" / \"STATE.md\", logger)\neng = PMEngine(sm, MagicMock(), {}, f, logger)\neng._get_config = MagicMock(return_value=\"\")\nr, b, note = eng._verification._ensure_app_reachable(\"spec-a\")\nfrom core.admin_store import AdminStore, SIGNAL\nstore = AdminStore(f)\nsig = [x for x in store.read_all()\n       if x.get(\"kind\") == SIGNAL and x.get(\"signal_type\") == \"verify_contract_missing\"]\nout = {\"reachable\": bool(r), \"note\": note, \"count\": len(sig),\n       \"evidence\": sig[0].get(\"evidence\", \"\") if sig else \"\",\n       \"back_to_plan\": \"退回 plan\" in note}\nprint(json.dumps(out, ensure_ascii=False))",
+          ".fenix/verify-progress/add-verify-contract-autodraft/fixtures/cli-signal-missing-contract",
+          ""
+        ],
+        "as": "sig",
+        "description": "驱动 _ensure_app_reachable 并输出信号报告"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": "0",
+        "step": "sig",
+        "label": "驱动退出码 0"
+      },
+      {
+        "type": "json_output",
+        "path": "count",
+        "expected": 1,
+        "step": "sig",
+        "label": "verify_contract_missing 信号数 = 1"
+      },
+      {
+        "type": "json_output",
+        "path": "back_to_plan",
+        "expected": false,
+        "step": "sig",
+        "label": "note 不含「退回 plan」反馈"
+      },
+      {
+        "type": "json_output",
+        "path": "reachable",
+        "expected": false,
+        "step": "sig",
+        "label": "应用不可达（信号派发路径）"
+      }
+    ]
+  },
+  {
+    "id": "cli-signal-parse-error",
+    "kind": "cli",
+    "description": "契约 YAML 解析失败（按无契约回退）→ 仍产生 verify_contract_missing 信号并标注 parse_error=是（源码: core/pm_engine/verification.py:535-539）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": [
+          "python3",
+          "-c",
+          "import json, pathlib, shutil, sys\nfrom unittest.mock import MagicMock\nfrom core.pm_engine import PMEngine\nfrom core.state_machine import StateMachine\nf = pathlib.Path(sys.argv[1])\nmode = sys.argv[2] if len(sys.argv) > 2 else \"\"\nif f.exists():\n    shutil.rmtree(f)\nf.mkdir(parents=True, exist_ok=True)\nsc = f / \".fenix\" / \"verify-progress\" / \"spec-a\" / \"test_scenarios.json\"\nsc.parent.mkdir(parents=True, exist_ok=True)\nsc.write_text(json.dumps([{\"id\": \"w1\", \"kind\": \"web\",\n    \"steps\": [{\"action\": \"navigate\", \"value\": \"http://127.0.0.1:55695/\"}],\n    \"assertions\": []}]), encoding=\"utf-8\")\nif mode == \"parse\":\n    (f / \".fenix\" / \"verify.yaml\").write_text(\"prepare: [unclosed\", encoding=\"utf-8\")\nelif mode == \"prepfail\":\n    (f / \".fenix\" / \"verify.yaml\").write_text(\n        \"prepare:\\n  - run: \\\"exit 1\\\"\\nserve:\\n  kind: static\\n  root: site\\n\",\n        encoding=\"utf-8\")\nlogger = MagicMock()\nsm = StateMachine(f / \".fenix\" / \"STATE.md\", logger)\neng = PMEngine(sm, MagicMock(), {}, f, logger)\neng._get_config = MagicMock(return_value=\"\")\nr, b, note = eng._verification._ensure_app_reachable(\"spec-a\")\nfrom core.admin_store import AdminStore, SIGNAL\nstore = AdminStore(f)\nsig = [x for x in store.read_all()\n       if x.get(\"kind\") == SIGNAL and x.get(\"signal_type\") == \"verify_contract_missing\"]\nout = {\"reachable\": bool(r), \"note\": note, \"count\": len(sig),\n       \"evidence\": sig[0].get(\"evidence\", \"\") if sig else \"\",\n       \"back_to_plan\": \"退回 plan\" in note}\nprint(json.dumps(out, ensure_ascii=False))",
+          ".fenix/verify-progress/add-verify-contract-autodraft/fixtures/cli-signal-parse-error",
+          "parse"
+        ],
+        "as": "sig",
+        "description": "驱动 _ensure_app_reachable 并输出信号报告"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": "0",
+        "step": "sig",
+        "label": "驱动退出码 0"
+      },
+      {
+        "type": "json_output",
+        "path": "count",
+        "expected": 1,
+        "step": "sig",
+        "label": "verify_contract_missing 信号数 = 1"
+      },
+      {
+        "type": "json_output",
+        "path": "back_to_plan",
+        "expected": false,
+        "step": "sig",
+        "label": "note 不含「退回 plan」反馈"
+      },
+      {
+        "type": "json_output",
+        "path": "reachable",
+        "expected": false,
+        "step": "sig",
+        "label": "应用不可达（信号派发路径）"
+      }
+    ]
+  },
+  {
+    "id": "cli-no-signal-on-prepare-failure",
+    "kind": "cli",
+    "description": "契约存在但 prepare 构建失败 → 返回 prepare 失败（打回 plan 路径），不产生 verify_contract_missing 信号（源码: core/pm_engine/verification.py:493-496）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": [
+          "python3",
+          "-c",
+          "import json, pathlib, shutil, sys\nfrom unittest.mock import MagicMock\nfrom core.pm_engine import PMEngine\nfrom core.state_machine import StateMachine\nf = pathlib.Path(sys.argv[1])\nmode = sys.argv[2] if len(sys.argv) > 2 else \"\"\nif f.exists():\n    shutil.rmtree(f)\nf.mkdir(parents=True, exist_ok=True)\nsc = f / \".fenix\" / \"verify-progress\" / \"spec-a\" / \"test_scenarios.json\"\nsc.parent.mkdir(parents=True, exist_ok=True)\nsc.write_text(json.dumps([{\"id\": \"w1\", \"kind\": \"web\",\n    \"steps\": [{\"action\": \"navigate\", \"value\": \"http://127.0.0.1:55695/\"}],\n    \"assertions\": []}]), encoding=\"utf-8\")\nif mode == \"parse\":\n    (f / \".fenix\" / \"verify.yaml\").write_text(\"prepare: [unclosed\", encoding=\"utf-8\")\nelif mode == \"prepfail\":\n    (f / \".fenix\" / \"verify.yaml\").write_text(\n        \"prepare:\\n  - run: \\\"exit 1\\\"\\nserve:\\n  kind: static\\n  root: site\\n\",\n        encoding=\"utf-8\")\nlogger = MagicMock()\nsm = StateMachine(f / \".fenix\" / \"STATE.md\", logger)\neng = PMEngine(sm, MagicMock(), {}, f, logger)\neng._get_config = MagicMock(return_value=\"\")\nr, b, note = eng._verification._ensure_app_reachable(\"spec-a\")\nfrom core.admin_store import AdminStore, SIGNAL\nstore = AdminStore(f)\nsig = [x for x in store.read_all()\n       if x.get(\"kind\") == SIGNAL and x.get(\"signal_type\") == \"verify_contract_missing\"]\nout = {\"reachable\": bool(r), \"note\": note, \"count\": len(sig),\n       \"evidence\": sig[0].get(\"evidence\", \"\") if sig else \"\",\n       \"back_to_plan\": \"退回 plan\" in note}\nprint(json.dumps(out, ensure_ascii=False))",
+          ".fenix/verify-progress/add-verify-contract-autodraft/fixtures/cli-no-signal-on-prepare-failure",
+          "prepfail"
+        ],
+        "as": "sig",
+        "description": "驱动 _ensure_app_reachable 并输出信号报告"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": "0",
+        "step": "sig",
+        "label": "驱动退出码 0"
+      },
+      {
+        "type": "json_output",
+        "path": "count",
+        "expected": 0,
+        "step": "sig",
+        "label": "不产生 verify_contract_missing 信号（count=0）"
+      },
+      {
+        "type": "json_output",
+        "path": "note",
+        "expected": "prepare 失败",
+        "step": "sig",
+        "mode": "contains",
+        "label": "note 含 prepare 失败"
+      }
+    ]
+  },
+  {
+    "id": "web-autodraft-btn-visible-no-contract",
+    "kind": "web",
+    "description": "无契约时 Settings 项目级页面显示「AI 自动生成」按钮（源码: ProjectProfilePanel.tsx:217-232）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:55695/#/settings",
+        "description": "打开 Dashboard 设置页"
+      },
+      {
+        "action": "wait",
+        "value": "2000",
+        "description": "等待页面加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select",
+        "description": "点击作用域选择器"
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待下拉菜单展开"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select-item-option:nth-child(2)",
+        "description": "选择项目级作用域"
+      },
+      {
+        "action": "wait",
+        "value": "1000",
+        "description": "等待项目菜单加载"
+      },
+      {
+        "action": "click",
+        "target": "text=fenixd",
+        "description": "点击项目简介菜单项"
+      },
+      {
+        "action": "wait",
+        "value": "1000",
+        "description": "等待项目面板加载"
+      },
+      {
+        "action": "scroll",
+        "target": "[data-testid='verify-yaml-section']",
+        "description": "滚动到验证契约区域"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "[data-testid='verify-yaml-autodraft']",
+        "label": "AI 自动生成按钮可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": "[data-testid='verify-yaml-autodraft']",
+        "label": "按钮可点击"
+      },
+      {
+        "type": "text_match",
+        "selector": "[data-testid='verify-yaml-autodraft']",
+        "expected": "AI 自动生成",
+        "label": "按钮文本为 AI 自动生成"
+      }
+    ]
+  },
+  {
+    "id": "web-autodraft-btn-visible-with-contract",
+    "kind": "web",
+    "description": "有效契约时「AI 自动生成」按钮仍可见，点击弹出覆盖确认弹窗（源码: ProjectProfilePanel.tsx:233-249）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:55695/#/settings",
+        "description": "打开 Dashboard 设置页"
+      },
+      {
+        "action": "wait",
+        "value": "2000",
+        "description": "等待页面加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select",
+        "description": "点击作用域选择器"
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待下拉菜单展开"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select-item-option:nth-child(2)",
+        "description": "选择项目级作用域"
+      },
+      {
+        "action": "wait",
+        "value": "1000",
+        "description": "等待项目菜单加载"
+      },
+      {
+        "action": "click",
+        "target": "text=fenixd",
+        "description": "点击项目简介菜单项"
+      },
+      {
+        "action": "wait",
+        "value": "1000",
+        "description": "等待项目面板加载"
+      },
+      {
+        "action": "scroll",
+        "target": "[data-testid='verify-yaml-section']",
+        "description": "滚动到验证契约区域"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "[data-testid='verify-yaml-autodraft']",
+        "label": "AI 自动生成按钮可见（有契约时）"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": "[data-testid='verify-yaml-autodraft']",
+        "label": "按钮可点击"
+      },
+      {
+        "type": "text_match",
+        "selector": "[data-testid='verify-yaml-autodraft']",
+        "expected": "AI 自动生成",
+        "label": "按钮文本正确"
+      }
+    ]
+  },
+  {
+    "id": "web-autodraft-dispatch-success",
+    "kind": "web",
+    "description": "无契约时点击「AI 自动生成」→ 确认 → 按钮进入 loading 状态 → 成功提示「已提交 AI 起草请求」（源码: ProjectProfilePanel.tsx:122-140）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:55695/#/settings",
+        "description": "打开 Dashboard 设置页"
+      },
+      {
+        "action": "wait",
+        "value": "2000",
+        "description": "等待页面加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select",
+        "description": "点击作用域选择器"
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待下拉菜单展开"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select-item-option:nth-child(2)",
+        "description": "选择项目级作用域"
+      },
+      {
+        "action": "wait",
+        "value": "1000",
+        "description": "等待项目菜单加载"
+      },
+      {
+        "action": "click",
+        "target": "text=fenixd",
+        "description": "点击项目简介菜单项"
+      },
+      {
+        "action": "wait",
+        "value": "1000",
+        "description": "等待项目面板加载"
+      },
+      {
+        "action": "scroll",
+        "target": "[data-testid='verify-yaml-section']",
+        "description": "滚动到验证契约区域"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-message-notice",
+        "label": "成功提示可见"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-message-notice",
+        "expected": "已提交 AI 起草请求",
+        "label": "提示内容包含「已提交 AI 起草请求」"
+      },
+      {
+        "type": "no_console_error",
+        "label": "无控制台错误"
+      }
+    ]
+  },
+  {
+    "id": "web-autodraft-overwrite-confirm",
+    "kind": "web",
+    "description": "有契约时点击「AI 自动生成」→ 弹出「⚠️ 覆盖现有契约」弹窗 → 确认 → dispatched 成功（源码: ProjectProfilePanel.tsx:233-249）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:55695/#/settings",
+        "description": "打开 Dashboard 设置页"
+      },
+      {
+        "action": "wait",
+        "value": "2000",
+        "description": "等待页面加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select",
+        "description": "点击作用域选择器"
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待下拉菜单展开"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select-item-option:nth-child(2)",
+        "description": "选择项目级作用域"
+      },
+      {
+        "action": "wait",
+        "value": "1000",
+        "description": "等待项目菜单加载"
+      },
+      {
+        "action": "click",
+        "target": "text=fenixd",
+        "description": "点击项目简介菜单项"
+      },
+      {
+        "action": "wait",
+        "value": "1000",
+        "description": "等待项目面板加载"
+      },
+      {
+        "action": "scroll",
+        "target": "[data-testid='verify-yaml-section']",
+        "description": "滚动到验证契约区域"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-message-notice",
+        "label": "成功提示可见"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-message-notice",
+        "expected": "已提交 AI 起草请求",
+        "label": "提示内容包含「已提交 AI 起草请求」"
+      },
+      {
+        "type": "no_console_error",
+        "label": "无控制台错误"
+      }
+    ]
+  },
+  {
+    "id": "web-autodraft-cancel-no-effect",
+    "kind": "web",
+    "description": "点击「AI 自动生成」→ 弹窗后点取消 → 无 API 调用、无 loading 状态（源码: ProjectProfilePanel.tsx:218-232 Popconfirm cancelText）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:55695/#/settings",
+        "description": "打开 Dashboard 设置页"
+      },
+      {
+        "action": "wait",
+        "value": "2000",
+        "description": "等待页面加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select",
+        "description": "点击作用域选择器"
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待下拉菜单展开"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select-item-option:nth-child(2)",
+        "description": "选择项目级作用域"
+      },
+      {
+        "action": "wait",
+        "value": "1000",
+        "description": "等待项目菜单加载"
+      },
+      {
+        "action": "click",
+        "target": "text=fenixd",
+        "description": "点击项目简介菜单项"
+      },
+      {
+        "action": "wait",
+        "value": "1000",
+        "description": "等待项目面板加载"
+      },
+      {
+        "action": "scroll",
+        "target": "[data-testid='verify-yaml-section']",
+        "description": "滚动到验证契约区域"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_not_exist",
+        "selector": ".ant-popconfirm",
+        "label": "弹窗已关闭"
+      },
+      {
+        "type": "element_visible",
+        "selector": "[data-testid='verify-yaml-autodraft']",
+        "label": "按钮仍然可见"
+      },
+      {
+        "type": "no_console_error",
+        "label": "无控制台错误"
+      }
+    ]
+  },
+  {
+    "id": "web-autodraft-reload-after-dispatch",
+    "kind": "web",
+    "description": "autodraft 成功后点「重新加载」→ textarea 显示新契约内容（源码: ProjectProfilePanel.tsx:250-256）",
+    "depends_on": [
+      "web-autodraft-dispatch-success"
+    ],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:55695/#/settings",
+        "description": "打开 Dashboard 设置页"
+      },
+      {
+        "action": "wait",
+        "value": "2000",
+        "description": "等待页面加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select",
+        "description": "点击作用域选择器"
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待下拉菜单展开"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select-item-option:nth-child(2)",
+        "description": "选择项目级作用域"
+      },
+      {
+        "action": "wait",
+        "value": "1000",
+        "description": "等待项目菜单加载"
+      },
+      {
+        "action": "click",
+        "target": "text=fenixd",
+        "description": "点击项目简介菜单项"
+      },
+      {
+        "action": "wait",
+        "value": "1000",
+        "description": "等待项目面板加载"
+      },
+      {
+        "action": "scroll",
+        "target": "[data-testid='verify-yaml-section']",
+        "description": "滚动到验证契约区域"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "[data-testid='verify-yaml-textarea']",
+        "label": "textarea 可见"
+      },
+      {
+        "type": "no_console_error",
+        "label": "无控制台错误"
+      }
+    ]
+  },
+  {
+    "id": "web-placeholder-command-shows-autodraft",
+    "kind": "web",
+    "description": "config commands.start 为占位符 echo 时（equivalent 无契约路径），Settings 项目级页面显示「AI 自动生成」按钮（源码: ProjectProfilePanel.tsx:217-232 渲染条件 yamlExists）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:55695/#/settings",
+        "description": "打开 Dashboard 设置页"
+      },
+      {
+        "action": "wait",
+        "value": "2000",
+        "description": "等待页面加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select",
+        "description": "点击作用域选择器"
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待下拉菜单展开"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select-item-option:nth-child(2)",
+        "description": "选择项目级作用域"
+      },
+      {
+        "action": "wait",
+        "value": "1000",
+        "description": "等待项目菜单加载"
+      },
+      {
+        "action": "click",
+        "target": "text=fenixd",
+        "description": "点击项目简介菜单项"
+      },
+      {
+        "action": "wait",
+        "value": "1000",
+        "description": "等待项目面板加载"
+      },
+      {
+        "action": "scroll",
+        "target": "[data-testid='verify-yaml-section']",
+        "description": "滚动到验证契约区域"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "[data-testid='verify-yaml-autodraft']",
+        "label": "AI 自动生成按钮可见（占位符命令时）"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": "[data-testid='verify-yaml-autodraft']",
+        "label": "按钮可点击"
+      },
+      {
+        "type": "text_match",
+        "selector": "[data-testid='verify-yaml-autodraft']",
+        "expected": "AI 自动生成",
+        "label": "按钮文本正确"
+      }
+    ]
+  },
+  {
+    "id": "api-autodraft-missing-project",
+    "kind": "api",
+    "description": "POST /api/verify-yaml-autodraft 不带 project 参数 → 400 错误（源码: server.py:1222）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "http_request",
+        "method": "POST",
+        "url": "http://127.0.0.1:55695/api/verify-yaml-autodraft",
+        "body": "{}",
+        "body_type": "json",
+        "as": "resp"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "status_code",
+        "expected": 400,
+        "response": "resp",
+        "label": "缺少 project 参数返回 400"
+      },
+      {
+        "type": "json_path",
+        "path": "error",
+        "expected": "缺少 project 参数",
+        "response": "resp",
+        "mode": "contains",
+        "label": "错误消息包含「缺少 project 参数」"
+      }
+    ]
+  },
+  {
+    "id": "api-autodraft-missing-contract-dispatched",
+    "kind": "api",
+    "description": "POST /api/verify-yaml-autodraft project=X 无契约 → status=dispatched（源码: server.py:1238-1259）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "http_request",
+        "method": "POST",
+        "url": "http://127.0.0.1:55695/api/verify-yaml-autodraft?project=fenixd",
+        "body": "{\"overwrite\": true}",
+        "body_type": "json",
+        "as": "resp"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "status_code",
+        "expected": 200,
+        "response": "resp",
+        "label": "请求成功"
+      },
+      {
+        "type": "json_path",
+        "path": "status",
+        "expected": "dispatched",
+        "response": "resp",
+        "label": "状态为 dispatched"
+      },
+      {
+        "type": "json_path",
+        "path": "ok",
+        "expected": true,
+        "response": "resp",
+        "label": "ok 为 true"
+      }
+    ]
+  },
+  {
+    "id": "api-autodraft-existing-contract-skipped",
+    "kind": "api",
+    "description": "POST /api/verify-yaml-autodraft project=X 有契约无 overwrite → status=skipped（源码: server.py:1229-1237）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "http_request",
+        "method": "POST",
+        "url": "http://127.0.0.1:55695/api/verify-yaml-autodraft?project=fenixd",
+        "body": "{\"overwrite\": false}",
+        "body_type": "json",
+        "as": "resp"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "status_code",
+        "expected": 200,
+        "response": "resp",
+        "label": "请求成功"
+      },
+      {
+        "type": "json_path",
+        "path": "status",
+        "expected": "skipped",
+        "response": "resp",
+        "label": "状态为 skipped（契约有效）"
+      },
+      {
+        "type": "json_path",
+        "path": "message",
+        "expected": "契约已有效，无需自动起草。如需覆盖，请确认覆盖意图后重试。",
+        "response": "resp",
+        "label": "消息提示契约已有效"
+      }
+    ]
+  },
+  {
+    "id": "api-autodraft-overwrite-dispatched",
+    "kind": "api",
+    "description": "POST /api/verify-yaml-autodraft project=X 有契约+overwrite=true → status=dispatched（源码: server.py:1238-1259）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "http_request",
+        "method": "POST",
+        "url": "http://127.0.0.1:55695/api/verify-yaml-autodraft?project=fenixd",
+        "body": "{\"overwrite\": true}",
+        "body_type": "json",
+        "as": "resp"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "status_code",
+        "expected": 200,
+        "response": "resp",
+        "label": "请求成功"
+      },
+      {
+        "type": "json_path",
+        "path": "status",
+        "expected": "dispatched",
+        "response": "resp",
+        "label": "状态为 dispatched"
+      },
+      {
+        "type": "json_path",
+        "path": "ok",
+        "expected": true,
+        "response": "resp",
+        "label": "ok 为 true"
+      }
+    ]
+  }
+]

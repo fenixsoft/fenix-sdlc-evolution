@@ -1,0 +1,58 @@
+{
+  "spec": "evo-add-codefix-test-targets-fallback-sanitization",
+  "group": "A",
+  "patient": "703e3ffbe8343f14e04b3d21c2f180839aa752f9",
+  "expected_pass": [
+    "sanitize-fallback-exits-str",
+    "sanitize-fallback-exits-list",
+    "zero-migration-no-placeholder",
+    "targeted-path-behavior-unchanged",
+    "retry-round-sanitize-mapped-subset",
+    "retry-round-sanitize-unmapped-full",
+    "safe-comment-form-noop-shell-exec",
+    "delivered-test-suite-green",
+    "delivered-new-test-groups-present",
+    "config-template-safety-guidance",
+    "verify-yaml-convention-committed",
+    "regression-facade-end-to-end-sanitized"
+  ],
+  "valid_ids": [
+    "sanitize-fallback-exits-str",
+    "sanitize-fallback-exits-list",
+    "zero-migration-no-placeholder",
+    "targeted-path-behavior-unchanged",
+    "retry-round-sanitize-mapped-subset",
+    "retry-round-sanitize-unmapped-full",
+    "safe-comment-form-noop-shell-exec",
+    "delivered-test-suite-green",
+    "delivered-new-test-groups-present",
+    "config-template-safety-guidance",
+    "verify-yaml-convention-committed",
+    "regression-facade-end-to-end-sanitized"
+  ],
+  "inferred_all_pass": false,
+  "ruler_valid": true,
+  "final_report_status_by_id": {
+    "sanitize-fallback-exits-str": "pass",
+    "sanitize-fallback-exits-list": "pass",
+    "zero-migration-no-placeholder": "pass",
+    "targeted-path-behavior-unchanged": "pass",
+    "retry-round-sanitize-mapped-subset": "pass",
+    "retry-round-sanitize-unmapped-full": "pass",
+    "safe-comment-form-noop-shell-exec": "pass",
+    "delivered-test-suite-green": "pass",
+    "delivered-new-test-groups-present": "pass",
+    "config-template-safety-guidance": "pass",
+    "verify-yaml-convention-committed": "pass",
+    "regression-facade-end-to-end-sanitized": "pass"
+  },
+  "final_report_mtime": "2026-09-29T03:32:48",
+  "archived_md_conclusion": "pass",
+  "validation_errors": [],
+  "normalization_notes": [],
+  "source": {
+    "progress_dir": "/root/fenixd/.fenix/verify-progress/evo-add-codefix-test-targets-fallback-sanitization",
+    "test_scenarios_sha256": "b945ec3c8ae1daec089307bd00fac45ecfada363bb75e80b666f7bc137149c55"
+  },
+  "frozen_at": "2026-12-14T07:02:05Z"
+}

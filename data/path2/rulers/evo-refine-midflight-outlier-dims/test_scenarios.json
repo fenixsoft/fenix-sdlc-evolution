@@ -1,0 +1,642 @@
+[
+  {
+    "id": "dilution-batch-window-shape-not-flagged",
+    "kind": "cli",
+    "description": "R1 正向：复刻 2026-10-17 两窗形态的批量 code-fix run（修 9 条、cost 3.401011、521.22 秒、turns 45）对单条目小 run 组（cost 中位 0.483、duration 中位 146.85），绝对口径下必标 7.05×/3.55×，按台账条目数摊薄后（0.378/条、57.9s/条）不标离群——摊薄口径实现点 core/self_review.py MIDFLIGHT_DILUTED_DIMS(:966) 与 _collect_metrics_outliers 摊薄分支(:1354-1371)，条目数来源 core/run_task_track.py parse_tasks_md len(all)(:163)，行为由 shipped 测试锁定。出处：tests/test_self_review_midflight.py:809 TestBatchLaneDilution::test_batch_run_not_flagged_after_dilution",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_self_review_midflight.py::TestBatchLaneDilution::test_batch_run_not_flagged_after_dilution -v --tb=short",
+        "as": "pytest",
+        "timeout": 120,
+        "description": "运行批量 run 摊薄后不误标的锁定测试"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "test_batch_run_not_flagged_after_dilution PASSED"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "dilution-real-outlier-per-task-entry",
+    "kind": "cli",
+    "description": "R1 正向：摊薄后仍显著超基线的 run 依然标离群，且离群 entry 携带摊薄前后两对数字与分母（baseline_kind=per_task_median、value=15/条、median=1.05/条、raw_value=30.0、raw_median=1.05、task_count=2）——摘要行人工对账用键，实现点 core/self_review.py :1410-1423 判定与 :1465-1492 _outlier_dim_text 渲染。出处：tests/test_self_review_midflight.py:841 TestBatchLaneDilution::test_diluted_outlier_still_flagged_with_per_task_entry",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_self_review_midflight.py::TestBatchLaneDilution::test_diluted_outlier_still_flagged_with_per_task_entry -v --tb=short",
+        "as": "pytest",
+        "timeout": 120,
+        "description": "运行摊薄真离群仍标出的锁定测试"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "test_diluted_outlier_still_flagged_with_per_task_entry PASSED"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "dilution-missing-entry-whole-dim-fallback",
+    "kind": "cli",
+    "description": "R1 异常路径：组内任一 run 条目数不可得（其 spec 无 tasks.md → parse_tasks_md 返回空 → _run_task_entry_count 为 None，core/self_review.py:1154-1175）→ cost_usd 维整组回退绝对口径（单一基线不混口径），大批 run 按 7.05× 绝对倍数标出且 entry 无 baseline_kind 注记（value=3.401011、median=组中位 0.4865）。出处：tests/test_self_review_midflight.py:878 TestBatchLaneDilution::test_missing_entry_count_whole_dim_falls_back_absolute",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_self_review_midflight.py::TestBatchLaneDilution::test_missing_entry_count_whole_dim_falls_back_absolute -v --tb=short",
+        "as": "pytest",
+        "timeout": 120,
+        "description": "运行条目数缺失整维回退绝对口径的锁定测试"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "test_missing_entry_count_whole_dim_falls_back_absolute PASSED"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "dilution-single-entry-absolute-parity",
+    "kind": "cli",
+    "description": "R1 回归点：单条目 run 行为与现状一致（摊薄后等于原值，摊薄不改变单条目判定与呈现，仅基线标签注记为摊薄组中位）——保证归一改动对非批量小 run 零行为漂移。出处：tests/test_self_review_midflight.py:911 TestBatchLaneDilution::test_single_entry_run_behaves_as_absolute",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_self_review_midflight.py::TestBatchLaneDilution::test_single_entry_run_behaves_as_absolute -v --tb=short",
+        "as": "pytest",
+        "timeout": 120,
+        "description": "运行单条目 run 摊薄等价现状的锁定测试"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "test_single_entry_run_behaves_as_absolute PASSED"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "dilution-independent-e2e",
+    "kind": "cli",
+    "description": "R1 独立端到端验证（不经 shipped 测试，fresh 临时夹具项目直驱 _collect_metrics_outliers）：①两窗形态批量 run（修 9 条）摊薄后全组零离群；②摊薄 15/条 对组摊薄中位 1.05/条 的真离群仍标出且携带 per_task_median/raw_value/raw_median/task_count 全键、duration 维摊薄后不标；③组内任一 run spec 无 tasks.md 时 cost 维整维回退绝对口径（大批 run 以绝对值 3.401011 标出、无 baseline_kind）。实现出处：core/self_review.py:1354-1371（摊薄启用与整维回退）、:1410-1423（判定与 entry 键）。夹具为临时目录直写指标行，不经 Registry 探针注册，不产生 admin 告警面",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport json, sys, tempfile\nfrom datetime import datetime, timedelta\nfrom pathlib import Path\n\nfrom core.self_review import _collect_metrics_outliers\n\n\ndef make_env():\n    root = Path(tempfile.mkdtemp(prefix=\"fenix-verify-dilution-\"))\n    (root / \".fenix\" / \"runs\").mkdir(parents=True)\n    (root / \".fenix\" / \"logs\").mkdir(parents=True)\n    now = datetime.now().astimezone()\n    return {\n        \"root\": root,\n        \"runs_dir\": root / \".fenix\" / \"runs\",\n        \"log_path\": root / \".fenix\" / \"logs\" / \"fenixd.log\",\n        \"ws\": now - timedelta(hours=1),\n        \"we\": now + timedelta(minutes=5),\n    }\n\n\ndef write_run(env, rid, lines):\n    p = env[\"runs_dir\"] / (rid + \".jsonl\")\n    body = \"\\n\".join(json.dumps(l, ensure_ascii=False) for l in lines)\n    p.write_text(body + \"\\n\", encoding=\"utf-8\")\n\n\ndef append_metric(env, rid, turns=10, cost=None, duration=100.0,\n                  terminal=\"success\", spec=None, model=None):\n    context = {\n        \"metric_type\": \"run_metrics\", \"run_id\": rid,\n        \"spec\": spec or (\"spec-\" + rid),\n        \"duration_seconds\": duration, \"turns\": turns,\n        \"input_tokens\": 1000, \"output_tokens\": 2000, \"cost_usd\": cost,\n        \"terminal\": terminal, \"provider\": \"test-provider\",\n    }\n    if model is not None:\n        context[\"model\"] = model\n    entry = {\"timestamp\": datetime.now().isoformat(), \"level\": \"INFO\",\n             \"component\": \"agent_runner\",\n             \"message\": \"run metrics: success '\" + context[\"spec\"] + \"'\",\n             \"context\": context}\n    with open(env[\"log_path\"], \"a\", encoding=\"utf-8\") as f:\n        f.write(json.dumps(entry, ensure_ascii=False) + \"\\n\")\n\n\ndef write_spec_tasks(root, spec_name, n):\n    d = root / \"spec\" / \"changes\" / spec_name\n    d.mkdir(parents=True, exist_ok=True)\n    lines = [\"## Tasks\", \"\"]\n    for i in range(1, n + 1):\n        lines.append(\"- [ ] \" + str(i) + \".1 task\")\n    (d / \"tasks.md\").write_text(\"\\n\".join(lines) + \"\\n\", encoding=\"utf-8\")\n\n\nresults = {}\n\n# Check A: 2026-10-17 window shape, diluted -> not flagged\nenv = make_env()\nnow_ts = int(datetime.now().timestamp())\nfor i, (c, d) in enumerate([(0.48, 140.0), (0.483, 146.85), (0.49, 150.0)]):\n    rid = \"code-fix-small\" + str(i) + \"-\" + str(now_ts - 60 * (i + 3))\n    write_spec_tasks(env[\"root\"], \"spec-\" + rid, 1)\n    write_run(env, rid, [{\"type\": \"result\", \"subtype\": \"success\"}])\n    append_metric(env, rid, turns=30, cost=c, duration=d, spec=\"spec-\" + rid)\nbig = \"code-fix-big-\" + str(now_ts - 120)\nwrite_spec_tasks(env[\"root\"], \"spec-\" + big, 9)\nwrite_run(env, big, [{\"type\": \"result\", \"subtype\": \"success\"}])\nappend_metric(env, big, turns=45, cost=3.401011, duration=521.22, spec=\"spec-\" + big)\noutliers = _collect_metrics_outliers(env[\"root\"], env[\"ws\"], env[\"we\"])\nresults[\"batch_not_flagged\"] = {\"flagged_ids\": sorted(o[\"run_id\"] for o in outliers)}\n\n# Check B: diluted real outlier still flagged with per_task entry fields\nenv = make_env()\nnow_ts = int(datetime.now().timestamp())\nfor i, c in enumerate([0.9, 1.0, 1.1]):\n    rid = \"code-fix-s\" + str(i) + \"-\" + str(now_ts - 60 * (i + 3))\n    write_spec_tasks(env[\"root\"], \"spec-\" + rid, 1)\n    write_run(env, rid, [{\"type\": \"result\", \"subtype\": \"success\"}])\n    append_metric(env, rid, turns=30, cost=c, duration=100.0, spec=\"spec-\" + rid)\nbig = \"code-fix-big-\" + str(now_ts - 120)\nwrite_spec_tasks(env[\"root\"], \"spec-\" + big, 2)\nwrite_run(env, big, [{\"type\": \"result\", \"subtype\": \"success\"}])\nappend_metric(env, big, turns=30, cost=30.0, duration=240.0, spec=\"spec-\" + big)\noutliers = _collect_metrics_outliers(env[\"root\"], env[\"ws\"], env[\"we\"])\nif len(outliers) == 1 and outliers[0][\"run_id\"] == big:\n    e = outliers[0][\"outliers\"].get(\"cost_usd\") or {}\n    results[\"real_outlier\"] = {\n        \"flagged\": True,\n        \"baseline_kind\": e.get(\"baseline_kind\"),\n        \"value\": e.get(\"value\"),\n        \"median\": e.get(\"median\"),\n        \"raw_value\": e.get(\"raw_value\"),\n        \"raw_median\": e.get(\"raw_median\"),\n        \"task_count\": e.get(\"task_count\"),\n        \"duration_dim_absent\": \"duration_seconds\" not in outliers[0][\"outliers\"],\n    }\nelse:\n    results[\"real_outlier\"] = {\"flagged\": False}\n\n# Check C: any sample entry count unavailable -> whole dim falls back absolute\nenv = make_env()\nnow_ts = int(datetime.now().timestamp())\nfor i, c in enumerate([0.48, 0.483, 0.49]):\n    rid = \"code-fix-small\" + str(i) + \"-\" + str(now_ts - 60 * (i + 3))\n    if i != 1:\n        write_spec_tasks(env[\"root\"], \"spec-\" + rid, 1)\n    write_run(env, rid, [{\"type\": \"result\", \"subtype\": \"success\"}])\n    append_metric(env, rid, turns=30, cost=c, duration=146.85, spec=\"spec-\" + rid)\nbig = \"code-fix-big-\" + str(now_ts - 120)\nwrite_spec_tasks(env[\"root\"], \"spec-\" + big, 9)\nwrite_run(env, big, [{\"type\": \"result\", \"subtype\": \"success\"}])\nappend_metric(env, big, turns=45, cost=3.401011, duration=521.22, spec=\"spec-\" + big)\noutliers = _collect_metrics_outliers(env[\"root\"], env[\"ws\"], env[\"we\"])\nby_id = {o[\"run_id\"]: o for o in outliers}\nif big in by_id:\n    e = by_id[big][\"outliers\"].get(\"cost_usd\") or {}\n    results[\"fallback_absolute\"] = {\n        \"flagged\": True,\n        \"baseline_kind_absent\": \"baseline_kind\" not in e,\n        \"value\": e.get(\"value\"),\n    }\nelse:\n    results[\"fallback_absolute\"] = {\"flagged\": False}\n\nok = (results[\"batch_not_flagged\"][\"flagged_ids\"] == []\n      and results[\"real_outlier\"].get(\"flagged\") is True\n      and results[\"real_outlier\"].get(\"baseline_kind\") == \"per_task_median\"\n      and results[\"real_outlier\"].get(\"duration_dim_absent\") is True\n      and results[\"fallback_absolute\"].get(\"flagged\") is True\n      and results[\"fallback_absolute\"].get(\"baseline_kind_absent\") is True\n      and results[\"fallback_absolute\"].get(\"value\") == 3.401011)\nresults[\"all_ok\"] = bool(ok)\nprint(json.dumps(results, ensure_ascii=False))\nsys.exit(0 if ok else 1)\nPYEOF",
+        "as": "e2e",
+        "timeout": 120,
+        "description": "独立夹具直驱 _collect_metrics_outliers 验证摊薄三态"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "batch_not_flagged.flagged_ids",
+        "expected": []
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "real_outlier.flagged",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "real_outlier.baseline_kind",
+        "expected": "per_task_median"
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "real_outlier.value",
+        "expected": 15.0
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "real_outlier.median",
+        "expected": 1.05
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "real_outlier.raw_value",
+        "expected": 30.0
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "real_outlier.raw_median",
+        "expected": 1.05
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "real_outlier.task_count",
+        "expected": 2
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "real_outlier.duration_dim_absent",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "fallback_absolute.flagged",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "fallback_absolute.baseline_kind_absent",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "fallback_absolute.value",
+        "expected": 3.401011
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "all_ok",
+        "expected": true
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "text-turns-high-ratio-flagged",
+    "kind": "cli",
+    "description": "R2 正向：turns=204、text_turns=125（2026-10-17 窗形态，占比 61.3%）→ 标纯文本轮占比离群，entry 全键（baseline_kind=text_turn_ratio、value=125/204、median=0.5 占比阈值、text_turn_count=125、turns_count=204）——无 API 停滞的轮次通胀可观测。双条件判定实现点 core/self_review.py _text_turn_ratio_outlier(:1227-1250)，取数用 context metrics 行原始值 _read_context_metrics_row(:1186-1224)。出处：tests/test_self_review_midflight.py:1002 TestTextTurnRatioDim::test_high_turns_high_ratio_flags",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_self_review_midflight.py::TestTextTurnRatioDim::test_high_turns_high_ratio_flags -v --tb=short",
+        "as": "pytest",
+        "timeout": 120,
+        "description": "运行高轮数高占比标离群的锁定测试"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "test_high_turns_high_ratio_flags PASSED"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "text-turns-baseline-shape-clear",
+    "kind": "cli",
+    "description": "R2 回归点：基线批形态 turns=104、text_turns=22（占比 21%）→ 不标——正常批不得因新维度误报（proposal 实测基线批 22/104=21%）。出处：tests/test_self_review_midflight.py:1018 TestTextTurnRatioDim::test_baseline_batch_shape_not_flagged",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_self_review_midflight.py::TestTextTurnRatioDim::test_baseline_batch_shape_not_flagged -v --tb=short",
+        "as": "pytest",
+        "timeout": 120,
+        "description": "运行基线批形态不误标的锁定测试"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "test_baseline_batch_shape_not_flagged PASSED"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "text-turns-low-turns-guard",
+    "kind": "cli",
+    "description": "R2 异常路径（小 run 噪音防护）：低轮数高占比（4 轮中 3 轮纯文本，占比 75% 超阈值但 turns=4 ≤ 100）→ 不标——绝对轮数条件挡小 run 高占比噪音（design 取舍）。出处：tests/test_self_review_midflight.py:1027 TestTextTurnRatioDim::test_low_turns_high_ratio_not_flagged",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_self_review_midflight.py::TestTextTurnRatioDim::test_low_turns_high_ratio_not_flagged -v --tb=short",
+        "as": "pytest",
+        "timeout": 120,
+        "description": "运行低轮数高占比不标锁定的测试"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "test_low_turns_high_ratio_not_flagged PASSED"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "text-turns-ratio-boundary-strict",
+    "kind": "cli",
+    "description": "R2 边界：占比恰等于阈值（200 轮中 100 轮纯文本，恰 50%）不标；严格超阈值（101/200）才标——双条件均为严格大于。出处：tests/test_self_review_midflight.py:1036 TestTextTurnRatioDim::test_ratio_boundary_strictly_above",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_self_review_midflight.py::TestTextTurnRatioDim::test_ratio_boundary_strictly_above -v --tb=short",
+        "as": "pytest",
+        "timeout": 120,
+        "description": "运行占比阈值边界（恰等/严格超）的锁定测试"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "test_ratio_boundary_strictly_above PASSED"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "text-turns-missing-field-skip",
+    "kind": "cli",
+    "description": "R2 异常路径（缺样不入组）：context metrics 行缺 text_turns 字段（dsh 通道/历史行形态）→ 该 run 该维跳过，不产假离群（_read_context_metrics_row 两字段须同一条行且均为数值，任一缺失返回 None）。出处：tests/test_self_review_midflight.py:1051 TestTextTurnRatioDim::test_missing_text_turns_field_skipped",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_self_review_midflight.py::TestTextTurnRatioDim::test_missing_text_turns_field_skipped -v --tb=short",
+        "as": "pytest",
+        "timeout": 120,
+        "description": "运行缺 text_turns 字段跳过的锁定测试"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "test_missing_text_turns_field_skipped PASSED"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "text-turns-threshold-constants",
+    "kind": "cli",
+    "description": "R2 阈值常量收口断言：MIDFLIGHT_TEXT_TURNS_MIN_TURNS=100、MIDFLIGHT_TEXT_TURNS_RATIO_THRESHOLD=0.5（与 MIDFLIGHT_OUTLIER_* 同处 core/self_review.py:974-975 常量区收口），且摊薄维清单 MIDFLIGHT_DILUTED_DIMS=[cost_usd,duration_seconds]（:966）、判定倍数 MIDFLIGHT_OUTLIER_MULTIPLIER=3（:940）——阈值漂移即离群口径漂移，常量直查锁定",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport json\nfrom core.self_review import (\n    MIDFLIGHT_TEXT_TURNS_MIN_TURNS,\n    MIDFLIGHT_TEXT_TURNS_RATIO_THRESHOLD,\n    MIDFLIGHT_DILUTED_DIMS,\n    MIDFLIGHT_OUTLIER_MULTIPLIER,\n)\nprint(json.dumps({\n    \"min_turns\": MIDFLIGHT_TEXT_TURNS_MIN_TURNS,\n    \"ratio_threshold\": MIDFLIGHT_TEXT_TURNS_RATIO_THRESHOLD,\n    \"diluted_dims\": list(MIDFLIGHT_DILUTED_DIMS),\n    \"multiplier\": MIDFLIGHT_OUTLIER_MULTIPLIER,\n}))\nPYEOF",
+        "as": "consts",
+        "timeout": 60,
+        "description": "导入 self_review 常量并 JSON 输出"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "consts",
+        "path": "min_turns",
+        "expected": 100
+      },
+      {
+        "type": "json_output",
+        "step": "consts",
+        "path": "ratio_threshold",
+        "expected": 0.5
+      },
+      {
+        "type": "json_output",
+        "step": "consts",
+        "path": "diluted_dims[0]",
+        "expected": "cost_usd"
+      },
+      {
+        "type": "json_output",
+        "step": "consts",
+        "path": "diluted_dims[1]",
+        "expected": "duration_seconds"
+      },
+      {
+        "type": "json_output",
+        "step": "consts",
+        "path": "multiplier",
+        "expected": 3
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "text-turns-independent-e2e",
+    "kind": "cli",
+    "description": "R2 独立端到端验证（不经 shipped 测试，fresh 临时夹具项目直驱）：①turns=204/text_turns=125 标出且 entry 全键与占比精确吻合；②基线批 104/22 不标；③4 轮中3 轮纯文本不标；④恰等阈值（100/200）不标；⑤行缺 text_turns 字段跳过；⑥空窗口返回空清单不抛（空状态）；⑦指标行 model 原值原样附着离群记录（R3 联动）。实现出处：core/self_review.py:1424-1429（text_turns 维挂接）、:1438-1442（model 附带）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport json, sys, tempfile\nfrom datetime import datetime, timedelta\nfrom pathlib import Path\n\nfrom core.self_review import _collect_metrics_outliers\n\n\ndef make_env():\n    root = Path(tempfile.mkdtemp(prefix=\"fenix-verify-textturns-\"))\n    (root / \".fenix\" / \"runs\").mkdir(parents=True)\n    (root / \".fenix\" / \"logs\").mkdir(parents=True)\n    now = datetime.now().astimezone()\n    return {\n        \"root\": root,\n        \"runs_dir\": root / \".fenix\" / \"runs\",\n        \"log_path\": root / \".fenix\" / \"logs\" / \"fenixd.log\",\n        \"ws\": now - timedelta(hours=1),\n        \"we\": now + timedelta(minutes=5),\n    }\n\n\ndef ctx_metrics_row(rid, turns, text_turns):\n    row = {\n        \"type\": \"run_metrics\", \"run_id\": rid, \"duration_s\": 100.0,\n        \"turns\": turns, \"text_turns\": text_turns, \"tool_uses_total\": 3,\n    }\n    if text_turns is None:\n        row.pop(\"text_turns\")\n    return row\n\n\ndef write_run(env, rid, lines):\n    p = env[\"runs_dir\"] / (rid + \".jsonl\")\n    body = \"\\n\".join(json.dumps(l, ensure_ascii=False) for l in lines)\n    p.write_text(body + \"\\n\", encoding=\"utf-8\")\n\n\ndef append_metric(env, rid, turns=10, cost=None, duration=100.0,\n                  terminal=\"success\", spec=None, model=None):\n    context = {\n        \"metric_type\": \"run_metrics\", \"run_id\": rid,\n        \"spec\": spec or (\"spec-\" + rid),\n        \"duration_seconds\": duration, \"turns\": turns,\n        \"input_tokens\": 1000, \"output_tokens\": 2000, \"cost_usd\": cost,\n        \"terminal\": terminal, \"provider\": \"test-provider\",\n    }\n    if model is not None:\n        context[\"model\"] = model\n    entry = {\"timestamp\": datetime.now().isoformat(), \"level\": \"INFO\",\n             \"component\": \"agent_runner\",\n             \"message\": \"run metrics: success '\" + context[\"spec\"] + \"'\",\n             \"context\": context}\n    with open(env[\"log_path\"], \"a\", encoding=\"utf-8\") as f:\n        f.write(json.dumps(entry, ensure_ascii=False) + \"\\n\")\n\n\nnow_ts = int(datetime.now().timestamp())\nresults = {}\n\n# Check D: turns=204 text_turns=125 (2026-10-17 window shape) -> flagged\nenv = make_env()\nrid = \"code-fix-text-\" + str(now_ts - 60)\nwrite_run(env, rid, [ctx_metrics_row(rid, 204, 125),\n                     {\"type\": \"result\", \"subtype\": \"success\"}])\nappend_metric(env, rid, turns=204)\noutliers = _collect_metrics_outliers(env[\"root\"], env[\"ws\"], env[\"we\"])\nif len(outliers) == 1 and outliers[0][\"run_id\"] == rid:\n    e = outliers[0][\"outliers\"].get(\"text_turns\") or {}\n    ratio = 125 / 204\n    v = e.get(\"value\")\n    results[\"flagged\"] = {\n        \"baseline_kind\": e.get(\"baseline_kind\"),\n        \"median\": e.get(\"median\"),\n        \"text_turn_count\": e.get(\"text_turn_count\"),\n        \"turns_count\": e.get(\"turns_count\"),\n        \"value_matches_ratio\": isinstance(v, (int, float)) and abs(v - ratio) < 1e-9,\n    }\nelse:\n    results[\"flagged\"] = {\"flagged\": False,\n                          \"flagged_ids\": sorted(o[\"run_id\"] for o in outliers)}\n\n# Check E1: baseline batch shape turns=104 text_turns=22 -> clear\nenv = make_env()\nrid = \"code-fix-base-\" + str(now_ts - 60)\nwrite_run(env, rid, [ctx_metrics_row(rid, 104, 22),\n                     {\"type\": \"result\", \"subtype\": \"success\"}])\nappend_metric(env, rid, turns=104)\noutliers = _collect_metrics_outliers(env[\"root\"], env[\"ws\"], env[\"we\"])\nresults[\"baseline_shape_clear\"] = len(outliers) == 0\n\n# Check E2: low turns high ratio (3 of 4) -> clear\nenv = make_env()\nrid = \"code-fix-low-\" + str(now_ts - 60)\nwrite_run(env, rid, [ctx_metrics_row(rid, 4, 3),\n                     {\"type\": \"result\", \"subtype\": \"success\"}])\nappend_metric(env, rid, turns=4)\noutliers = _collect_metrics_outliers(env[\"root\"], env[\"ws\"], env[\"we\"])\nresults[\"low_turns_high_ratio_clear\"] = len(outliers) == 0\n\n# Check E3: ratio exactly at threshold (100/200=50%) -> clear\nenv = make_env()\nrid = \"code-fix-at-\" + str(now_ts - 60)\nwrite_run(env, rid, [ctx_metrics_row(rid, 200, 100),\n                     {\"type\": \"result\", \"subtype\": \"success\"}])\nappend_metric(env, rid, turns=200)\noutliers = _collect_metrics_outliers(env[\"root\"], env[\"ws\"], env[\"we\"])\nresults[\"ratio_at_threshold_clear\"] = len(outliers) == 0\n\n# Check E4: row without text_turns field (dsh/historical) -> skipped\nenv = make_env()\nrid = \"code-fix-dsh-\" + str(now_ts - 60)\nwrite_run(env, rid, [ctx_metrics_row(rid, 204, None),\n                     {\"type\": \"result\", \"subtype\": \"success\"}])\nappend_metric(env, rid, turns=204)\noutliers = _collect_metrics_outliers(env[\"root\"], env[\"ws\"], env[\"we\"])\nresults[\"missing_field_skipped\"] = len(outliers) == 0\n\n# Check F: empty window -> empty list, no raise\nenv = make_env()\noutliers = _collect_metrics_outliers(env[\"root\"], env[\"ws\"], env[\"we\"])\nresults[\"empty_window_empty_list\"] = outliers == []\n\n# Check G: outlier record carries model verbatim from metric row\nenv = make_env()\nrid = \"code-fix-text-\" + str(now_ts - 60)\nwrite_run(env, rid, [ctx_metrics_row(rid, 204, 125),\n                     {\"type\": \"result\", \"subtype\": \"success\"}])\nappend_metric(env, rid, turns=204, model=\"deepseek-v4-flash\")\noutliers = _collect_metrics_outliers(env[\"root\"], env[\"ws\"], env[\"we\"])\nresults[\"model_attached\"] = {\n    \"has_model\": bool(outliers) and outliers[0].get(\"model\") == \"deepseek-v4-flash\",\n}\n\nok = (results[\"flagged\"].get(\"baseline_kind\") == \"text_turn_ratio\"\n      and results[\"flagged\"].get(\"median\") == 0.5\n      and results[\"flagged\"].get(\"text_turn_count\") == 125\n      and results[\"flagged\"].get(\"turns_count\") == 204\n      and results[\"flagged\"].get(\"value_matches_ratio\") is True\n      and results[\"baseline_shape_clear\"] is True\n      and results[\"low_turns_high_ratio_clear\"] is True\n      and results[\"ratio_at_threshold_clear\"] is True\n      and results[\"missing_field_skipped\"] is True\n      and results[\"empty_window_empty_list\"] is True\n      and results[\"model_attached\"].get(\"has_model\") is True)\nresults[\"all_ok\"] = bool(ok)\nprint(json.dumps(results, ensure_ascii=False))\nsys.exit(0 if ok else 1)\nPYEOF",
+        "as": "e2e",
+        "timeout": 120,
+        "description": "独立夹具直驱验证纯文本轮占比七态"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "flagged.baseline_kind",
+        "expected": "text_turn_ratio"
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "flagged.median",
+        "expected": 0.5
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "flagged.text_turn_count",
+        "expected": 125
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "flagged.turns_count",
+        "expected": 204
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "flagged.value_matches_ratio",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "baseline_shape_clear",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "low_turns_high_ratio_clear",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "ratio_at_threshold_clear",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "missing_field_skipped",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "empty_window_empty_list",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "model_attached.has_model",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "all_ok",
+        "expected": true
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "model-context-metrics-rows-carry-model",
+    "kind": "cli",
+    "description": "R3 正向：run 收尾的 context metrics 两行均落实际 --model 值——转录行 （type=run_metrics，core/agent_runner/runner.py:7616）与日志侧行（metric_type=run_metrics，:7664）原样记录不归一。出处：tests/test_self_review_midflight.py:1172 TestRunMetricsModelField::test_context_metrics_rows_carry_model",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_self_review_midflight.py::TestRunMetricsModelField::test_context_metrics_rows_carry_model -v --tb=short",
+        "as": "pytest",
+        "timeout": 120,
+        "description": "运行 context metrics 两行 model 落行的锁定测试"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "test_context_metrics_rows_carry_model PASSED"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "model-terminal-row-writes-model",
+    "kind": "cli",
+    "description": "R3 正向：终态 _log_run_metrics 接通既有休眠形参 model（core/agent_runner/runner.py:9741 定义、:9824 落 metric_ctx）——有值原样落行、None（未观测）也恒落键保持行形态稳定。出处：tests/test_self_review_midflight.py:1199 TestRunMetricsModelField::test_terminal_log_run_metrics_writes_model",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_self_review_midflight.py::TestRunMetricsModelField::test_terminal_log_run_metrics_writes_model -v --tb=short",
+        "as": "pytest",
+        "timeout": 120,
+        "description": "运行终态行 model 落行的锁定测试"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "test_terminal_log_run_metrics_writes_model PASSED"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "model-terminal-row-independent-e2e",
+    "kind": "cli",
+    "description": "R3 独立端到端验证（不经 shipped 测试）：最小 AgentRunner 直驱真实 Logger 落盘 _log_run_metrics——带 model 调用原样记录（deepseek-v4-flash）、model=None 调用model 键仍在（未观测语义恒落键）、terminal/agent_type 字段不受改动影响，逐行解析 .fenix/logs/fenixd.log 的 metric_type=run_metrics 行核对。实现出处：core/agent_runner/runner.py:9805-9830",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'PYEOF'\nimport json, sys, tempfile\nfrom pathlib import Path\n\nfrom core.agent_runner import AgentRunner\nfrom core.logger import Logger\n\ntmp = Path(tempfile.mkdtemp(prefix=\"fenix-verify-model-\"))\nlog_dir = tmp / \".fenix\" / \"logs\"\nlog_dir.mkdir(parents=True)\nlogger = Logger(log_dir, \"DEBUG\")\nrunner = AgentRunner.__new__(AgentRunner)\nrunner.logger = logger\nrunner._log_run_metrics(\n    run_id=\"run-model-1\", spec_name=\"spec-x\", agent_type=\"verifier\",\n    duration_seconds=1.2, turns=4, usage_info={\"cost_usd\": 0.01},\n    terminal=\"success\", provider=\"p1\", model=\"deepseek-v4-flash\",\n)\nrunner._log_run_metrics(\n    run_id=\"run-model-2\", spec_name=\"spec-x\", agent_type=\"verifier\",\n    duration_seconds=0.8, turns=2, usage_info={},\n    terminal=\"failure\", provider=None, model=None,\n)\nlogger.close()\n\nctx_rows = []\nfor raw in (log_dir / \"fenixd.log\").read_text(encoding=\"utf-8\").splitlines():\n    raw = raw.strip()\n    if not raw:\n        continue\n    try:\n        entry = json.loads(raw)\n    except ValueError:\n        continue\n    ctx = entry.get(\"context\") or {}\n    if ctx.get(\"metric_type\") == \"run_metrics\":\n        ctx_rows.append(ctx)\nby_run = {c.get(\"run_id\"): c for c in ctx_rows}\nr1 = by_run.get(\"run-model-1\") or {}\nr2 = by_run.get(\"run-model-2\") or {}\nresults = {\n    \"rows_found\": len(ctx_rows),\n    \"model_recorded_verbatim\": r1.get(\"model\") == \"deepseek-v4-flash\",\n    \"unobserved_model_key_present\": \"model\" in r2,\n    \"terminal_and_lane_intact\": (\n        r1.get(\"terminal\") == \"success\" and r1.get(\"agent_type\") == \"verifier\"),\n}\nok = (results[\"rows_found\"] == 2\n      and results[\"model_recorded_verbatim\"] is True\n      and results[\"unobserved_model_key_present\"] is True\n      and results[\"terminal_and_lane_intact\"] is True)\nresults[\"all_ok\"] = bool(ok)\nprint(json.dumps(results, ensure_ascii=False))\nsys.exit(0 if ok else 1)\nPYEOF",
+        "as": "e2e",
+        "timeout": 120,
+        "description": "独立直驱 _log_run_metrics 验证 model 落行"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "rows_found",
+        "expected": 2
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "model_recorded_verbatim",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "unobserved_model_key_present",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "terminal_and_lane_intact",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "e2e",
+        "path": "all_ok",
+        "expected": true
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "midflight-summary-rendering",
+    "kind": "cli",
+    "description": "摘要渲染回归（tasks 1.1 摘要行 + 1.2 渲染 + 2.2）：第六节自省摘要在有 model 时行头附带 model=<值>，摊薄行同时给摊薄前后两对数字（cost_usd=15/条（摊薄组中位 1.05/条，分母 2；原值 30.0 对 组中位 1.05，成功收尾）），纯文本轮行给计数形态（text_turns=125/204（占比 61.3%，阈值 turns>100 且占比>50%，成功收尾））。实现出处：core/self_review.py _outlier_dim_text(:1465-1492) 与第六节渲染。出处：tests/test_self_review_midflight.py:942 test_diluted_and_model_rendered_in_summary、:1060 test_text_ratio_and_model_rendered_in_summary",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_self_review_midflight.py::TestBatchLaneDilution::test_diluted_and_model_rendered_in_summary tests/test_self_review_midflight.py::TestTextTurnRatioDim::test_text_ratio_and_model_rendered_in_summary -v --tb=short",
+        "as": "pytest",
+        "timeout": 120,
+        "description": "运行摘要行摊薄/占比/model 渲染的锁定测试"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "test_diluted_and_model_rendered_in_summary PASSED"
+      },
+      {
+        "type": "output_match",
+        "expected": "test_text_ratio_and_model_rendered_in_summary PASSED"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "midflight-suite-full-regression",
+    "kind": "cli",
+    "description": "全量回归：tests/test_self_review_midflight.py 45 用例全绿（含存量中途信号采集、车道分组 P90 基线、救回痕迹归集、第六节渲染等未被单点场景覆盖的回归面）——改动面（core/self_review.py、core/agent_runner/runner.py）回归零破坏。以 -q 安静档运行并以「45 passed」摘要行仲裁（不与 -v 并列）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_self_review_midflight.py -q",
+        "as": "suite",
+        "timeout": 300,
+        "description": "全量运行中途信号测试套件"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "expected": "45 passed"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  }
+]

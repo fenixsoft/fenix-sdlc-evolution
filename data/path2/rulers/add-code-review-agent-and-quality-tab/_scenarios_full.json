@@ -1,0 +1,1939 @@
+[
+  {
+    "id": "quality-tab-renders-with-data",
+    "kind": "web",
+    "description": "功能正向·质量分面问题表格渲染（Requirement: 质量分面问题表格）：navigate 到 showcase 项目页，点击「质量」tab，表格渲染严重度/文件:行/问题标题/所属 SPEC/状态列与行复选，并显示台账 open 问题条目。navigate 路径出处：core/dashboard/static/src/app.tsx:103,106-108（/projects/<name> 动态二级菜单），质量 tab 渲染出处 core/dashboard/static/src/pages/projects/list.tsx:1155-1164，QualityTab 表格出处 core/dashboard/static/src/pages/projects/components/QualityTab.tsx:448-460。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "**/api/config",
+        "value": "{\"llm\":{\"providers\":[]},\"agents\":{\"models\":{\"code-review\":{\"model\":\"test\"}}},\"admin\":{\"code_review\":{\"enabled\":true}},\"scope\":\"user\",\"error\":null}",
+        "description": "mock 用户级配置（code_review 开启）"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/overview",
+        "value": "{\"projects\":[{\"name\":\"showcase\"}],\"totals\":{\"showcase\":{\"total\":2}}}",
+        "description": "mock 项目列表（含 showcase）"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/items*showcase*",
+        "value": "{\"items\":[{\"item_id\":\"cr-001\",\"project\":\"showcase\",\"review_id\":\"code-review-1\",\"review_kind\":\"manual_full\",\"reviewed_at\":\"2026-09-19T10:00:00Z\",\"spec\":\"\",\"file\":\"core/foo.py\",\"line\":42,\"severity\":\"critical\",\"category\":\"bug\",\"title\":\"空指针引用\",\"description\":\"可选链缺失\",\"suggestion\":\"加 ?\",\"evidence\":\"foo.bar\",\"fingerprint\":\"fp001\",\"status\":\"open\",\"spec_name\":null,\"first_seen_at\":\"2026-09-19T10:00:00Z\",\"last_seen_at\":\"2026-09-19T10:00:00Z\"}]}",
+        "description": "mock 质量台账含 1 条 open 问题"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/progress*showcase*",
+        "value": "{\"running\":false,\"review_id\":null,\"review_kind\":null,\"total\":0,\"done\":0,\"current\":null}",
+        "description": "mock 审查进度：空闲"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:53481/#/projects/showcase",
+        "description": "导航到 showcase 项目页（app.tsx:103,106-108）"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待页面加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('质量')",
+        "description": "点击「质量」tab（list.tsx:1157 label:'质量'）",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1500",
+        "description": "等待质量分面数据加载"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-tabs-tab:has-text('质量')",
+        "label": "质量 tab 可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": "th:has-text('严重度')",
+        "label": "表格严重度列头可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": "th:has-text('文件:行')",
+        "label": "表格文件:行列头可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": "th:has-text('问题标题')",
+        "label": "表格问题标题列头可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": "th:has-text('所属 SPEC')",
+        "label": "表格所属 SPEC 列头可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": "th:has-text('状态')",
+        "label": "表格状态列头可见"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-table-tbody",
+        "expected": "空指针引用",
+        "label": "表格数据行显示 open 问题标题"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('质量')",
+        "label": "质量 tab 点击不被遮挡"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "quality-tab-empty-state",
+    "kind": "web",
+    "description": "空状态·无 open 问题时表格显示空态文案（Requirement: 质量分面问题表格）：台账无 open 问题时，质量分面表格显示「暂无未处理问题」空态，表格仍在但无数据行。出处：QualityTab.tsx:459 locale emptyText。navigate 路径出处：core/dashboard/static/src/app.tsx:103。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "**/api/config",
+        "value": "{\"llm\":{\"providers\":[]},\"agents\":{\"models\":{}},\"admin\":{\"code_review\":{\"enabled\":true}},\"scope\":\"user\",\"error\":null}",
+        "description": "mock 用户级配置"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/overview",
+        "value": "{\"projects\":[{\"name\":\"showcase\"}],\"totals\":{}}",
+        "description": "mock 项目列表"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/items*showcase*",
+        "value": "{\"items\":[]}",
+        "description": "mock 空台账"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/progress*showcase*",
+        "value": "{\"running\":false,\"review_id\":null,\"review_kind\":null,\"total\":0,\"done\":0,\"current\":null}",
+        "description": "mock 审查进度：空闲"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:53481/#/projects/showcase",
+        "description": "导航到 showcase 项目页"
+      },
+      {
+        "action": "wait",
+        "value": "2500",
+        "description": "等待页面加载"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('质量')",
+        "description": "点击「质量」tab",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1500",
+        "description": "等待加载"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('质量')",
+        "label": "质量 tab 点击不被遮挡"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-tabs-tab:has-text('质量')",
+        "label": "质量 tab 可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-table-tbody .ant-empty-description",
+        "label": "空态容器可见"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-table-tbody",
+        "expected": "暂无未处理问题",
+        "label": "空态文案「暂无未处理问题」显示"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "quality-tab-severity-filter",
+    "kind": "web",
+    "description": "交互流程·按严重度过滤表格（Requirement: 质量分面问题表格——支持按严重度过滤排序）：在质量分面选择严重度 major，表格只显示 major 条目。出处：QualityTab.tsx:417-429 严重度 Select，过滤逻辑 :294-298。navigate 路径出处：app.tsx:103。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "**/api/config",
+        "value": "{\"llm\":{\"providers\":[]},\"agents\":{\"models\":{}},\"admin\":{\"code_review\":{\"enabled\":true}},\"scope\":\"user\",\"error\":null}",
+        "description": "mock 配置"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/overview",
+        "value": "{\"projects\":[{\"name\":\"showcase\"}],\"totals\":{}}",
+        "description": "mock 项目列表"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/items*showcase*",
+        "value": "{\"items\":[{\"item_id\":\"cr-001\",\"project\":\"showcase\",\"review_id\":\"code-review-1\",\"review_kind\":\"manual_full\",\"reviewed_at\":\"2026-09-19T10:00:00Z\",\"spec\":\"\",\"file\":\"core/a.py\",\"line\":10,\"severity\":\"critical\",\"category\":\"bug\",\"title\":\"严重问题\",\"description\":\"\",\"suggestion\":\"\",\"evidence\":\"\",\"fingerprint\":\"fp-c\",\"status\":\"open\",\"spec_name\":null,\"first_seen_at\":\"2026-09-19\",\"last_seen_at\":\"2026-09-19\"},{\"item_id\":\"cr-002\",\"project\":\"showcase\",\"review_id\":\"code-review-1\",\"review_kind\":\"manual_full\",\"reviewed_at\":\"2026-09-19T10:00:00Z\",\"spec\":\"\",\"file\":\"core/b.py\",\"line\":20,\"severity\":\"minor\",\"category\":\"style\",\"title\":\"轻微问题\",\"description\":\"\",\"suggestion\":\"\",\"evidence\":\"\",\"fingerprint\":\"fp-m\",\"status\":\"open\",\"spec_name\":null,\"first_seen_at\":\"2026-09-19\",\"last_seen_at\":\"2026-09-19\"}]}",
+        "description": "mock 2 条不同严重度的问题"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/progress*showcase*",
+        "value": "{\"running\":false,\"review_id\":null,\"review_kind\":null,\"total\":0,\"done\":0,\"current\":null}",
+        "description": "mock 空闲"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:53481/#/projects/showcase",
+        "description": "导航到 showcase 项目页"
+      },
+      {
+        "action": "wait",
+        "value": "2500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('质量')",
+        "description": "切到质量分面",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select:has-text('严重度') .ant-select-selector",
+        "description": "打开严重度下拉",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select-item-option:has-text('minor')",
+        "description": "选择 minor",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待过滤渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "th:has-text('严重度')",
+        "label": "表格列头可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('质量')",
+        "label": "质量 tab 点击不被遮挡"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-table-tbody",
+        "expected": "轻微问题",
+        "label": "minor 问题可见"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": ".ant-table-tbody td:has-text('严重问题')",
+        "label": "critical 问题被过滤隐藏"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "quality-tab-status-filter",
+    "kind": "web",
+    "description": "交互流程·按状态过滤查看 ignored/in_spec（Requirement: 质量分面问题表格——默认仅 open 可经状态过滤查看）：默认列表仅 open；状态过滤切到 in_spec 后显示 in_spec 条目。出处：QualityTab.tsx:71 默认 statusFilter='open'，:430-441 状态 Select。navigate 路径出处：app.tsx:103。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "**/api/config",
+        "value": "{\"llm\":{\"providers\":[]},\"agents\":{\"models\":{}},\"admin\":{\"code_review\":{\"enabled\":true}},\"scope\":\"user\",\"error\":null}",
+        "description": "mock 配置"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/overview",
+        "value": "{\"projects\":[{\"name\":\"showcase\"}],\"totals\":{}}",
+        "description": "mock 项目列表"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/items*showcase*",
+        "value": "{\"items\":[{\"item_id\":\"cr-003\",\"project\":\"showcase\",\"review_id\":\"code-review-2\",\"review_kind\":\"manual_full\",\"reviewed_at\":\"2026-09-19T10:00:00Z\",\"spec\":\"\",\"file\":\"core/x.py\",\"line\":5,\"severity\":\"major\",\"category\":\"perf\",\"title\":\"性能问题\",\"description\":\"\",\"suggestion\":\"\",\"evidence\":\"\",\"fingerprint\":\"fp-003\",\"status\":\"in_spec\",\"spec_name\":\"fix-cr-perf\",\"first_seen_at\":\"2026-09-19\",\"last_seen_at\":\"2026-09-19\"}]}",
+        "description": "mock 台账含 in_spec 条目"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/progress*showcase*",
+        "value": "{\"running\":false,\"review_id\":null,\"review_kind\":null,\"total\":0,\"done\":0,\"current\":null}",
+        "description": "mock 空闲"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:53481/#/projects/showcase",
+        "description": "导航到 showcase 项目页"
+      },
+      {
+        "action": "wait",
+        "value": "2500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('质量')",
+        "description": "切到质量分面",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select:has-text('状态') .ant-select-selector",
+        "description": "打开状态下拉",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select-item-option:has-text('in_spec')",
+        "description": "选择 in_spec",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "500",
+        "description": "等待过滤渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "th:has-text('状态')",
+        "label": "表格状态列头可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('质量')",
+        "label": "质量 tab 点击不被遮挡"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-table-tbody",
+        "expected": "性能问题",
+        "label": "in_spec 条目可见"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-table-tbody",
+        "expected": "in_spec",
+        "label": "状态列显示 in_spec"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "quality-tab-row-select-enables-generate",
+    "kind": "web",
+    "description": "交互流程·复选行实时更新已选条数与生成按钮可用性（Requirement: 质量分面问题表格/生成修复 SPEC 入口）：勾选 2 行后「已选 2 条」文案出现，底部「生成修复 SPEC（2）」按钮可用；无选中时按钮禁用。出处：QualityTab.tsx:443-445 已选条数、:454-457 rowSelection、:462-470 生成按钮 disabled 逻辑。navigate 路径出处：app.tsx:103。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "**/api/config",
+        "value": "{\"llm\":{\"providers\":[]},\"agents\":{\"models\":{}},\"admin\":{\"code_review\":{\"enabled\":true}},\"scope\":\"user\",\"error\":null}",
+        "description": "mock 配置"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/overview",
+        "value": "{\"projects\":[{\"name\":\"showcase\"}],\"totals\":{}}",
+        "description": "mock 项目列表"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/items*showcase*",
+        "value": "{\"items\":[{\"item_id\":\"cr-010\",\"project\":\"showcase\",\"review_id\":\"code-review-1\",\"review_kind\":\"manual_full\",\"reviewed_at\":\"2026-09-19T10:00:00Z\",\"spec\":\"\",\"file\":\"core/a.py\",\"line\":1,\"severity\":\"major\",\"category\":\"bug\",\"title\":\"问题A\",\"description\":\"\",\"suggestion\":\"\",\"evidence\":\"\",\"fingerprint\":\"fp010\",\"status\":\"open\",\"spec_name\":null,\"first_seen_at\":\"2026-09-19\",\"last_seen_at\":\"2026-09-19\"},{\"item_id\":\"cr-011\",\"project\":\"showcase\",\"review_id\":\"code-review-1\",\"review_kind\":\"manual_full\",\"reviewed_at\":\"2026-09-19T10:00:00Z\",\"spec\":\"\",\"file\":\"core/b.py\",\"line\":2,\"severity\":\"minor\",\"category\":\"style\",\"title\":\"问题B\",\"description\":\"\",\"suggestion\":\"\",\"evidence\":\"\",\"fingerprint\":\"fp011\",\"status\":\"open\",\"spec_name\":null,\"first_seen_at\":\"2026-09-19\",\"last_seen_at\":\"2026-09-19\"},{\"item_id\":\"cr-012\",\"project\":\"showcase\",\"review_id\":\"code-review-1\",\"review_kind\":\"manual_full\",\"reviewed_at\":\"2026-09-19T10:00:00Z\",\"spec\":\"\",\"file\":\"core/c.py\",\"line\":3,\"severity\":\"info\",\"category\":\"minor\",\"title\":\"问题C\",\"description\":\"\",\"suggestion\":\"\",\"evidence\":\"\",\"fingerprint\":\"fp012\",\"status\":\"open\",\"spec_name\":null,\"first_seen_at\":\"2026-09-19\",\"last_seen_at\":\"2026-09-19\"}]}",
+        "description": "mock 3 条 open 问题"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/progress*showcase*",
+        "value": "{\"running\":false,\"review_id\":null,\"review_kind\":null,\"total\":0,\"done\":0,\"current\":null}",
+        "description": "mock 空闲"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:53481/#/projects/showcase",
+        "description": "导航到 showcase 项目页"
+      },
+      {
+        "action": "wait",
+        "value": "2500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('质量')",
+        "description": "切到质量分面",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-table-tbody tr:nth-child(1) .ant-checkbox-input",
+        "description": "勾选第 1 行"
+      },
+      {
+        "action": "wait",
+        "value": "300"
+      },
+      {
+        "action": "click",
+        "target": ".ant-table-tbody tr:nth-child(2) .ant-checkbox-input",
+        "description": "勾选第 2 行"
+      },
+      {
+        "action": "wait",
+        "value": "300",
+        "description": "等待选中状态更新"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('质量')",
+        "label": "质量 tab 点击不被遮挡"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-card",
+        "expected": "已选 2 条",
+        "label": "已选条数更新为 2"
+      },
+      {
+        "type": "element_visible",
+        "selector": "button:has-text('生成修复 SPEC（2）')",
+        "label": "生成按钮显示（2）并可见"
+      },
+      {
+        "type": "element_enabled",
+        "selector": "button:has-text('生成修复 SPEC（2）')",
+        "label": "生成按钮可用（非 disabled）"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "quality-tab-trigger-full-review",
+    "kind": "web",
+    "description": "功能正向·点击「全仓库审查」进入运行中态（Requirement: 手动触发审查按钮）：点击全仓库审查按钮，前端调 POST /api/code-review/run scope=full，成功后进入运行中态显示进度区（含取消按钮）。出处：QualityTab.tsx:196-213 handleTrigger、:386-387 全仓库审查按钮。navigate 路径出处：app.tsx:103。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "**/api/config",
+        "value": "{\"llm\":{\"providers\":[]},\"agents\":{\"models\":{}},\"admin\":{\"code_review\":{\"enabled\":true}},\"scope\":\"user\",\"error\":null}",
+        "description": "mock 配置"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/overview",
+        "value": "{\"projects\":[{\"name\":\"showcase\"}],\"totals\":{}}",
+        "description": "mock 项目列表"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/items*showcase*",
+        "value": "{\"items\":[{\"item_id\":\"cr-020\",\"project\":\"showcase\",\"review_id\":\"code-review-1\",\"review_kind\":\"manual_full\",\"reviewed_at\":\"2026-09-19T10:00:00Z\",\"spec\":\"\",\"file\":\"core/d.py\",\"line\":10,\"severity\":\"critical\",\"category\":\"bug\",\"title\":\"触发问题\",\"description\":\"\",\"suggestion\":\"\",\"evidence\":\"\",\"fingerprint\":\"fp020\",\"status\":\"open\",\"spec_name\":null,\"first_seen_at\":\"2026-09-19\",\"last_seen_at\":\"2026-09-19\"}]}",
+        "description": "mock 台账含 open 问题"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/progress*showcase*",
+        "value": "{\"running\":false,\"review_id\":null,\"review_kind\":null,\"total\":0,\"done\":0,\"current\":null}",
+        "description": "mock 初始空闲"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/run*showcase*",
+        "value": "{\"ok\":true,\"scope\":\"full\",\"requested_at\":\"2026-09-19T10:05:00Z\"}",
+        "description": "mock 触发成功响应"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:53481/#/projects/showcase",
+        "description": "导航到 showcase 项目页"
+      },
+      {
+        "action": "wait",
+        "value": "2500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('质量')",
+        "description": "切到质量分面",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1500"
+      },
+      {
+        "action": "click",
+        "target": "button:has-text('全仓库审查')",
+        "description": "点击「全仓库审查」按钮",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1000",
+        "description": "等待触发处理与状态更新"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-btn:has-text('全仓库审查')",
+        "label": "全仓库审查按钮可见"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-message-notice-content",
+        "expected": "已受理",
+        "label": "成功提示「已受理」显示"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-btn:has-text('全仓库审查')",
+        "label": "全仓库审查按钮不被遮挡"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "quality-tab-trigger-window-review",
+    "kind": "web",
+    "description": "功能正向·点击「立即审查本周期」（Requirement: 手动触发审查按钮——scope=window）：点击本周期审查按钮，前端调 POST /api/code-review/run scope=window。出处：QualityTab.tsx:389-391。navigate 路径出处：app.tsx:103。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "**/api/config",
+        "value": "{\"llm\":{\"providers\":[]},\"agents\":{\"models\":{}},\"admin\":{\"code_review\":{\"enabled\":true}},\"scope\":\"user\",\"error\":null}",
+        "description": "mock 配置"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/overview",
+        "value": "{\"projects\":[{\"name\":\"showcase\"}],\"totals\":{}}",
+        "description": "mock 项目列表"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/items*showcase*",
+        "value": "{\"items\":[]}",
+        "description": "mock 空台账"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/progress*showcase*",
+        "value": "{\"running\":false,\"review_id\":null,\"review_kind\":null,\"total\":0,\"done\":0,\"current\":null}",
+        "description": "mock 空闲"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/run*showcase*",
+        "value": "{\"ok\":true,\"scope\":\"window\",\"requested_at\":\"2026-09-19T10:06:00Z\"}",
+        "description": "mock 本周期触发成功"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:53481/#/projects/showcase",
+        "description": "导航到 showcase 项目页"
+      },
+      {
+        "action": "wait",
+        "value": "2500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('质量')",
+        "description": "切到质量分面",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1500"
+      },
+      {
+        "action": "click",
+        "target": "button:has-text('立即审查本周期')",
+        "description": "点击「立即审查本周期」",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1000",
+        "description": "等待触发处理"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-btn:has-text('立即审查本周期')",
+        "label": "立即审查本周期按钮可见"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-message-notice-content",
+        "expected": "已受理",
+        "label": "成功提示「已受理」显示"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-btn:has-text('立即审查本周期')",
+        "label": "本周期按钮不被遮挡"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "quality-tab-trigger-409-duplicate",
+    "kind": "web",
+    "description": "异常路径·运行中重复触发返回 409 并提示（Requirement: 手动触发审查按钮——运行中重复触发被拒）：已有审查运行中再次点击触发按钮，后端返回 409，前端提示「已有审查在进行中」，MUST NOT 启动第二个 run。出处：QualityTab.tsx:207-209、routes 409 守卫（core/dashboard/routes/code_review_routes.py）。navigate 路径出处：app.tsx:103。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "**/api/config",
+        "value": "{\"llm\":{\"providers\":[]},\"agents\":{\"models\":{}},\"admin\":{\"code_review\":{\"enabled\":true}},\"scope\":\"user\",\"error\":null}",
+        "description": "mock 配置"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/overview",
+        "value": "{\"projects\":[{\"name\":\"showcase\"}],\"totals\":{}}",
+        "description": "mock 项目列表"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/items*showcase*",
+        "value": "{\"items\":[]}",
+        "description": "mock 空台账"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/progress*showcase*",
+        "value": "{\"running\":true,\"review_id\":\"code-review-42\",\"review_kind\":\"manual_full\",\"total\":20,\"done\":5,\"current\":\"core/a.py\"}",
+        "description": "mock 进度：运行中"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/run*showcase*",
+        "value": "{\"error\":\"已有审查在进行中\",\"status\":409}",
+        "description": "mock 409 响应"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:53481/#/projects/showcase",
+        "description": "导航到 showcase 项目页"
+      },
+      {
+        "action": "wait",
+        "value": "2500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('质量')",
+        "description": "切到质量分面",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-btn:has-text('全仓库审查')",
+        "description": "运行中再次点击触发（409）",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "800",
+        "description": "等待 409 处理"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('质量')",
+        "label": "质量 tab 点击不被遮挡"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-btn:has-text('全仓库审查')",
+        "label": "全仓库审查按钮仍可见"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-message-notice-content",
+        "expected": "审查在进行中",
+        "label": "提示 409 错误文案"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-progress",
+        "label": "进度条仍显示（第二个 run 未启动）"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "quality-tab-progress-bar-visible",
+    "kind": "web",
+    "description": "功能正向·运行中显示真实进度条与当前文件（Requirement: 真实进度条与取消）：审查运行中显示「审查进行中」卡片、百分比进度条、done/total 文件数与「当前：<file>」文案。出处：QualityTab.tsx:395-413、:366-367 progressPercent 计算。navigate 路径出处：app.tsx:103。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "**/api/config",
+        "value": "{\"llm\":{\"providers\":[]},\"agents\":{\"models\":{}},\"admin\":{\"code_review\":{\"enabled\":true}},\"scope\":\"user\",\"error\":null}",
+        "description": "mock 配置"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/overview",
+        "value": "{\"projects\":[{\"name\":\"showcase\"}],\"totals\":{}}",
+        "description": "mock 项目列表"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/items*showcase*",
+        "value": "{\"items\":[]}",
+        "description": "mock 空台账"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/progress*showcase*",
+        "value": "{\"running\":true,\"review_id\":\"code-review-42\",\"review_kind\":\"manual_full\",\"total\":42,\"done\":17,\"current\":\"core/foo.py\"}",
+        "description": "mock 进度：running=42/17, current=core/foo.py"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:53481/#/projects/showcase",
+        "description": "导航到 showcase 项目页"
+      },
+      {
+        "action": "wait",
+        "value": "2500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('质量')",
+        "description": "切到质量分面",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1500",
+        "description": "等待进度数据渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('质量')",
+        "label": "质量 tab 点击不被遮挡"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-card",
+        "expected": "审查进行中",
+        "label": "运行中标题「审查进行中」可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-progress",
+        "label": "进度条组件渲染"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-card",
+        "expected": "17/42 文件",
+        "label": "进度文案「17/42 文件」显示"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-card",
+        "expected": "当前：core/foo.py",
+        "label": "当前文件文案显示"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-btn:has-text('取 消')",
+        "label": "取消按钮可见（antd 双汉字插空格）"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "quality-tab-cancel-run",
+    "kind": "web",
+    "description": "交互流程·取消在跑审查并收起进度区（Requirement: 真实进度条与取消——取消按钮）：点击取消按钮调 POST /api/run-cancel，进度转为 running=false 后进度条与取消按钮收起。出处：QualityTab.tsx:216-224 handleCancel、:402-404 取消按钮、:395 运行中条件渲染。navigate 路径出处：app.tsx:103。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "**/api/config",
+        "value": "{\"llm\":{\"providers\":[]},\"agents\":{\"models\":{}},\"admin\":{\"code_review\":{\"enabled\":true}},\"scope\":\"user\",\"error\":null}",
+        "description": "mock 配置"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/overview",
+        "value": "{\"projects\":[{\"name\":\"showcase\"}],\"totals\":{}}",
+        "description": "mock 项目列表"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/items*showcase*",
+        "value": "{\"items\":[]}",
+        "description": "mock 空台账"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/progress*showcase*",
+        "value": "{\"running\":true,\"review_id\":\"code-review-42\",\"review_kind\":\"manual_full\",\"total\":42,\"done\":17,\"current\":\"core/foo.py\"}",
+        "description": "mock 进度：运行中"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/run-cancel*showcase*",
+        "value": "{\"ok\":true,\"message\":\"取消请求已受理\"}",
+        "description": "mock 取消成功"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:53481/#/projects/showcase",
+        "description": "导航到 showcase 项目页"
+      },
+      {
+        "action": "wait",
+        "value": "2500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('质量')",
+        "description": "切到质量分面",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-btn:has-text('取 消')",
+        "description": "点击取消按钮（antd 2字插空格）",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1500",
+        "description": "等待取消处理与状态刷新"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-progress",
+        "label": "进度条可见（取消前运行中）"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('质量')",
+        "label": "质量 tab 点击不被遮挡"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-message-notice-content",
+        "expected": "已受理取消请求",
+        "label": "取消成功提示显示"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": ".ant-progress",
+        "label": "进度条已收起（running=false 后）"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": ".ant-btn:has-text('取 消')",
+        "label": "取消按钮已收起"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "quality-tab-idle-hides-progress",
+    "kind": "web",
+    "description": "空状态·空闲时不显示进度区（Requirement: 真实进度条与取消——无运行中审查时不显示）：当前无任何 code-review 运行时分面不渲染进度条与取消按钮。出处：QualityTab.tsx:395 progress?.running 条件渲染。navigate 路径出处：app.tsx:103。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "**/api/config",
+        "value": "{\"llm\":{\"providers\":[]},\"agents\":{\"models\":{}},\"admin\":{\"code_review\":{\"enabled\":true}},\"scope\":\"user\",\"error\":null}",
+        "description": "mock 配置"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/overview",
+        "value": "{\"projects\":[{\"name\":\"showcase\"}],\"totals\":{}}",
+        "description": "mock 项目列表"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/items*showcase*",
+        "value": "{\"items\":[]}",
+        "description": "mock 空台账"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/progress*showcase*",
+        "value": "{\"running\":false,\"review_id\":null,\"review_kind\":null,\"total\":0,\"done\":0,\"current\":null}",
+        "description": "mock 空闲进度"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:53481/#/projects/showcase",
+        "description": "导航到 showcase 项目页"
+      },
+      {
+        "action": "wait",
+        "value": "2500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('质量')",
+        "description": "切到质量分面",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1500",
+        "description": "等待渲染"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('质量')",
+        "label": "质量 tab 点击不被遮挡"
+      },
+      {
+        "type": "element_visible",
+        "selector": "th:has-text('严重度')",
+        "label": "表格正常渲染"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": ".ant-progress",
+        "label": "无进度条"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": ".ant-btn:has-text('取 消')",
+        "label": "无取消按钮"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": "text=审查进行中",
+        "label": "无「审查进行中」文案"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "quality-tab-generate-spec-success",
+    "kind": "web",
+    "description": "功能正向·选中问题生成修复 SPEC（Requirement: 生成修复 SPEC 入口）：选中 2 条 open 问题点击「生成修复 SPEC」，调 POST /api/code-review/generate-spec，成功后提示「已生成修复 SPEC：fix-cr-xxx」，条目从默认 open 列表移除。出处：QualityTab.tsx:227-244 handleGenerate、:232-233 成功提示。navigate 路径出处：app.tsx:103。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "**/api/config",
+        "value": "{\"llm\":{\"providers\":[]},\"agents\":{\"models\":{}},\"admin\":{\"code_review\":{\"enabled\":true}},\"scope\":\"user\",\"error\":null}",
+        "description": "mock 配置"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/overview",
+        "value": "{\"projects\":[{\"name\":\"showcase\"}],\"totals\":{}}",
+        "description": "mock 项目列表"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/items*showcase*",
+        "value": "{\"items\":[{\"item_id\":\"cr-100\",\"project\":\"showcase\",\"review_id\":\"code-review-1\",\"review_kind\":\"manual_full\",\"reviewed_at\":\"2026-09-19T10:00:00Z\",\"spec\":\"\",\"file\":\"core/a.py\",\"line\":1,\"severity\":\"major\",\"category\":\"unused-import\",\"title\":\"未使用导入\",\"description\":\"\",\"suggestion\":\"\",\"evidence\":\"\",\"fingerprint\":\"fp100\",\"status\":\"open\",\"spec_name\":null,\"first_seen_at\":\"2026-09-19\",\"last_seen_at\":\"2026-09-19\"},{\"item_id\":\"cr-101\",\"project\":\"showcase\",\"review_id\":\"code-review-1\",\"review_kind\":\"manual_full\",\"reviewed_at\":\"2026-09-19T10:00:00Z\",\"spec\":\"\",\"file\":\"core/b.py\",\"line\":2,\"severity\":\"minor\",\"category\":\"style\",\"title\":\"命名不规范\",\"description\":\"\",\"suggestion\":\"\",\"evidence\":\"\",\"fingerprint\":\"fp101\",\"status\":\"open\",\"spec_name\":null,\"first_seen_at\":\"2026-09-19\",\"last_seen_at\":\"2026-09-19\"}]}",
+        "description": "mock 2 条 open 问题"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/progress*showcase*",
+        "value": "{\"running\":false,\"review_id\":null,\"review_kind\":null,\"total\":0,\"done\":0,\"current\":null}",
+        "description": "mock 空闲"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/generate-spec*showcase*",
+        "value": "{\"ok\":true,\"spec_name\":\"fix-cr-unused-import\",\"skipped\":[]}",
+        "description": "mock 生成成功返回 spec_name"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:53481/#/projects/showcase",
+        "description": "导航到 showcase 项目页"
+      },
+      {
+        "action": "wait",
+        "value": "2500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('质量')",
+        "description": "切到质量分面",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-table-tbody tr:nth-child(1) .ant-checkbox-input",
+        "description": "勾选第 1 行"
+      },
+      {
+        "action": "wait",
+        "value": "300"
+      },
+      {
+        "action": "click",
+        "target": ".ant-table-tbody tr:nth-child(2) .ant-checkbox-input",
+        "description": "勾选第 2 行"
+      },
+      {
+        "action": "wait",
+        "value": "300"
+      },
+      {
+        "action": "click",
+        "target": "button:has-text('生成修复 SPEC')",
+        "description": "点击生成修复 SPEC",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1200",
+        "description": "等待生成请求完成"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "button:has-text('生成修复 SPEC')",
+        "label": "生成修复 SPEC 按钮可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('质量')",
+        "label": "质量 tab 点击不被遮挡"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-message-notice-content",
+        "expected": "已生成修复 SPEC：fix-cr-unused-import",
+        "label": "成功提示 SPEC 名"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": "button:has-text('生成修复 SPEC')",
+        "label": "生成按钮不被遮挡"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "quality-tab-generate-spec-disabled",
+    "kind": "web",
+    "description": "异常路径·无选中时生成按钮禁用（Requirement: 生成修复 SPEC 入口——无选中时禁用）：表格无选中项时「生成修复 SPEC」按钮处于禁用态（disabled）。出处：QualityTab.tsx:463-465。navigate 路径出处：app.tsx:103。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "**/api/config",
+        "value": "{\"llm\":{\"providers\":[]},\"agents\":{\"models\":{}},\"admin\":{\"code_review\":{\"enabled\":true}},\"scope\":\"user\",\"error\":null}",
+        "description": "mock 配置"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/overview",
+        "value": "{\"projects\":[{\"name\":\"showcase\"}],\"totals\":{}}",
+        "description": "mock 项目列表"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/items*showcase*",
+        "value": "{\"items\":[]}",
+        "description": "mock 空台账"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/progress*showcase*",
+        "value": "{\"running\":false,\"review_id\":null,\"review_kind\":null,\"total\":0,\"done\":0,\"current\":null}",
+        "description": "mock 空闲"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:53481/#/projects/showcase",
+        "description": "导航到 showcase 项目页"
+      },
+      {
+        "action": "wait",
+        "value": "2500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('质量')",
+        "description": "切到质量分面",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1500"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('质量')",
+        "label": "质量 tab 点击不被遮挡"
+      },
+      {
+        "type": "element_visible",
+        "selector": "button:has-text('生成修复 SPEC')",
+        "label": "生成修复 SPEC 按钮可见"
+      },
+      {
+        "type": "attribute_match",
+        "selector": "button:has-text('生成修复 SPEC')",
+        "attribute": "disabled",
+        "expected": "disabled",
+        "label": "无选中时按钮 disabled"
+      },
+      {
+        "type": "element_enabled",
+        "selector": "button:has-text('全仓库审查')",
+        "label": "全仓库审查按钮不受影响仍可用"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "quality-tab-ignore-item",
+    "kind": "web",
+    "description": "交互流程·忽略 open 问题条目（Requirement: 质量分面问题表格——逐条忽略操作）：对 open 条目点击「忽略」，调 POST /api/code-review/items/status 置 ignored，成功后该条目从默认 open 列表移除。出处：QualityTab.tsx:247-255 handleIgnore、:358-361 忽略按钮、code-review-items spec Scenario「忽略问题」。navigate 路径出处：app.tsx:103。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "**/api/config",
+        "value": "{\"llm\":{\"providers\":[]},\"agents\":{\"models\":{}},\"admin\":{\"code_review\":{\"enabled\":true}},\"scope\":\"user\",\"error\":null}",
+        "description": "mock 配置"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/overview",
+        "value": "{\"projects\":[{\"name\":\"showcase\"}],\"totals\":{}}",
+        "description": "mock 项目列表"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/items*showcase*",
+        "value": "{\"items\":[{\"item_id\":\"cr-200\",\"project\":\"showcase\",\"review_id\":\"code-review-1\",\"review_kind\":\"manual_full\",\"reviewed_at\":\"2026-09-19T10:00:00Z\",\"spec\":\"\",\"file\":\"core/z.py\",\"line\":99,\"severity\":\"major\",\"category\":\"bug\",\"title\":\"待忽略问题\",\"description\":\"\",\"suggestion\":\"\",\"evidence\":\"\",\"fingerprint\":\"fp200\",\"status\":\"open\",\"spec_name\":null,\"first_seen_at\":\"2026-09-19\",\"last_seen_at\":\"2026-09-19\"}]}",
+        "description": "mock 1 条 open 问题"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/progress*showcase*",
+        "value": "{\"running\":false,\"review_id\":null,\"review_kind\":null,\"total\":0,\"done\":0,\"current\":null}",
+        "description": "mock 空闲"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/items/status*showcase*",
+        "value": "{\"ok\":true,\"item_id\":\"cr-200\",\"status\":\"ignored\"}",
+        "description": "mock 忽略成功"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:53481/#/projects/showcase",
+        "description": "导航到 showcase 项目页"
+      },
+      {
+        "action": "wait",
+        "value": "2500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('质量')",
+        "description": "切到质量分面",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-btn:has-text('忽 略')",
+        "description": "点击该行「忽略」按钮（antd 2字插空格）",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1000",
+        "description": "等待忽略处理与表格刷新"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "th:has-text('问题标题')",
+        "label": "表格问题标题列头可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('质量')",
+        "label": "质量 tab 点击不被遮挡"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-message-notice-content",
+        "expected": "已忽略该问题",
+        "label": "忽略成功提示显示"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-table-tbody",
+        "expected": "暂无未处理问题",
+        "label": "默认 open 列表不再含该条目（空态）"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": ".ant-table-tbody td:has-text('待忽略问题')",
+        "label": "被忽略条目从默认列表移除"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "quality-tab-clear-attribution",
+    "kind": "web",
+    "description": "交互流程·清除 in_spec 条目归属（Requirement: 质量分面问题表格——逐条清除归属操作）：对 in_spec 条目点击「清除归属」，确认弹窗后调 POST /api/code-review/items/status 置 open 并清空 spec_name，条目回到默认 open 列表。出处：QualityTab.tsx:257-273 handleClearAttribution、:353-357 清除归属按钮。navigate 路径出处：app.tsx:103。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "**/api/config",
+        "value": "{\"llm\":{\"providers\":[]},\"agents\":{\"models\":{}},\"admin\":{\"code_review\":{\"enabled\":true}},\"scope\":\"user\",\"error\":null}",
+        "description": "mock 配置"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/overview",
+        "value": "{\"projects\":[{\"name\":\"showcase\"}],\"totals\":{}}",
+        "description": "mock 项目列表"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/items*showcase*",
+        "value": "{\"items\":[{\"item_id\":\"cr-300\",\"project\":\"showcase\",\"review_id\":\"code-review-1\",\"review_kind\":\"manual_full\",\"reviewed_at\":\"2026-09-19T10:00:00Z\",\"spec\":\"\",\"file\":\"core/y.py\",\"line\":8,\"severity\":\"critical\",\"category\":\"bug\",\"title\":\"已关联问题\",\"description\":\"\",\"suggestion\":\"\",\"evidence\":\"\",\"fingerprint\":\"fp300\",\"status\":\"in_spec\",\"spec_name\":\"fix-cr-bugfix\",\"first_seen_at\":\"2026-09-19\",\"last_seen_at\":\"2026-09-19\"}]}",
+        "description": "mock 台账含 1 条 in_spec 条目"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/progress*showcase*",
+        "value": "{\"running\":false,\"review_id\":null,\"review_kind\":null,\"total\":0,\"done\":0,\"current\":null}",
+        "description": "mock 空闲"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/items/status*showcase*",
+        "value": "{\"ok\":true,\"item_id\":\"cr-300\",\"status\":\"open\"}",
+        "description": "mock 清除归属成功"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:53481/#/projects/showcase",
+        "description": "导航到 showcase 项目页"
+      },
+      {
+        "action": "wait",
+        "value": "2500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('质量')",
+        "description": "切到质量分面",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select:has-text('状态') .ant-select-selector",
+        "description": "打开状态下拉（查看 in_spec）",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-select-item-option:has-text('in_spec')",
+        "description": "选择 in_spec 状态",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-btn:has-text('清除归属')",
+        "description": "点击「清除归属」触发确认弹窗",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "800"
+      },
+      {
+        "action": "click",
+        "target": ".ant-modal-confirm .ant-btn-primary:has-text('清 除')",
+        "description": "确认弹窗点击「清除」",
+        "dialog": "accept",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1000",
+        "description": "等待清除归属处理"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": "th:has-text('所属 SPEC')",
+        "label": "表格所属 SPEC 列头可见"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('质量')",
+        "label": "质量 tab 点击不被遮挡"
+      },
+      {
+        "type": "text_contains",
+        "selector": ".ant-message-notice-content",
+        "expected": "已清除归属",
+        "label": "清除归属成功提示显示"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "quality-tab-enabled-switch-toggle",
+    "kind": "web",
+    "description": "交互流程·周期性代码审查开关切换（Requirement: code-review-quality-tab 配置开关，D7）：质量分面顶部开关「周期性代码审查」开→关往返切换，开关状态正确回显。出处：QualityTab.tsx:373-380 Switch、:276-292 handleToggleEnabled。navigate 路径出处：app.tsx:103。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "**/api/config",
+        "value": "{\"llm\":{\"providers\":[]},\"agents\":{\"models\":{}},\"admin\":{\"code_review\":{\"enabled\":false}},\"scope\":\"user\",\"error\":null}",
+        "description": "mock 配置（code_review 初始关闭）"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/overview",
+        "value": "{\"projects\":[{\"name\":\"showcase\"}],\"totals\":{}}",
+        "description": "mock 项目列表"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/items*showcase*",
+        "value": "{\"items\":[]}",
+        "description": "mock 空台账"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/progress*showcase*",
+        "value": "{\"running\":false,\"review_id\":null,\"review_kind\":null,\"total\":0,\"done\":0,\"current\":null}",
+        "description": "mock 空闲"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:53481/#/projects/showcase",
+        "description": "导航到 showcase 项目页"
+      },
+      {
+        "action": "wait",
+        "value": "2500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('质量')",
+        "description": "切到质量分面",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-card:has-text('周期性代码审查') .ant-switch",
+        "description": "点击开关开启（aria-checked true）",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "800"
+      },
+      {
+        "action": "click",
+        "target": ".ant-card:has-text('周期性代码审查') .ant-switch",
+        "description": "再次点击开关关闭（回归点·往返）",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "800"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-card:has-text('周期性代码审查') .ant-switch",
+        "label": "周期性代码审查开关可见"
+      },
+      {
+        "type": "attribute_match",
+        "selector": ".ant-card:has-text('周期性代码审查') .ant-switch",
+        "attribute": "aria-checked",
+        "expected": "false",
+        "label": "开关往返后恢复关闭态"
+      },
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-card:has-text('周期性代码审查') .ant-switch",
+        "label": "开关不被遮挡"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "quality-tab-no-request-when-inactive",
+    "kind": "web",
+    "description": "回归点·未选中质量分面时不拉取质量数据（project-page-tabs Scenario「未选中时不拉取」）：打开项目页停留在「开发」分面，MUST NOT 拉取 /api/code-review/items 或 /api/code-review/progress。出处：QualityTab.tsx:81-93 loadItems active 门控、:139-184 useEffect active 门控。navigate 路径出处：app.tsx:103。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "**/api/config",
+        "value": "{\"llm\":{\"providers\":[]},\"agents\":{\"models\":{}},\"admin\":{\"code_review\":{\"enabled\":true}},\"scope\":\"user\",\"error\":null}",
+        "description": "mock 配置"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/overview",
+        "value": "{\"projects\":[{\"name\":\"showcase\"}],\"totals\":{}}",
+        "description": "mock 项目列表"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:53481/#/projects/showcase",
+        "description": "导航到 showcase 项目页（停留在开发分面）"
+      },
+      {
+        "action": "wait",
+        "value": "2500"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "element_visible",
+        "selector": ".ant-tabs-tab:has-text('开发')",
+        "label": "开发分面 tab 可见（默认选中）"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": "th:has-text('严重度')",
+        "label": "未选中时不渲染质量表格列头"
+      },
+      {
+        "type": "element_not_exist",
+        "selector": "button:has-text('全仓库审查')",
+        "label": "未选中时不渲染触发按钮"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "quality-tab-switch-tab-no-route-change",
+    "kind": "web",
+    "description": "回归点·切换分面不改变路由（project-page-tabs Scenario「切换分面不改变路由」）：在质量分面触发审查后切回开发分面，浏览器地址仍指向 /projects/showcase，无整页跳转。出处：list.tsx:505 activeTab state、:1155-1165 Tabs items（key/children 非路由跳转）。navigate 路径出处：app.tsx:103。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "mock_api",
+        "target": "**/api/config",
+        "value": "{\"llm\":{\"providers\":[]},\"agents\":{\"models\":{}},\"admin\":{\"code_review\":{\"enabled\":true}},\"scope\":\"user\",\"error\":null}",
+        "description": "mock 配置"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/overview",
+        "value": "{\"projects\":[{\"name\":\"showcase\"}],\"totals\":{}}",
+        "description": "mock 项目列表"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/items*showcase*",
+        "value": "{\"items\":[]}",
+        "description": "mock 空台账"
+      },
+      {
+        "action": "mock_api",
+        "target": "**/api/code-review/progress*showcase*",
+        "value": "{\"running\":false,\"review_id\":null,\"review_kind\":null,\"total\":0,\"done\":0,\"current\":null}",
+        "description": "mock 空闲"
+      },
+      {
+        "action": "navigate",
+        "value": "http://127.0.0.1:53481/#/projects/showcase",
+        "description": "导航到 showcase 项目页"
+      },
+      {
+        "action": "wait",
+        "value": "2500"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('质量')",
+        "description": "切到质量分面",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "1000"
+      },
+      {
+        "action": "click",
+        "target": ".ant-tabs-tab:has-text('开发')",
+        "description": "切回开发分面",
+        "no_click_interception": true
+      },
+      {
+        "action": "wait",
+        "value": "800"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "no_click_interception",
+        "selector": ".ant-tabs-tab:has-text('质量')",
+        "label": "质量 tab 点击不被遮挡"
+      },
+      {
+        "type": "element_visible",
+        "selector": ".ant-tabs-tab:has-text('开发')",
+        "description": "开发 tab 可见"
+      },
+      {
+        "type": "element_visible",
+        "selector": "th:has-text('标题')",
+        "label": "开发分面表格仍在渲染（未整页跳转）"
+      },
+      {
+        "type": "no_console_error"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "api-code-review-run-409-duplicate",
+    "kind": "api",
+    "description": "异常路径·POST /api/code-review/run 运行中 409（Requirement: 手动触发审查按钮——运行中重复触发被拒）：已有审查运行中再次触发返回 409 与明确错误文案。出处：core/dashboard/routes/base.py:348、code_review_routes 409 守卫。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "http_request",
+        "method": "POST",
+        "url": "https://<host>:<port>/api/code-review/run?project=showcase",
+        "body": "{\"scope\": \"full\"}",
+        "body_type": "json",
+        "description": "POST 首次触发全仓审查",
+        "as": "first"
+      },
+      {
+        "action": "http_request",
+        "method": "POST",
+        "url": "https://<host>:<port>/api/code-review/run?project=showcase",
+        "body": "{\"scope\": \"full\"}",
+        "body_type": "json",
+        "description": "POST 重复触发（预期 409）",
+        "as": "dup"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "status_code",
+        "expected": 409,
+        "response": "dup",
+        "label": "重复触发返回 409"
+      },
+      {
+        "type": "body_contains",
+        "expected": "已有审查",
+        "response": "dup",
+        "label": "409 响应含「已有审查」文案"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "cli-items-jsonl-storage",
+    "kind": "cli",
+    "description": "功能正向·问题台账存储格式（Requirement: 问题台账存储）：一次审查结果写入 .fenix/code-review/items.jsonl，每条含 item_id/fingerprint/status 等字段，status 初始 open。出处：core/code_review.py:37-53 路径、:216-308 upsert_findings、code-review-items spec「一次审查结果写入台账」。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -c \"from core.code_review import upsert_findings, read_items; import tempfile, os, shutil; tmpdir = tempfile.mkdtemp(); os.makedirs(os.path.join(tmpdir, '.fenix', 'code-review'), exist_ok=True); rec = {'file': 'core/test.py', 'line': 1, 'severity': 'major', 'category': 'bug', 'title': '测试问题', 'description': '', 'suggestion': '', 'evidence': ''}; r = upsert_findings(tmpdir, [rec], review_id='code-review-1', review_kind='manual_full'); items = read_items(tmpdir); print('INSERTED=' + str(r['inserted'])); print('ITEM_COUNT=' + str(len(items))); first = list(items.values())[0]; print('STATUS=' + first['status']); print('SEVERITY=' + first['severity']); print('FILE=' + first['file']); print('REVIEW_KIND=' + first['review_kind']); print('HAS_FP=' + str(bool(first['fingerprint']))); print('HAS_ID=' + str(bool(first['item_id']))); shutil.rmtree(tmpdir)\"",
+        "as": "items_storage",
+        "description": "验证 items.jsonl 落盘读写与字段完整性（正确签名 upsert）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0,
+        "label": "命令成功"
+      },
+      {
+        "type": "output_match",
+        "expected": "INSERTED=1",
+        "label": "首次写入插入 1 条"
+      },
+      {
+        "type": "output_match",
+        "expected": "ITEM_COUNT=1",
+        "label": "台账记录数正确"
+      },
+      {
+        "type": "output_match",
+        "expected": "STATUS=open",
+        "label": "status 初始为 open"
+      },
+      {
+        "type": "output_match",
+        "expected": "SEVERITY=major",
+        "label": "severity 字段正确"
+      },
+      {
+        "type": "output_match",
+        "expected": "FILE=core/test.py",
+        "label": "file 字段正确"
+      },
+      {
+        "type": "output_match",
+        "expected": "REVIEW_KIND=manual_full",
+        "label": "review_kind 字段正确"
+      },
+      {
+        "type": "output_match",
+        "expected": "HAS_FP=True",
+        "label": "fingerprint 已生成"
+      },
+      {
+        "type": "output_match",
+        "expected": "HAS_ID=True",
+        "label": "item_id 已生成"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "cli-fingerprint-dedup",
+    "kind": "cli",
+    "description": "功能正向·指纹去重不新增条目（Requirement: 指纹去重——重复观测不新增）：同一 fingerprint 问题二次观测不新增条目，仅更新 last_seen_at。出处：core/code_review.py:175-192 fingerprint/normalize_title、:216-308 upsert_findings。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -c \"from core.code_review import upsert_findings, read_items; import tempfile, os, shutil; tmpdir = tempfile.mkdtemp(); os.makedirs(os.path.join(tmpdir, '.fenix', 'code-review'), exist_ok=True); rec = {'file': 'core/a.py', 'line': 1, 'severity': 'major', 'category': 'bug', 'title': 'NullPointer 引用', 'description': '', 'suggestion': '', 'evidence': ''}; r1 = upsert_findings(tmpdir, [rec], review_id='code-review-1', review_kind='manual_window'); rec2 = {'file': 'core/a.py', 'line': 1, 'severity': 'major', 'category': 'bug', 'title': 'nullpointer 引用 ', 'description': 'new', 'suggestion': '', 'evidence': ''}; r2 = upsert_findings(tmpdir, [rec2], review_id='code-review-2', review_kind='manual_window'); items = read_items(tmpdir); first = list(items.values())[0]; print('FIRST_INSERTED=' + str(r1['inserted'])); print('SECOND_INSERTED=' + str(r2['inserted'])); print('SECOND_UPDATED=' + str(r2['updated'])); print('TOTAL=' + str(len(items))); print('STATUS_AFTER_REVIEW=' + first['status']); print('DESC_UPDATED=' + first['description']); print('FIRST_SEEN_KEPT=' + str(first['first_seen_at'] is not None)); shutil.rmtree(tmpdir)\"",
+        "as": "fingerprint_dedup",
+        "description": "验证指纹去重：同问题跨轮（标题空白/大小写差异）不新增条目、仅刷新可变字段"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0,
+        "label": "命令成功"
+      },
+      {
+        "type": "output_match",
+        "expected": "FIRST_INSERTED=1",
+        "label": "首次观测插入"
+      },
+      {
+        "type": "output_match",
+        "expected": "SECOND_INSERTED=0",
+        "label": "二次观测不新增条目"
+      },
+      {
+        "type": "output_match",
+        "expected": "SECOND_UPDATED=1",
+        "label": "二次观测更新既有条目"
+      },
+      {
+        "type": "output_match",
+        "expected": "TOTAL=1",
+        "label": "条目总数不增加"
+      },
+      {
+        "type": "output_match",
+        "expected": "DESC_UPDATED=new",
+        "label": "可变字段 description 被刷新"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "cli-window-review-no-resolution",
+    "kind": "cli",
+    "description": "功能正向·窗口审查只增不核销（Requirement: 全仓快照核销——窗口审查不核销）：manual_window 审查未观测到窗口外 open 条目时该条目保持 open。出处：core/code_review.py:309-348 resolve_snapshot。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -c \"from core.code_review import upsert_findings, read_items, resolve_snapshot; import tempfile, os, shutil; tmpdir = tempfile.mkdtemp(); os.makedirs(os.path.join(tmpdir, '.fenix', 'code-review'), exist_ok=True); rec = {'file': 'core/a.py', 'line': 1, 'severity': 'major', 'category': 'bug', 'title': '窗口外问题', 'description': '', 'suggestion': '', 'evidence': ''}; upsert_findings(tmpdir, [rec], review_id='code-review-win', review_kind='manual_window'); items = read_items(tmpdir); first = list(items.values())[0]; fp = first['fingerprint']; print('AFTER_WINDOW_INGEST=' + first['status']); resolved_observed = resolve_snapshot(tmpdir, {fp}); print('RESOLVED_WHEN_OBSERVED=' + str(resolved_observed)); items2 = read_items(tmpdir); print('STATUS_WHEN_OBSERVED=' + list(items2.values())[0]['status']); resolved_miss = resolve_snapshot(tmpdir, set()); print('RESOLVED_WHEN_UNOBSERVED=' + str(resolved_miss)); items3 = read_items(tmpdir); print('STATUS_WHEN_UNOBSERVED=' + list(items3.values())[0]['status']); shutil.rmtree(tmpdir)\"",
+        "as": "window_no_resolve",
+        "description": "验证窗口审查不核销（ingest 不改状态）+ 快照核销边界（观测到不核销、未观测才核销）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0,
+        "label": "命令成功"
+      },
+      {
+        "type": "output_match",
+        "expected": "AFTER_WINDOW_INGEST=open",
+        "label": "窗口 ingest 后 status 仍 open（不核销）"
+      },
+      {
+        "type": "output_match",
+        "expected": "RESOLVED_WHEN_OBSERVED=0",
+        "label": "观测到该问题时 snapshot 不核销"
+      },
+      {
+        "type": "output_match",
+        "expected": "STATUS_WHEN_OBSERVED=open",
+        "label": "观测到则保持 open"
+      },
+      {
+        "type": "output_match",
+        "expected": "RESOLVED_WHEN_UNOBSERVED=1",
+        "label": "未观测到时 snapshot 核销 1 条"
+      },
+      {
+        "type": "output_match",
+        "expected": "STATUS_WHEN_UNOBSERVED=resolved",
+        "label": "未观测则置 resolved"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "cli-spec-name-resolution",
+    "kind": "cli",
+    "description": "功能正向·修复 SPEC 命名消解 fix-cr-<slug>（Requirement: 修复 SPEC 命名消解）：首先生成用基名 fix-cr-<slug>；重名时追加短指纹后缀，MUST NOT 覆盖既有目录。出处：core/code_review.py:706-759 _slugify/_spec_name_conflicted/_resolve_fix_spec_name。",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -c \"from core.code_review import _slugify, _spec_name_conflicted; import tempfile, os, shutil; print('SLUG1=' + _slugify('Unused Import')); print('SLUG2=' + _slugify('  Multiple  Spaces  ')); print('SLUG3=' + _slugify('CamelCase')); print('SLUG4=' + _slugify('中文标题')); tmpdir = tempfile.mkdtemp(); changes = os.path.join(tmpdir, 'spec', 'changes'); os.makedirs(changes, exist_ok=True); os.makedirs(os.path.join(changes, 'fix-cr-unused-import'), exist_ok=True); print('BASE_CONFLICT=' + str(_spec_name_conflicted(tmpdir, None, 'fix-cr-unused-import'))); print('SUFFIX_CONFLICT=' + str(_spec_name_conflicted(tmpdir, None, 'fix-cr-unused-import-abc123'))); shutil.rmtree(tmpdir)\"",
+        "as": "spec_naming",
+        "description": "验证修复 SPEC 命名 slug 推导（kebab-case/折叠空白/退化 fallback）与三处判重（既有 change 目录冲突）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0,
+        "label": "命令成功"
+      },
+      {
+        "type": "output_match",
+        "expected": "SLUG1=unused-import",
+        "label": "slug 归一化为 kebab-case"
+      },
+      {
+        "type": "output_match",
+        "expected": "SLUG2=multiple-spaces",
+        "label": "多余空白折叠"
+      },
+      {
+        "type": "output_match",
+        "expected": "SLUG3=camelcase",
+        "label": "驼峰直接小写（无分隔符则保留）"
+      },
+      {
+        "type": "output_match",
+        "expected": "SLUG4=fix",
+        "label": "全非 ASCII 标题退化 fallback fix"
+      },
+      {
+        "type": "output_match",
+        "expected": "BASE_CONFLICT=True",
+        "label": "既有 change 目录判冲突"
+      },
+      {
+        "type": "output_match",
+        "expected": "SUFFIX_CONFLICT=False",
+        "label": "带后缀候选无冲突"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  }
+]

@@ -28,7 +28,10 @@ def test_validate_all_sandboxes_absent_exit1(run_cli, project_root, iso_dir):
     manifest = json.loads(
         (project_root / MANIFEST_RELPATH).read_text(encoding="utf-8")
     )
-    p = run_cli("build_sandboxes.py", "--validate", "--fenixd-root", str(iso_dir))
+    # --sandbox-base 指向 tmp 空根：沙箱根常量写死 evaluation/sandboxes（无参数时），
+    # 主树存在真实沙箱（消融实验产物）会让「全缺省态」前提失效；密闭根保证契约可重复
+    p = run_cli("build_sandboxes.py", "--validate", "--fenixd-root", str(iso_dir),
+                "--sandbox-base", str(iso_dir / "sandboxes"))
     assert p.returncode == 1
 
     summary = json.loads(p.stdout)

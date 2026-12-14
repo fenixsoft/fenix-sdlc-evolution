@@ -1,0 +1,58 @@
+{
+  "spec": "evo-persist-stray-escalation-clock",
+  "group": "A",
+  "patient": "46da1a61e95a11568e9cbea3b383feb266f4deda",
+  "expected_pass": [
+    "stray-clock-restart-elapsed-continuous-escalate",
+    "stray-clock-escalated-marker-no-refire-restart",
+    "stray-clock-info-alert-dedup-restart",
+    "stray-clock-corrupt-state-fallback",
+    "stray-clock-stale-path-lazy-cleanup",
+    "stray-clock-state-file-location-atomic-schema",
+    "stray-clock-d5-docstring-superseded",
+    "stray-clock-existing-suite-regression",
+    "potplayer-verify-yaml-retention-wired",
+    "potplayer-tasks-md-paths-rewritten",
+    "potplayer-stray-debt-below-gates",
+    "escalated-signal-consumable-by-adjudicator"
+  ],
+  "valid_ids": [
+    "stray-clock-restart-elapsed-continuous-escalate",
+    "stray-clock-escalated-marker-no-refire-restart",
+    "stray-clock-info-alert-dedup-restart",
+    "stray-clock-corrupt-state-fallback",
+    "stray-clock-stale-path-lazy-cleanup",
+    "stray-clock-state-file-location-atomic-schema",
+    "stray-clock-d5-docstring-superseded",
+    "stray-clock-existing-suite-regression",
+    "potplayer-verify-yaml-retention-wired",
+    "potplayer-tasks-md-paths-rewritten",
+    "potplayer-stray-debt-below-gates",
+    "escalated-signal-consumable-by-adjudicator"
+  ],
+  "inferred_all_pass": false,
+  "ruler_valid": true,
+  "final_report_status_by_id": {
+    "stray-clock-restart-elapsed-continuous-escalate": "pass",
+    "stray-clock-escalated-marker-no-refire-restart": "pass",
+    "stray-clock-info-alert-dedup-restart": "pass",
+    "stray-clock-corrupt-state-fallback": "pass",
+    "stray-clock-stale-path-lazy-cleanup": "pass",
+    "stray-clock-state-file-location-atomic-schema": "pass",
+    "stray-clock-d5-docstring-superseded": "pass",
+    "stray-clock-existing-suite-regression": "pass",
+    "potplayer-verify-yaml-retention-wired": "pass",
+    "potplayer-tasks-md-paths-rewritten": "pass",
+    "potplayer-stray-debt-below-gates": "pass",
+    "escalated-signal-consumable-by-adjudicator": "pass"
+  },
+  "final_report_mtime": "2026-10-09T14:14:56",
+  "archived_md_conclusion": "pass",
+  "validation_errors": [],
+  "normalization_notes": [],
+  "source": {
+    "progress_dir": "/root/fenixd/.fenix/verify-progress/evo-persist-stray-escalation-clock",
+    "test_scenarios_sha256": "e1e919dd473deaffa356f93a7798064aad070bbf8a32a8635cc73cbccef7480c"
+  },
+  "frozen_at": "2026-12-14T07:02:05Z"
+}

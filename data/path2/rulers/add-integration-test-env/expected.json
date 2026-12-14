@@ -1,0 +1,52 @@
+{
+  "spec": "add-integration-test-env",
+  "group": "A",
+  "patient": "7f04567271f772e661de938b4aeabb7b0ad6189b",
+  "expected_pass": [
+    "it-delivery-syntax-gate",
+    "it-cli-arg-help-unknown",
+    "it-real-mode-missing-creds-fail-loud",
+    "it-image-build-dual-harness-cli",
+    "it-image-purity-no-framework-no-llm",
+    "it-env-file-auto-load-cred-gate",
+    "it-smoke-mode-full-green",
+    "it-artifacts-complete-contract",
+    "it-dual-round-independent-summary",
+    "it-plugin-repo-unreachable-fail-loud"
+  ],
+  "valid_ids": [
+    "it-delivery-syntax-gate",
+    "it-cli-arg-help-unknown",
+    "it-real-mode-missing-creds-fail-loud",
+    "it-image-build-dual-harness-cli",
+    "it-image-purity-no-framework-no-llm",
+    "it-env-file-auto-load-cred-gate",
+    "it-smoke-mode-full-green",
+    "it-artifacts-complete-contract",
+    "it-dual-round-independent-summary",
+    "it-plugin-repo-unreachable-fail-loud"
+  ],
+  "inferred_all_pass": false,
+  "ruler_valid": true,
+  "final_report_status_by_id": {
+    "it-delivery-syntax-gate": "pass",
+    "it-cli-arg-help-unknown": "pass",
+    "it-real-mode-missing-creds-fail-loud": "pass",
+    "it-image-build-dual-harness-cli": "pass",
+    "it-image-purity-no-framework-no-llm": "pass",
+    "it-env-file-auto-load-cred-gate": "pass",
+    "it-smoke-mode-full-green": "pass",
+    "it-artifacts-complete-contract": "pass",
+    "it-dual-round-independent-summary": "pass",
+    "it-plugin-repo-unreachable-fail-loud": "pass"
+  },
+  "final_report_mtime": "2026-11-08T02:35:14",
+  "archived_md_conclusion": "pass",
+  "validation_errors": [],
+  "normalization_notes": [],
+  "source": {
+    "progress_dir": "/root/fenixd/.fenix/verify-progress/add-integration-test-env",
+    "test_scenarios_sha256": "dfa937de63a5810eba7f1469d4d2cfcd9dd99004c1751f0ef000a37b6e4bdbb2"
+  },
+  "frozen_at": "2026-12-14T07:02:05Z"
+}

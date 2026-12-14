@@ -1,0 +1,136 @@
+{
+  "spec": "fix-mobile-breakpoint-hook-tables",
+  "group": "R",
+  "patient": "9fdecef5d1052756902adb26a74aa37d1568a312",
+  "expected_pass": [
+    "seed-hooks-data",
+    "bp-unification-settings-label-wrap",
+    "hook-adapt-effective-card-fields",
+    "hook-adapt-crud-card-interaction",
+    "hook-adapt-readonly-final-state",
+    "bp-unification-modal-mobile-limit",
+    "bp-unification-modal-pc-normal"
+  ],
+  "valid_ids": [
+    "seed-hooks-data",
+    "bp-unification-page-container-padding",
+    "bp-unification-settings-label-wrap",
+    "bp-unification-pc-no-change",
+    "hook-adapt-scroll-no-page-overflow-390",
+    "hook-adapt-settings-panel-scroll",
+    "hook-adapt-pc-table-unchanged",
+    "hook-adapt-effective-card-fields",
+    "hook-adapt-crud-card-interaction",
+    "hook-adapt-readonly-final-state",
+    "hook-adapt-audit-card-info",
+    "hook-adapt-pc-interaction-unchanged",
+    "bp-unification-modal-mobile-limit",
+    "bp-unification-modal-pc-normal"
+  ],
+  "inferred_all_pass": true,
+  "ruler_valid": true,
+  "final_report_status_by_id": {
+    "seed-hooks-data": "pass",
+    "bp-unification-page-container-padding": "warning",
+    "bp-unification-settings-label-wrap": "pass",
+    "bp-unification-pc-no-change": "warning",
+    "hook-adapt-readonly-final-state": "failed",
+    "hook-adapt-scroll-no-page-overflow-390": "warning",
+    "hook-adapt-settings-panel-scroll": "warning",
+    "hook-adapt-pc-table-unchanged": "warning",
+    "hook-adapt-effective-card-fields": "failed",
+    "hook-adapt-crud-card-interaction": "failed",
+    "hook-adapt-audit-card-info": "warning",
+    "hook-adapt-pc-interaction-unchanged": "warning",
+    "bp-unification-modal-mobile-limit": "failed",
+    "bp-unification-modal-pc-normal": "failed"
+  },
+  "final_report_mtime": "2026-09-07T15:38:13",
+  "archived_md_conclusion": "fail",
+  "validation_errors": [],
+  "normalization_notes": [
+    {
+      "id": "bp-unification-page-container-padding",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "bp-unification-settings-label-wrap",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "bp-unification-pc-no-change",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "hook-adapt-scroll-no-page-overflow-390",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "hook-adapt-settings-panel-scroll",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "hook-adapt-pc-table-unchanged",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "hook-adapt-effective-card-fields",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "hook-adapt-crud-card-interaction",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "hook-adapt-readonly-final-state",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "hook-adapt-audit-card-info",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "hook-adapt-pc-interaction-unchanged",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "bp-unification-modal-mobile-limit",
+      "notes": [
+        "kind inferred: web"
+      ]
+    },
+    {
+      "id": "bp-unification-modal-pc-normal",
+      "notes": [
+        "kind inferred: web"
+      ]
+    }
+  ],
+  "source": {
+    "progress_dir": "/root/fenixd/.fenix/verify-progress/fix-mobile-breakpoint-hook-tables",
+    "test_scenarios_sha256": "94bec89146c5697fe77c80369bbe93f4dcbe3254d7279e9829d0f93d99d27e7f"
+  },
+  "frozen_at": "2026-12-14T07:02:05Z"
+}

@@ -1,0 +1,52 @@
+{
+  "spec": "evo-align-codefix-skip-reason-enum",
+  "group": "S",
+  "patient": "e252e6b09f5dd79f759384ba55656b3ec947dd09",
+  "expected_pass": [
+    "skipalign-whitelist-prefix-hit",
+    "skipalign-split-rows-reason-composition",
+    "skipalign-offtarget-warning-observability",
+    "skipalign-ignored-ledger-roundtrip",
+    "skipalign-template-contract-alignment",
+    "skipalign-unit-tests-whitelist",
+    "skipalign-unit-tests-split",
+    "skipalign-unit-tests-zero-guard",
+    "skipalign-guard-zero-progress-pause",
+    "skipalign-guard-reset-release"
+  ],
+  "valid_ids": [
+    "skipalign-whitelist-prefix-hit",
+    "skipalign-split-rows-reason-composition",
+    "skipalign-offtarget-warning-observability",
+    "skipalign-ignored-ledger-roundtrip",
+    "skipalign-template-contract-alignment",
+    "skipalign-unit-tests-whitelist",
+    "skipalign-unit-tests-split",
+    "skipalign-unit-tests-zero-guard",
+    "skipalign-guard-zero-progress-pause",
+    "skipalign-guard-reset-release"
+  ],
+  "inferred_all_pass": false,
+  "ruler_valid": true,
+  "final_report_status_by_id": {
+    "skipalign-whitelist-prefix-hit": "pass",
+    "skipalign-split-rows-reason-composition": "pass",
+    "skipalign-offtarget-warning-observability": "pass",
+    "skipalign-ignored-ledger-roundtrip": "pass",
+    "skipalign-template-contract-alignment": "pass",
+    "skipalign-unit-tests-whitelist": "pass",
+    "skipalign-unit-tests-split": "pass",
+    "skipalign-unit-tests-zero-guard": "pass",
+    "skipalign-guard-zero-progress-pause": "pass",
+    "skipalign-guard-reset-release": "pass"
+  },
+  "final_report_mtime": "2026-10-30T21:38:54",
+  "archived_md_conclusion": "pass",
+  "validation_errors": [],
+  "normalization_notes": [],
+  "source": {
+    "progress_dir": "/root/fenixd/.fenix/verify-progress/evo-align-codefix-skip-reason-enum",
+    "test_scenarios_sha256": "28a3da5fda1cd9b6c38f021dd46872c426d8e38d972f08b2cf179c1fa56e0b4f"
+  },
+  "frozen_at": "2026-12-14T07:02:05Z"
+}

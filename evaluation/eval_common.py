@@ -68,7 +68,12 @@ def config_parsable(sandbox: Path) -> bool:
 
 
 def check_complete(sandbox: Path, name: str, patient_commit: str):
-    """完整性 = HEAD 指向患者提交 + 四件套存在 + config 可解析。返回 (ok, reason)。"""
+    """完整性 = HEAD 指向患者提交 + 四件套存在 + config 可解析 + 冻结尺已注入。返回 (ok, reason)。
+
+    冻结尺注入（协议 v2.1）：``.fenix/verify-progress/<name>/test_scenarios.json``
+    须在场——引擎走「场景冻结复用」路径执行冻结 ID，尺子名级比对才成立；
+    未注入的沙箱（12-04 版构建）会退回重新出题，ID 与尺子无关，verdict 无意义。
+    """
     if not sandbox.is_dir():
         return False, "沙箱目录不存在"
     try:
@@ -81,6 +86,8 @@ def check_complete(sandbox: Path, name: str, patient_commit: str):
         return False, f"四件套缺失（{sandbox / 'spec' / 'changes' / name}）"
     if not config_parsable(sandbox):
         return False, "沙箱 .fenix/config.yaml 缺失或不可解析"
+    if not (sandbox / ".fenix" / "verify-progress" / name / "test_scenarios.json").is_file():
+        return False, "冻结尺未注入（协议 v2.1：需 build_sandboxes.py --force 重建沙箱）"
     return True, "ok"
 
 

@@ -1,0 +1,752 @@
+[
+  {
+    "id": "reg-exit4-zero-total-failclosed",
+    "kind": "cli",
+    "description": "R1 空结果 fail-closed（pytest usage error 形态）：构造回归命令写「新鲜 0 例 JUnit XML」后以 exit=4 退出，驱动真实 run_and_write_regression 判定——status 必须为 parse_error（不得判 passed）、reason 非空、WARNING 留痕注明 empty_result 形态、回归快照落盘同为 parse_error（批次收尾语义）。出处：core/regression.py:1012-1048 判定分支（:1017-1020 拟判 passed、:1041-1047 既有豁免 WARNING 即本案伪绿通道）、:901 started_at 取时点",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'FENIX_PY'\nimport json, logging, os, sys, tempfile\nfrom pathlib import Path\nsys.path.insert(0, os.getcwd())\ncap = []\nclass _Cap(logging.Handler):\n    def emit(self, record):\n        cap.append((record.levelname, record.getMessage()))\nlogging.getLogger().addHandler(_Cap())\nlogging.getLogger().setLevel(logging.DEBUG)\n\nfrom core.regression import run_and_write_regression, read_result\nfrom core.verify_contract import RegressionSpec\n\ncmd = (\"python3 -c \\\"import xml.etree.ElementTree as ET, sys; \"\n       \"r=ET.Element('testsuites'); \"\n       \"s=ET.SubElement(r,'testsuite',attrib={'name':'t','tests':'0'}); \"\n       \"ET.ElementTree(r).write('junit.xml'); sys.exit(4)\\\"\")\ntmp = Path(tempfile.mkdtemp())\nspec = RegressionSpec(cmd=cmd, output=\"junit.xml\", timeout_seconds=60, long_test_threshold_seconds=5)\nresult = run_and_write_regression(tmp, spec)\nsnap = read_result(tmp)\nwarnings = [m for lvl, m in cap if lvl == \"WARNING\"]\nmarked = any(\"empty_result\" in m for m in warnings)\nout = {\n    \"status\": result.get(\"status\"),\n    \"total\": result.get(\"total\"),\n    \"reason_present\": bool(str(result.get(\"reason\") or \"\").strip()),\n    \"empty_result_marked\": marked,\n    \"snapshot_status\": (snap or {}).get(\"status\"),\n    \"ok\": (\n        result.get(\"status\") == \"parse_error\"\n        and result.get(\"total\") == 0\n        and bool(str(result.get(\"reason\") or \"\").strip())\n        and marked\n        and (snap or {}).get(\"status\") == \"parse_error\"\n    ),\n}\nprint(json.dumps(out, ensure_ascii=False))\nFENIX_PY",
+        "as": "r1",
+        "timeout": 240,
+        "description": "exit=4 + 新鲜 0 例 XML，驱动 run_and_write_regression"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "r1",
+        "expected": 0,
+        "label": "探针脚本正常退出"
+      },
+      {
+        "type": "json_output",
+        "step": "r1",
+        "path": "status",
+        "expected": "parse_error",
+        "label": "status=parse_error（不得 passed）"
+      },
+      {
+        "type": "json_output",
+        "step": "r1",
+        "path": "total",
+        "expected": 0,
+        "label": "解析 total=0"
+      },
+      {
+        "type": "json_output",
+        "step": "r1",
+        "path": "empty_result_marked",
+        "expected": true,
+        "label": "WARNING 留痕含 empty_result 形态"
+      },
+      {
+        "type": "json_output",
+        "step": "r1",
+        "path": "snapshot_status",
+        "expected": "parse_error",
+        "label": "回归快照落盘同为 parse_error"
+      },
+      {
+        "type": "json_output",
+        "step": "r1",
+        "path": "ok",
+        "expected": true,
+        "label": "R1 fail-closed 全链路判定"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "reg-exit5-zero-total-failclosed",
+    "kind": "cli",
+    "description": "R1 零收集形态：回归命令写 0 例 XML 后以 exit=5（pytest 零收集）退出，判定同 R1——status 必须为 parse_error 不得 passed，WARNING 注明 empty_result 形态。出处：core/regression.py:1012-1048；specs/codefix-regression-guard/spec.md 行为约束（合法 targets 零收集 rc=5+total=0 伪绿转失败是明示取舍）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'FENIX_PY'\nimport json, logging, os, sys, tempfile\nfrom pathlib import Path\nsys.path.insert(0, os.getcwd())\ncap = []\nclass _Cap(logging.Handler):\n    def emit(self, record):\n        cap.append((record.levelname, record.getMessage()))\nlogging.getLogger().addHandler(_Cap())\nlogging.getLogger().setLevel(logging.DEBUG)\n\nfrom core.regression import run_regression\nfrom core.verify_contract import RegressionSpec\n\ncmd = (\"python3 -c \\\"import xml.etree.ElementTree as ET, sys; \"\n       \"r=ET.Element('testsuites'); \"\n       \"s=ET.SubElement(r,'testsuite',attrib={'name':'t','tests':'0'}); \"\n       \"ET.ElementTree(r).write('junit.xml'); sys.exit(5)\\\"\")\ntmp = Path(tempfile.mkdtemp())\nspec = RegressionSpec(cmd=cmd, output=\"junit.xml\", timeout_seconds=60, long_test_threshold_seconds=5)\nresult = run_regression(tmp, spec)\nwarnings = [m for lvl, m in cap if lvl == \"WARNING\"]\nmarked = any(\"empty_result\" in m for m in warnings)\nout = {\n    \"status\": result.get(\"status\"),\n    \"total\": result.get(\"total\"),\n    \"reason_present\": bool(str(result.get(\"reason\") or \"\").strip()),\n    \"empty_result_marked\": marked,\n    \"ok\": (\n        result.get(\"status\") == \"parse_error\"\n        and result.get(\"total\") == 0\n        and bool(str(result.get(\"reason\") or \"\").strip())\n        and marked\n    ),\n}\nprint(json.dumps(out, ensure_ascii=False))\nFENIX_PY",
+        "as": "r5",
+        "timeout": 240,
+        "description": "exit=5（零收集）+ 0 例 XML，驱动 run_regression"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "r5",
+        "expected": 0,
+        "label": "探针脚本正常退出"
+      },
+      {
+        "type": "json_output",
+        "step": "r5",
+        "path": "status",
+        "expected": "parse_error",
+        "label": "status=parse_error（不得 passed）"
+      },
+      {
+        "type": "json_output",
+        "step": "r5",
+        "path": "total",
+        "expected": 0,
+        "label": "解析 total=0"
+      },
+      {
+        "type": "json_output",
+        "step": "r5",
+        "path": "empty_result_marked",
+        "expected": true,
+        "label": "WARNING 留痕含 empty_result 形态"
+      },
+      {
+        "type": "json_output",
+        "step": "r5",
+        "path": "ok",
+        "expected": true,
+        "label": "R1 零收集形态判定"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "reg-stale-xml-failclosed",
+    "kind": "cli",
+    "description": "R2 结果新鲜度：回归命令写 1 例全绿 XML 后把 junit.xml mtime 回拨 3600s（早于本次命令 started_at）且 exit=0，判定不得采信陈旧结果——status 必须为 parse_error 且 WARNING 注明 stale_xml 形态。出处：core/regression.py:889-899 预清理 unlink OSError 被吞后遗留旧 XML 被采信的残余洞、:901 started_at 取时点",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'FENIX_PY'\nimport json, logging, os, sys, tempfile\nfrom pathlib import Path\nsys.path.insert(0, os.getcwd())\ncap = []\nclass _Cap(logging.Handler):\n    def emit(self, record):\n        cap.append((record.levelname, record.getMessage()))\nlogging.getLogger().addHandler(_Cap())\nlogging.getLogger().setLevel(logging.DEBUG)\n\nfrom core.regression import run_regression\nfrom core.verify_contract import RegressionSpec\n\ncmd = (\"python3 -c \\\"import xml.etree.ElementTree as ET, os, sys; \"\n       \"r=ET.Element('testsuites'); \"\n       \"s=ET.SubElement(r,'testsuite',attrib={'name':'t','tests':'1'}); \"\n       \"ET.SubElement(s,'testcase',attrib={'classname':'c','name':'n','time':'0.1'}); \"\n       \"ET.ElementTree(r).write('junit.xml'); \"\n       \"st=os.stat('junit.xml'); os.utime('junit.xml',(st.st_atime-3600,st.st_mtime-3600))\\\"\")\ntmp = Path(tempfile.mkdtemp())\nspec = RegressionSpec(cmd=cmd, output=\"junit.xml\", timeout_seconds=60, long_test_threshold_seconds=5)\nresult = run_regression(tmp, spec)\nwarnings = [m for lvl, m in cap if lvl == \"WARNING\"]\nmarked = any(\"stale_xml\" in m for m in warnings)\nout = {\n    \"status\": result.get(\"status\"),\n    \"total\": result.get(\"total\"),\n    \"reason_present\": bool(str(result.get(\"reason\") or \"\").strip()),\n    \"stale_xml_marked\": marked,\n    \"ok\": (\n        result.get(\"status\") == \"parse_error\"\n        and bool(str(result.get(\"reason\") or \"\").strip())\n        and marked\n    ),\n}\nprint(json.dumps(out, ensure_ascii=False))\nFENIX_PY",
+        "as": "stale",
+        "timeout": 240,
+        "description": "mtime 回拨 3600s 的 1 例 XML + exit=0，驱动 run_regression"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "stale",
+        "expected": 0,
+        "label": "探针脚本正常退出"
+      },
+      {
+        "type": "json_output",
+        "step": "stale",
+        "path": "status",
+        "expected": "parse_error",
+        "label": "陈旧 XML 不得采信（不得 passed）"
+      },
+      {
+        "type": "json_output",
+        "step": "stale",
+        "path": "stale_xml_marked",
+        "expected": true,
+        "label": "WARNING 留痕含 stale_xml 形态"
+      },
+      {
+        "type": "json_output",
+        "step": "stale",
+        "path": "ok",
+        "expected": true,
+        "label": "R2 新鲜度守卫判定"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "reg-nonzero-exit-fresh-nonzero-exemption",
+    "kind": "cli",
+    "description": "既有豁免不回归：命令写「新鲜 1 例全绿 XML」后 exit=1（runner 收尾崩溃形态），判定仍必须 passed 且结果附 exit_code=1 结构化留痕——R1 fail-closed 守卫不得误伤「XML 新鲜且 total>0 的收尾崩溃」豁免。出处：core/regression.py:1037-1047",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'FENIX_PY'\nimport json, logging, os, sys, tempfile\nfrom pathlib import Path\nsys.path.insert(0, os.getcwd())\ncap = []\nclass _Cap(logging.Handler):\n    def emit(self, record):\n        cap.append((record.levelname, record.getMessage()))\nlogging.getLogger().addHandler(_Cap())\nlogging.getLogger().setLevel(logging.DEBUG)\n\ncmd = (\"python3 -c \\\"import xml.etree.ElementTree as ET, sys; \"\n       \"r=ET.Element('testsuites'); \"\n       \"s=ET.SubElement(r,'testsuite',attrib={'name':'t','tests':'1'}); \"\n       \"ET.SubElement(s,'testcase',attrib={'classname':'c','name':'n','time':'0.1'}); \"\n       \"ET.ElementTree(r).write('junit.xml'); sys.exit(%d)\\\"\")\n\nfrom core.regression import run_regression\nfrom core.verify_contract import RegressionSpec\n\ntmp = Path(tempfile.mkdtemp())\nspec = RegressionSpec(cmd=cmd % 1, output=\"junit.xml\", timeout_seconds=60, long_test_threshold_seconds=5)\nresult = run_regression(tmp, spec)\nout = {\n    \"status\": result.get(\"status\"),\n    \"total\": result.get(\"total\"),\n    \"exit_code\": result.get(\"exit_code\"),\n    \"ok\": (\n        result.get(\"status\") == \"passed\"\n        and result.get(\"total\") == 1\n        and result.get(\"exit_code\") == 1\n    ),\n}\nprint(json.dumps(out, ensure_ascii=False))\nFENIX_PY",
+        "as": "exempt",
+        "timeout": 240,
+        "description": "新鲜 1 例全绿 XML + exit=1（收尾崩溃形态）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "exempt",
+        "expected": 0,
+        "label": "探针脚本正常退出"
+      },
+      {
+        "type": "json_output",
+        "step": "exempt",
+        "path": "status",
+        "expected": "passed",
+        "label": "既有豁免：仍判 passed"
+      },
+      {
+        "type": "json_output",
+        "step": "exempt",
+        "path": "total",
+        "expected": 1,
+        "label": "total=1"
+      },
+      {
+        "type": "json_output",
+        "step": "exempt",
+        "path": "exit_code",
+        "expected": 1,
+        "label": "exit_code=1 结构化留痕"
+      },
+      {
+        "type": "json_output",
+        "step": "exempt",
+        "path": "ok",
+        "expected": true,
+        "label": "豁免语义保持判定"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "reg-normal-pass-unchanged",
+    "kind": "cli",
+    "description": "正常路径不变式：exit=0 且新鲜 1 例全绿 XML → status=passed、total=1、passed=1，判定行为零变化（R1/R2 守卫不得对合法新鲜非空结果误报）。出处：core/regression.py:1012-1036 既有判定分支",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'FENIX_PY'\nimport json, logging, os, sys, tempfile\nfrom pathlib import Path\nsys.path.insert(0, os.getcwd())\ncap = []\nclass _Cap(logging.Handler):\n    def emit(self, record):\n        cap.append((record.levelname, record.getMessage()))\nlogging.getLogger().addHandler(_Cap())\nlogging.getLogger().setLevel(logging.DEBUG)\n\ncmd = (\"python3 -c \\\"import xml.etree.ElementTree as ET, sys; \"\n       \"r=ET.Element('testsuites'); \"\n       \"s=ET.SubElement(r,'testsuite',attrib={'name':'t','tests':'1'}); \"\n       \"ET.SubElement(s,'testcase',attrib={'classname':'c','name':'n','time':'0.1'}); \"\n       \"ET.ElementTree(r).write('junit.xml'); sys.exit(%d)\\\"\")\n\nfrom core.regression import run_regression\nfrom core.verify_contract import RegressionSpec\n\ntmp = Path(tempfile.mkdtemp())\nspec = RegressionSpec(cmd=cmd % 0, output=\"junit.xml\", timeout_seconds=60, long_test_threshold_seconds=5)\nresult = run_regression(tmp, spec)\nout = {\n    \"status\": result.get(\"status\"),\n    \"total\": result.get(\"total\"),\n    \"passed\": result.get(\"passed\"),\n    \"ok\": (\n        result.get(\"status\") == \"passed\"\n        and result.get(\"total\") == 1\n        and result.get(\"passed\") == 1\n    ),\n}\nprint(json.dumps(out, ensure_ascii=False))\nFENIX_PY",
+        "as": "normal",
+        "timeout": 240,
+        "description": "新鲜 1 例全绿 XML + exit=0（正常路径基线）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "normal",
+        "expected": 0,
+        "label": "探针脚本正常退出"
+      },
+      {
+        "type": "json_output",
+        "step": "normal",
+        "path": "status",
+        "expected": "passed",
+        "label": "正常路径仍 passed"
+      },
+      {
+        "type": "json_output",
+        "step": "normal",
+        "path": "total",
+        "expected": 1,
+        "label": "total=1"
+      },
+      {
+        "type": "json_output",
+        "step": "normal",
+        "path": "passed",
+        "expected": 1,
+        "label": "passed=1"
+      },
+      {
+        "type": "json_output",
+        "step": "normal",
+        "path": "ok",
+        "expected": true,
+        "label": "判定行为不变判定"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "targets-poisoned-dual-channel-sanitized",
+    "kind": "cli",
+    "description": "R3 定向 targets 消毒·双通道同源：fix-out 产物行混入 tests/__pycache__/*.pyc、# 前缀项与不存在路径（连同合法 tests/test_real.py），经 _resolve_batch_regression_spec 产出定向 spec 与 targets——cmd 占位符替换与 FENIX_TEST_TARGETS 环境变量导出两条注入通道必须同享消毒后列表：毒化项零残留、合法项保留、定向仍成立，且被过滤项有 WARNING 留痕。出处：core/code_fix.py:4233-4282（:4262 映射调用点）、:2537-2541 cmd 替换、:2570-2599 env 导出、:2426-2502 _map_fix_files_to_tests",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'FENIX_PY'\nimport json, logging, os, sys, tempfile\nfrom pathlib import Path\nsys.path.insert(0, os.getcwd())\nimport core.code_fix as cf\nfrom core.verify_contract import RegressionSpec\n\ncap = []\nclass _Cap(logging.Handler):\n    def emit(self, record):\n        cap.append((record.levelname, record.getMessage()))\nlogging.getLogger().addHandler(_Cap())\nlogging.getLogger().setLevel(logging.DEBUG)\n\ntmp = Path(tempfile.mkdtemp())\n(tmp / \"tests\").mkdir()\n(tmp / \"tests\" / \"test_real.py\").write_text(\"def test_ok():\\n    assert True\\n\", encoding=\"utf-8\")\n(tmp / \"tests\" / \"__pycache__\").mkdir()\n(tmp / \"tests\" / \"__pycache__\" / \"test_poison.cpython-311.pyc\").write_bytes(b\"\\x00junk\")\n(tmp / \".fenix\" / \"code-review\").mkdir(parents=True)\n\nCMD = (\"python3 -m pytest ${FENIX_TEST_TARGETS:-tests/} -q \"\n       \"--junit-xml=.fenix/regression/junit.xml #{test_targets}\")\nspec = RegressionSpec(cmd=CMD, output=\".fenix/regression/junit.xml\", timeout_seconds=600, long_test_threshold_seconds=5)\n\nolog = []\nclass _Fake:\n    def __init__(self):\n        self._logger = logging.getLogger(\"fenixd.code-fix.scenario\")\n    def _targeted_regression_enabled(self):\n        return True\n    def _get_config(self):\n        return {\"targeted_regression\": True}\n    def _log(self, level, msg):\n        olog.append((level, msg))\n\nrows = [\n    {\"item_id\": \"i1\", \"status\": \"fixed\", \"file\": \"tests/test_real.py\"},\n    {\"item_id\": \"i2\", \"status\": \"fixed\", \"file\": \"tests/__pycache__/test_poison.cpython-311.pyc\"},\n    {\"item_id\": \"i3\", \"status\": \"fixed\", \"file\": \"#tests/test_real.py\"},\n    {\"item_id\": \"i4\", \"status\": \"fixed\", \"file\": \"tests/test_ghost_missing.py\"},\n]\nwith (tmp / \".fenix\" / \"code-review\" / \"fix-out-run-1.jsonl\").open(\"w\", encoding=\"utf-8\") as fh:\n    for r in rows:\n        fh.write(json.dumps(r) + \"\\n\")\n\neff, targeted, targets = cf.CodeFixOrchestrator._resolve_batch_regression_spec(_Fake(), spec, tmp, \"run-1\", 1, False)\nenv_value = None\nwith cf._with_test_targets_env(targets):\n    env_value = os.environ.get(\"FENIX_TEST_TARGETS\")\ncmd_text = str(eff.cmd)\n\ndef list_poison(items):\n    return [t for t in items\n            if (\"__pycache__\" in t or t.endswith(\".pyc\") or t.startswith(\"#\")\n                or t == \"tests/test_ghost_missing.py\")]\n\nt_poison = list_poison(targets)\ne_items = env_value.split() if env_value else []\ne_poison = list_poison(e_items)\nwarnings = [m for lvl, m in cap if lvl == \"WARNING\"] + [m for lvl, m in olog if lvl == \"warning\"]\ntrace_frags = (\"__pycache__\", \".pyc\", \"#\", \"消毒\", \"过滤\", \"filtered\", \"sanitiz\")\ntrace = [m for m in warnings if any(f in m for f in trace_frags)]\n\nout = {\n    \"targeted\": targeted,\n    \"targets\": targets,\n    \"env_value\": env_value,\n    \"eff_cmd\": cmd_text,\n    \"targets_poison\": t_poison,\n    \"env_poison\": e_poison,\n    \"legit_kept\": \"tests/test_real.py\" in targets,\n    \"env_legit_kept\": bool(env_value) and \"tests/test_real.py\" in env_value,\n    \"cmd_legit_kept\": \"tests/test_real.py\" in cmd_text,\n    \"cmd_no_placeholder\": \"{test_targets}\" not in cmd_text,\n    \"cmd_no_hash\": \"#\" not in cmd_text,\n    \"filtered_warning_trace\": len(trace) > 0,\n    \"ok\": (\n        targeted is True\n        and t_poison == []\n        and e_poison == []\n        and \"tests/test_real.py\" in targets\n        and \"tests/test_real.py\" in cmd_text\n        and \"{test_targets}\" not in cmd_text\n        and \"#\" not in cmd_text\n        and len(trace) > 0\n    ),\n}\nprint(json.dumps(out, ensure_ascii=False))\nFENIX_PY",
+        "as": "dual",
+        "timeout": 300,
+        "description": "毒化 fix-out 行 → _resolve_batch_regression_spec 双通道产物流"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "dual",
+        "expected": 0,
+        "label": "探针脚本正常退出"
+      },
+      {
+        "type": "json_output",
+        "step": "dual",
+        "path": "targeted",
+        "expected": true,
+        "label": "消毒后定向仍成立"
+      },
+      {
+        "type": "json_output",
+        "step": "dual",
+        "path": "targets_poison",
+        "expected": [],
+        "label": "targets 零毒化项（#前缀/pycache/pyc/不存在路径）"
+      },
+      {
+        "type": "json_output",
+        "step": "dual",
+        "path": "env_poison",
+        "expected": [],
+        "label": "FENIX_TEST_TARGETS 导出值零毒化项"
+      },
+      {
+        "type": "json_output",
+        "step": "dual",
+        "path": "legit_kept",
+        "expected": true,
+        "label": "合法 targets/test_real.py 保留"
+      },
+      {
+        "type": "json_output",
+        "step": "dual",
+        "path": "cmd_legit_kept",
+        "expected": true,
+        "label": "cmd 替换值含合法目标"
+      },
+      {
+        "type": "json_output",
+        "step": "dual",
+        "path": "cmd_no_placeholder",
+        "expected": true,
+        "label": "占位符消费完毕"
+      },
+      {
+        "type": "json_output",
+        "step": "dual",
+        "path": "cmd_no_hash",
+        "expected": true,
+        "label": "cmd 零哨兵 # 残留"
+      },
+      {
+        "type": "json_output",
+        "step": "dual",
+        "path": "filtered_warning_trace",
+        "expected": true,
+        "label": "被过滤项有 WARNING 留痕"
+      },
+      {
+        "type": "json_output",
+        "step": "dual",
+        "path": "ok",
+        "expected": true,
+        "label": "双通道同源消毒判定"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "targets-all-poisoned-falls-back-full",
+    "kind": "cli",
+    "description": "R3 消毒后空集回退全量：fix-out 产物行仅含毒化项（.pyc/#前缀/不存在路径）时，消毒后 targets 空集必须沿用既有 fail-open 回退全量语义（_sanitize_test_targets 以 tests/ 替换占位符）——不以空 targets 起跑、cmd 零毒化残留零哨兵 # 残留。出处：core/code_fix.py:2602-2611 _sanitize_test_targets、:4265 定向判别分支",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'FENIX_PY'\nimport json, logging, os, sys, tempfile\nfrom pathlib import Path\nsys.path.insert(0, os.getcwd())\nimport core.code_fix as cf\nfrom core.verify_contract import RegressionSpec\n\ncap = []\nclass _Cap(logging.Handler):\n    def emit(self, record):\n        cap.append((record.levelname, record.getMessage()))\nlogging.getLogger().addHandler(_Cap())\nlogging.getLogger().setLevel(logging.DEBUG)\n\ntmp = Path(tempfile.mkdtemp())\n(tmp / \"tests\").mkdir()\n(tmp / \"tests\" / \"test_real.py\").write_text(\"def test_ok():\\n    assert True\\n\", encoding=\"utf-8\")\n(tmp / \"tests\" / \"__pycache__\").mkdir()\n(tmp / \"tests\" / \"__pycache__\" / \"test_poison.cpython-311.pyc\").write_bytes(b\"\\x00junk\")\n(tmp / \".fenix\" / \"code-review\").mkdir(parents=True)\n\nCMD = (\"python3 -m pytest ${FENIX_TEST_TARGETS:-tests/} -q \"\n       \"--junit-xml=.fenix/regression/junit.xml #{test_targets}\")\nspec = RegressionSpec(cmd=CMD, output=\".fenix/regression/junit.xml\", timeout_seconds=600, long_test_threshold_seconds=5)\n\nolog = []\nclass _Fake:\n    def __init__(self):\n        self._logger = logging.getLogger(\"fenixd.code-fix.scenario\")\n    def _targeted_regression_enabled(self):\n        return True\n    def _get_config(self):\n        return {\"targeted_regression\": True}\n    def _log(self, level, msg):\n        olog.append((level, msg))\n\nrows = [\n    {\"item_id\": \"i1\", \"status\": \"fixed\", \"file\": \"tests/__pycache__/test_poison.cpython-311.pyc\"},\n    {\"item_id\": \"i2\", \"status\": \"fixed\", \"file\": \"#tests/test_real.py\"},\n    {\"item_id\": \"i3\", \"status\": \"fixed\", \"file\": \"tests/test_ghost_missing.py\"},\n]\nwith (tmp / \".fenix\" / \"code-review\" / \"fix-out-run-1.jsonl\").open(\"w\", encoding=\"utf-8\") as fh:\n    for r in rows:\n        fh.write(json.dumps(r) + \"\\n\")\n\neff, targeted, targets = cf.CodeFixOrchestrator._resolve_batch_regression_spec(_Fake(), spec, tmp, \"run-1\", 1, False)\nenv_value = None\nwith cf._with_test_targets_env(targets):\n    env_value = os.environ.get(\"FENIX_TEST_TARGETS\")\ncmd_text = str(eff.cmd)\n\ncmd_no_poison = (\n    \"__pycache__\" not in cmd_text\n    and \".pyc\" not in cmd_text\n    and \"#tests\" not in cmd_text\n    and \"test_ghost_missing\" not in cmd_text\n)\nfallback_full = (\n    targeted is False\n    and targets == []\n    and \"tests/\" in cmd_text\n    and \"{test_targets}\" not in cmd_text\n    and \"#\" not in cmd_text\n)\nout = {\n    \"targeted\": targeted,\n    \"targets\": targets,\n    \"eff_cmd\": cmd_text,\n    \"fallback_full\": fallback_full,\n    \"cmd_no_poison\": cmd_no_poison,\n    \"ok\": fallback_full and cmd_no_poison,\n}\nprint(json.dumps(out, ensure_ascii=False))\nFENIX_PY",
+        "as": "fallback",
+        "timeout": 300,
+        "description": "全毒化 fix-out 行 → 消毒空集回退全量"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "fallback",
+        "expected": 0,
+        "label": "探针脚本正常退出"
+      },
+      {
+        "type": "json_output",
+        "step": "fallback",
+        "path": "targeted",
+        "expected": false,
+        "label": "不定向（回退全量）"
+      },
+      {
+        "type": "json_output",
+        "step": "fallback",
+        "path": "targets",
+        "expected": [],
+        "label": "targets 空列表（不导出 env）"
+      },
+      {
+        "type": "json_output",
+        "step": "fallback",
+        "path": "fallback_full",
+        "expected": true,
+        "label": "fail-open 回退全量（tests/ 注入、占位符消费）"
+      },
+      {
+        "type": "json_output",
+        "step": "fallback",
+        "path": "cmd_no_poison",
+        "expected": true,
+        "label": "cmd 零毒化残留"
+      },
+      {
+        "type": "json_output",
+        "step": "fallback",
+        "path": "ok",
+        "expected": true,
+        "label": "消毒空集回退判定"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "istestpath-excludes-pycache-pyc",
+    "kind": "cli",
+    "description": "R3 tests/ 前缀判别收口：_is_test_path 对 tests/__pycache__/ 段与 .pyc 文件必须返回 False（现状 :2395 tests/ 前缀支先于一切判别放行 .pyc 即毒化面），对真实测试文件保持 True 不误伤。出处：core/code_fix.py:2388-2402",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'FENIX_PY'\nimport json, os, sys\nsys.path.insert(0, os.getcwd())\nimport core.code_fix as cf\n\nchecks = {\n    \"pyc_under_tests_excluded\": cf._is_test_path(\"tests/__pycache__/test_poison.cpython-311.pyc\") is False,\n    \"plain_pyc_under_tests_excluded\": cf._is_test_path(\"tests/__pycache__/helper.cpython-311.pyc\") is False,\n    \"py_in_pycache_excluded\": cf._is_test_path(\"tests/__pycache__/test_x.py\") is False,\n    \"real_test_kept\": cf._is_test_path(\"tests/test_real.py\") is True,\n    \"conftest_kept\": cf._is_test_path(\"tests/conftest.py\") is True,\n    \"nested_test_kept\": cf._is_test_path(\"tests/sub/test_helper.py\") is True,\n    \"root_test_prefix_kept\": cf._is_test_path(\"test_top.py\") is True,\n}\nout = {\"checks\": checks, \"ok\": all(checks.values())}\nprint(json.dumps(out, ensure_ascii=False))\nFENIX_PY",
+        "as": "istest",
+        "timeout": 240,
+        "description": "_is_test_path 判别七项断言"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "istest",
+        "expected": 0,
+        "label": "探针脚本正常退出"
+      },
+      {
+        "type": "json_output",
+        "step": "istest",
+        "path": "checks.pyc_under_tests_excluded",
+        "expected": true,
+        "label": "tests/__pycache__/*.pyc 判 False"
+      },
+      {
+        "type": "json_output",
+        "step": "istest",
+        "path": "checks.plain_pyc_under_tests_excluded",
+        "expected": true,
+        "label": "tests/__pycache__/ 非 test 名 .pyc 判 False"
+      },
+      {
+        "type": "json_output",
+        "step": "istest",
+        "path": "checks.py_in_pycache_excluded",
+        "expected": true,
+        "label": "__pycache__ 段 .py 判 False"
+      },
+      {
+        "type": "json_output",
+        "step": "istest",
+        "path": "checks.real_test_kept",
+        "expected": true,
+        "label": "tests/test_*.py 仍 True"
+      },
+      {
+        "type": "json_output",
+        "step": "istest",
+        "path": "checks.conftest_kept",
+        "expected": true,
+        "label": "tests/conftest.py 仍 True"
+      },
+      {
+        "type": "json_output",
+        "step": "istest",
+        "path": "checks.nested_test_kept",
+        "expected": true,
+        "label": "嵌套 tests/sub/test_*.py 仍 True"
+      },
+      {
+        "type": "json_output",
+        "step": "istest",
+        "path": "checks.root_test_prefix_kept",
+        "expected": true,
+        "label": "根级 test_*.py 仍 True"
+      },
+      {
+        "type": "json_output",
+        "step": "istest",
+        "path": "ok",
+        "expected": true,
+        "label": "判别收口零误伤判定"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "grep-lookup-excludes-pycache-binary",
+    "kind": "cli",
+    "description": "R3 grep 反查消毒：触碰面映射的产品文件 import/from 反查不得命中 tests/__pycache__/ 下的二进制 .pyc 与任何 __pycache__ 文件，仍命中真实 tests/test_foo.py——grep -rlE 需加 -I 与 --exclude-dir=__pycache__。出处：core/code_fix.py:2479-2501（:2486-2493 grep 调用）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'FENIX_PY'\nimport json, os, sys, tempfile\nfrom pathlib import Path\nsys.path.insert(0, os.getcwd())\nimport core.code_fix as cf\n\nroot = Path(tempfile.mkdtemp())\n(root / \"core\").mkdir()\n(root / \"core\" / \"foo.py\").write_text(\"X = 1\\n\", encoding=\"utf-8\")\n(root / \"tests\").mkdir()\n(root / \"tests\" / \"test_foo.py\").write_text(\"import core.foo\\n\\ndef test_a():\\n    assert core.foo.X == 1\\n\", encoding=\"utf-8\")\n(root / \"tests\" / \"__pycache__\").mkdir()\n(root / \"tests\" / \"__pycache__\" / \"test_junk.cpython-311.pyc\").write_bytes(b\"import core.foo\\x00\\x01binary\")\n(root / \"tests\" / \"__pycache__\" / \"test_junk2.py\").write_text(\"import core.foo\\n\", encoding=\"utf-8\")\n\nmapped = cf._map_fix_files_to_tests([\"core/foo.py\"], root)\npoison = [t for t in mapped if \"__pycache__\" in t or t.endswith(\".pyc\")]\nout = {\n    \"mapped\": mapped,\n    \"poison_hits\": poison,\n    \"real_hit_kept\": \"tests/test_foo.py\" in mapped,\n    \"ok\": (\"tests/test_foo.py\" in mapped and poison == []),\n}\nprint(json.dumps(out, ensure_ascii=False))\nFENIX_PY",
+        "as": "grep",
+        "timeout": 300,
+        "description": "产品文件 import 反查沙盒（含 __pycache__ 毒化夹具）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "grep",
+        "expected": 0,
+        "label": "探针脚本正常退出"
+      },
+      {
+        "type": "json_output",
+        "step": "grep",
+        "path": "poison_hits",
+        "expected": [],
+        "label": "反查零 __pycache__/.pyc 命中"
+      },
+      {
+        "type": "json_output",
+        "step": "grep",
+        "path": "real_hit_kept",
+        "expected": true,
+        "label": "真实 tests/test_foo.py 仍命中"
+      },
+      {
+        "type": "json_output",
+        "step": "grep",
+        "path": "ok",
+        "expected": true,
+        "label": "grep 反查消毒判定"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "sentinel-hash-not-residual",
+    "kind": "cli",
+    "description": "R4 哨兵残留消除：对 .fenix/verify.yaml:126 声明形态 cmd（尾部 #{test_targets} 词首注释哨兵）做占位符替换后，最终执行命令必须零 # 残留（吞掉紧邻 # 或替换值层规范化）、占位符消费完毕、_cmd_has_test_targets 对原 spec 探测仍 True 不受影响、str/list 两态替换点行为不变。出处：core/code_fix.py:2505-2514、:2537-2541（str 替换）、:2544-2563（list 替换）",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'FENIX_PY'\nimport json, os, sys\nsys.path.insert(0, os.getcwd())\nimport core.code_fix as cf\nfrom core.verify_contract import RegressionSpec\n\nCMD = (\"python3 -m pytest ${FENIX_TEST_TARGETS:-tests/} -q \"\n       \"--junit-xml=.fenix/regression/junit.xml #{test_targets}\")\norig = RegressionSpec(cmd=CMD, output=\".fenix/regression/junit.xml\", timeout_seconds=600, long_test_threshold_seconds=5)\nprobe_orig = cf._cmd_has_test_targets(orig)\neff = cf._apply_test_targets(orig, [\"tests/test_real.py\", \"tests/sub/test_b.py\"])\ncmd_text = str(eff.cmd)\nprobe_eff = cf._cmd_has_test_targets(eff)\norig_untouched = str(orig.cmd) == CMD\n\nlist_cmd = [\"python3\", \"-m\", \"pytest\", \"{test_targets}\", \"-q\", \"--junit-xml=out.xml\"]\nspec2 = RegressionSpec(cmd=list_cmd, output=\"out.xml\", timeout_seconds=600, long_test_threshold_seconds=5)\neff2 = cf._apply_test_targets(spec2, [\"tests/test_a.py\"])\nlist2 = [str(x) for x in eff2.cmd]\nlist_replaced = list2 == [\"python3\", \"-m\", \"pytest\", \"tests/test_a.py\", \"-q\", \"--junit-xml=out.xml\"]\n\nout = {\n    \"probe_orig\": probe_orig,\n    \"probe_eff\": probe_eff,\n    \"orig_untouched\": orig_untouched,\n    \"str_cmd\": cmd_text,\n    \"targets_in_cmd\": (\"tests/test_real.py\" in cmd_text and \"tests/sub/test_b.py\" in cmd_text),\n    \"no_placeholder\": \"{test_targets}\" not in cmd_text,\n    \"no_hash\": \"#\" not in cmd_text,\n    \"list_cmd\": list2,\n    \"list_replaced\": list_replaced,\n    \"list_no_hash\": all(\"#\" not in x for x in list2),\n    \"ok\": (\n        probe_orig is True\n        and probe_eff is False\n        and orig_untouched\n        and \"tests/test_real.py\" in cmd_text\n        and \"tests/sub/test_b.py\" in cmd_text\n        and \"{test_targets}\" not in cmd_text\n        and \"#\" not in cmd_text\n        and list_replaced\n        and all(\"#\" not in x for x in list2)\n    ),\n}\nprint(json.dumps(out, ensure_ascii=False))\nFENIX_PY",
+        "as": "sentinel",
+        "timeout": 240,
+        "description": "verify.yaml 形态 cmd 的占位符替换 + list 形态替换点"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "sentinel",
+        "expected": 0,
+        "label": "探针脚本正常退出"
+      },
+      {
+        "type": "json_output",
+        "step": "sentinel",
+        "path": "probe_orig",
+        "expected": true,
+        "label": "原 spec 探测仍 True（探测不受影响）"
+      },
+      {
+        "type": "json_output",
+        "step": "sentinel",
+        "path": "probe_eff",
+        "expected": false,
+        "label": "替换后 spec 无占位符声明"
+      },
+      {
+        "type": "json_output",
+        "step": "sentinel",
+        "path": "orig_untouched",
+        "expected": true,
+        "label": "原 spec 不可变（副本语义）"
+      },
+      {
+        "type": "json_output",
+        "step": "sentinel",
+        "path": "targets_in_cmd",
+        "expected": true,
+        "label": "str 替换值含两个目标"
+      },
+      {
+        "type": "json_output",
+        "step": "sentinel",
+        "path": "no_placeholder",
+        "expected": true,
+        "label": "占位符消费完毕"
+      },
+      {
+        "type": "json_output",
+        "step": "sentinel",
+        "path": "no_hash",
+        "expected": true,
+        "label": "最终命令零 # 残留"
+      },
+      {
+        "type": "json_output",
+        "step": "sentinel",
+        "path": "list_replaced",
+        "expected": true,
+        "label": "list 形态元素级展开不变"
+      },
+      {
+        "type": "json_output",
+        "step": "sentinel",
+        "path": "ok",
+        "expected": true,
+        "label": "哨兵残留消除判定"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "legit-targets-behavior-unchanged",
+    "kind": "cli",
+    "description": "行为约束·合法 targets 不变式：合法 targets 列表替换后 cmd 含两个目标且占位符消费完毕、原 spec 不可变（dataclasses.replace 副本语义）、FENIX_TEST_TARGETS 导出值与 cmd 替换值同源一致、空 targets 时 spec 原样返回（零副本）。出处：core/code_fix.py:2517-2567、:2570-2599",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 - <<'FENIX_PY'\nimport json, os, sys\nsys.path.insert(0, os.getcwd())\nimport core.code_fix as cf\nfrom core.verify_contract import RegressionSpec\n\nCMD = (\"python3 -m pytest ${FENIX_TEST_TARGETS:-tests/} -q \"\n       \"--junit-xml=.fenix/regression/junit.xml #{test_targets}\")\norig = RegressionSpec(cmd=CMD, output=\".fenix/regression/junit.xml\", timeout_seconds=600, long_test_threshold_seconds=5)\neff = cf._apply_test_targets(orig, [\"tests/test_a.py\", \"tests/test_b.py\"])\ncmd_text = str(eff.cmd)\nenv_value = None\nwith cf._with_test_targets_env([\"tests/test_a.py\", \"tests/test_b.py\"]):\n    env_value = os.environ.get(\"FENIX_TEST_TARGETS\")\neff_empty = cf._apply_test_targets(orig, [])\n\nout = {\n    \"cmd\": cmd_text,\n    \"targets_in_cmd\": (\"tests/test_a.py\" in cmd_text and \"tests/test_b.py\" in cmd_text),\n    \"no_placeholder\": \"{test_targets}\" not in cmd_text,\n    \"orig_untouched\": str(orig.cmd) == CMD,\n    \"env_exact\": env_value == \"tests/test_a.py tests/test_b.py\",\n    \"empty_targets_noop\": str(eff_empty.cmd) == CMD,\n    \"ok\": (\n        \"tests/test_a.py\" in cmd_text\n        and \"tests/test_b.py\" in cmd_text\n        and \"{test_targets}\" not in cmd_text\n        and str(orig.cmd) == CMD\n        and env_value == \"tests/test_a.py tests/test_b.py\"\n        and str(eff_empty.cmd) == CMD\n    ),\n}\nprint(json.dumps(out, ensure_ascii=False))\nFENIX_PY",
+        "as": "legit",
+        "timeout": 240,
+        "description": "合法 targets 替换 + env 同源导出 + 空 targets no-op"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "legit",
+        "expected": 0,
+        "label": "探针脚本正常退出"
+      },
+      {
+        "type": "json_output",
+        "step": "legit",
+        "path": "targets_in_cmd",
+        "expected": true,
+        "label": "cmd 含两个合法目标"
+      },
+      {
+        "type": "json_output",
+        "step": "legit",
+        "path": "no_placeholder",
+        "expected": true,
+        "label": "占位符消费完毕"
+      },
+      {
+        "type": "json_output",
+        "step": "legit",
+        "path": "orig_untouched",
+        "expected": true,
+        "label": "原 spec 不可变"
+      },
+      {
+        "type": "json_output",
+        "step": "legit",
+        "path": "env_exact",
+        "expected": true,
+        "label": "env 导出值与替换值同源一致"
+      },
+      {
+        "type": "json_output",
+        "step": "legit",
+        "path": "empty_targets_noop",
+        "expected": true,
+        "label": "空 targets 原样返回"
+      },
+      {
+        "type": "json_output",
+        "step": "legit",
+        "path": "ok",
+        "expected": true,
+        "label": "合法 targets 行为不变判定"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "contract-tests-regression-execution-green",
+    "kind": "cli",
+    "description": "任务 3.1 契约测试套件通过：pytest tests/test_regression_execution.py 全绿——含新增「exit≠0＋total=0 不得 passed」（usage error exit=4 形态）与「mtime 早于 started_at 的陈旧 XML 不得采信」契约用例，且「XML 新鲜且 total>0 的非零退出仍 passed」既有豁免用例零回归",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_regression_execution.py -v --tb=short",
+        "as": "pytest-reg",
+        "timeout": 600,
+        "description": "跑回归判定契约测试套件"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "pytest-reg",
+        "expected": 0,
+        "label": "套件全绿"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest-reg",
+        "expected": " passed",
+        "label": "存在通过用例（含新增契约用例）"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  },
+  {
+    "id": "contract-tests-codefix-affinity-green",
+    "kind": "cli",
+    "description": "任务 3.2 契约测试套件通过：pytest tests/test_code_fix_affinity_batching.py 全绿——含消毒用例（# 前缀/__pycache__/.pyc/不存在路径被过滤且留痕、env 导出值与 cmd 替换同源消毒、合法 targets 判定行为不变），既有用例零回归",
+    "depends_on": [],
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_code_fix_affinity_batching.py -v --tb=short",
+        "as": "pytest-aff",
+        "timeout": 600,
+        "description": "跑 targets 消毒契约测试套件"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "pytest-aff",
+        "expected": 0,
+        "label": "套件全绿"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest-aff",
+        "expected": " passed",
+        "label": "存在通过用例（含新增消毒用例）"
+      }
+    ],
+    "contract_version": 2,
+    "schema_version": 1
+  }
+]

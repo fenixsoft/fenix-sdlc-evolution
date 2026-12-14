@@ -1,0 +1,58 @@
+{
+  "spec": "dsh-primary-acceptance-switch",
+  "group": "A",
+  "patient": "517c92e113fa8fa8367013711ee48e5befe61d08",
+  "expected_pass": [
+    "dsh-acceptance-fixture-mode",
+    "dsh-acceptance-smoke-multilane",
+    "dsh-acceptance-accept-nocred",
+    "dsh-regression-existing-lanes",
+    "dsh-default-harness-unchanged",
+    "dsh-runbook-sections",
+    "dsh-runbook-report-template",
+    "dsh-todo-signal-entry",
+    "dsh-runbook-help-docs-api",
+    "dsh-runbook-help-doc-api",
+    "dsh-runbook-help-page",
+    "dsh-acceptance-unit-tests"
+  ],
+  "valid_ids": [
+    "dsh-acceptance-fixture-mode",
+    "dsh-acceptance-smoke-multilane",
+    "dsh-acceptance-accept-nocred",
+    "dsh-acceptance-unit-tests",
+    "dsh-regression-existing-lanes",
+    "dsh-default-harness-unchanged",
+    "dsh-runbook-sections",
+    "dsh-runbook-report-template",
+    "dsh-todo-signal-entry",
+    "dsh-runbook-help-docs-api",
+    "dsh-runbook-help-doc-api",
+    "dsh-runbook-help-page"
+  ],
+  "inferred_all_pass": false,
+  "ruler_valid": true,
+  "final_report_status_by_id": {
+    "dsh-acceptance-fixture-mode": "pass",
+    "dsh-acceptance-smoke-multilane": "pass",
+    "dsh-acceptance-accept-nocred": "pass",
+    "dsh-regression-existing-lanes": "pass",
+    "dsh-default-harness-unchanged": "pass",
+    "dsh-runbook-sections": "pass",
+    "dsh-runbook-report-template": "pass",
+    "dsh-todo-signal-entry": "pass",
+    "dsh-runbook-help-docs-api": "pass",
+    "dsh-runbook-help-doc-api": "pass",
+    "dsh-runbook-help-page": "pass",
+    "dsh-acceptance-unit-tests": "pass"
+  },
+  "final_report_mtime": "2026-10-13T23:40:59",
+  "archived_md_conclusion": "pass",
+  "validation_errors": [],
+  "normalization_notes": [],
+  "source": {
+    "progress_dir": "/root/fenixd/.fenix/verify-progress/dsh-primary-acceptance-switch",
+    "test_scenarios_sha256": "eaf3b141dd4c1912882907eb91f9a097acad1e8d173a9c436bc0176d7a8b0849"
+  },
+  "frozen_at": "2026-12-14T07:02:05Z"
+}

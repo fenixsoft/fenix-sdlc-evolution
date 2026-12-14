@@ -1,0 +1,61 @@
+{
+  "spec": "evo-add-regression-empty-result-failclosed",
+  "group": "S",
+  "patient": "d7b484b6ba85915e5ddddb05c6d65b72804b7fe9",
+  "expected_pass": [
+    "reg-exit4-zero-total-failclosed",
+    "reg-exit5-zero-total-failclosed",
+    "reg-stale-xml-failclosed",
+    "reg-nonzero-exit-fresh-nonzero-exemption",
+    "reg-normal-pass-unchanged",
+    "targets-poisoned-dual-channel-sanitized",
+    "targets-all-poisoned-falls-back-full",
+    "istestpath-excludes-pycache-pyc",
+    "grep-lookup-excludes-pycache-binary",
+    "sentinel-hash-not-residual",
+    "legit-targets-behavior-unchanged",
+    "contract-tests-regression-execution-green",
+    "contract-tests-codefix-affinity-green"
+  ],
+  "valid_ids": [
+    "reg-exit4-zero-total-failclosed",
+    "reg-exit5-zero-total-failclosed",
+    "reg-stale-xml-failclosed",
+    "reg-nonzero-exit-fresh-nonzero-exemption",
+    "reg-normal-pass-unchanged",
+    "targets-poisoned-dual-channel-sanitized",
+    "targets-all-poisoned-falls-back-full",
+    "istestpath-excludes-pycache-pyc",
+    "grep-lookup-excludes-pycache-binary",
+    "sentinel-hash-not-residual",
+    "legit-targets-behavior-unchanged",
+    "contract-tests-regression-execution-green",
+    "contract-tests-codefix-affinity-green"
+  ],
+  "inferred_all_pass": false,
+  "ruler_valid": true,
+  "final_report_status_by_id": {
+    "reg-exit4-zero-total-failclosed": "pass",
+    "reg-exit5-zero-total-failclosed": "pass",
+    "reg-stale-xml-failclosed": "pass",
+    "reg-nonzero-exit-fresh-nonzero-exemption": "pass",
+    "reg-normal-pass-unchanged": "pass",
+    "targets-poisoned-dual-channel-sanitized": "pass",
+    "targets-all-poisoned-falls-back-full": "pass",
+    "istestpath-excludes-pycache-pyc": "pass",
+    "grep-lookup-excludes-pycache-binary": "pass",
+    "sentinel-hash-not-residual": "pass",
+    "legit-targets-behavior-unchanged": "pass",
+    "contract-tests-regression-execution-green": "pass",
+    "contract-tests-codefix-affinity-green": "pass"
+  },
+  "final_report_mtime": "2026-10-30T19:10:40",
+  "archived_md_conclusion": "pass",
+  "validation_errors": [],
+  "normalization_notes": [],
+  "source": {
+    "progress_dir": "/root/fenixd/.fenix/verify-progress/evo-add-regression-empty-result-failclosed",
+    "test_scenarios_sha256": "0b3126c2023173ecb18a49b439350a94c14ec69f9de1da88d042367f889235f2"
+  },
+  "frozen_at": "2026-12-14T07:02:05Z"
+}

@@ -1,0 +1,743 @@
+[
+  {
+    "id": "anchor-check-clean-tree-zero",
+    "kind": "cli",
+    "description": "全树锚点存活零报告：对验证树真实 spec/knowledge 跑 check_anchor_references 与 validate_knowledge 双零（范例锚点页即自证），且三个高频消费范例页（unified-page-title-bar/spec-doc-view/activities-page）均含「## 代码锚点」段（spec/changes/add-knowledge-anchor-lint-and-prune 4.1-4.2）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -",
+        "stdin": "\nimport json, pathlib\nfrom core.knowledge import check_anchor_references, validate_knowledge\nanchors = check_anchor_references(\".\")\nviol = validate_knowledge(\".\")\nr = {\"anchor_count\": len(anchors), \"violation_count\": len(viol)}\npages = {\n    \"title_bar\": \"spec/knowledge/domains/dashboard-frontend/unified-page-title-bar.md\",\n    \"spec_doc\": \"spec/knowledge/domains/dashboard-frontend/spec-doc-view.md\",\n    \"activities\": \"spec/knowledge/domains/dashboard-frontend/activities-page.md\",\n}\nfor k, p in pages.items():\n    r[k + \"_has_anchor\"] = \"## 代码锚点\" in pathlib.Path(p).read_text(encoding=\"utf-8\")\nprint(json.dumps(r, ensure_ascii=False))\n",
+        "as": "probe-clean",
+        "description": "anchor-check-clean-tree-zero"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "probe-clean",
+        "path": "anchor_count",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "probe-clean",
+        "path": "violation_count",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "probe-clean",
+        "path": "title_bar_has_anchor",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-clean",
+        "path": "spec_doc_has_anchor",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-clean",
+        "path": "activities_has_anchor",
+        "expected": true
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "anchor-scope-semantics",
+    "kind": "cli",
+    "description": "锚点检查扫描面语义：临时知识树夹具验证——段内悬空路径报「锚点悬空」、规则段/溯源段路径不扫、spec/archive 与 _inbox 与 node_modules 前缀豁免、_domain.md 域导航页不在扫描面、路径:行号形态报「行号必腐」格式违规（core/knowledge.py check_anchor_references）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -",
+        "stdin": "\nimport json, pathlib, tempfile\nfrom core.knowledge import check_anchor_references\nroot = pathlib.Path(tempfile.mkdtemp(prefix=\"verify-anchor-scope-\"))\n(root / \"spec/archive/2026-01-01-demo\").mkdir(parents=True)\n(root / \"spec/knowledge/domains/dom-a\").mkdir(parents=True)\n(root / \"core\").mkdir()\npage = root / \"spec/knowledge/domains/dom-a/demo.md\"\nPAGE = \"\"\"# 示例能力\n\n<!-- knowledge: capability=demo-cap rev=1\n     sources=spec/archive/2026-01-01-demo -->\n\n示例能力一句话。\n\n## 规则\n\n- 示例规则提及 core/rules-ghost.py 不算锚点段路径。\n\n## 代码锚点\n\n- 主实现：`core/demo.py`\n- 单源符号：`core/demo.py:run_demo`\n- 历史出处：`spec/archive/1999-01-01-gone/proposal.md`\n- 候选区：`spec/knowledge/_inbox/gone.md`\n- 第三方：`node_modules/pkg/index.js`\n\n## 溯源\n\n- 2026-01-01 demo — 新建本页\n\"\"\"\npage.write_text(PAGE, encoding=\"utf-8\")\n(root / \"core/demo.py\").write_text(\"def run_demo(): ...\\n\", encoding=\"utf-8\")\nr = {}\nr[\"clean_zero\"] = len(check_anchor_references(root)) == 0\n(root / \"core/demo.py\").unlink()\nf = check_anchor_references(root)\nr[\"dangling_count\"] = len(f)\nr[\"dangling_has_page\"] = any(\"spec/knowledge/domains/dom-a/demo.md\" in x for x in f)\nr[\"dangling_has_path\"] = any(\"锚点悬空: core/demo.py\" in x for x in f)\npage.write_text(PAGE.replace(\"- 主实现：`core/demo.py`\", \"- 主实现：`core/missing.py:12`\"), encoding=\"utf-8\")\nf2 = check_anchor_references(root)\nr[\"lineno_violation\"] = any(\"行号必腐\" in x and \"core/missing.py:12\" in x for x in f2)\n(root / \"spec/knowledge/domains/dom-a/_domain.md\").write_text(\"# 域\\n\\n## 代码锚点\\n\\n- 主实现：`core/ghost-nav.md`\\n\", encoding=\"utf-8\")\nr[\"nav_excluded\"] = all(\"ghost-nav\" not in x for x in check_anchor_references(root))\nprint(json.dumps(r, ensure_ascii=False))\n",
+        "as": "probe-scope",
+        "description": "anchor-scope-semantics"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "probe-scope",
+        "path": "clean_zero",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-scope",
+        "path": "dangling_count",
+        "expected": 1
+      },
+      {
+        "type": "json_output",
+        "step": "probe-scope",
+        "path": "dangling_has_page",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-scope",
+        "path": "dangling_has_path",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-scope",
+        "path": "lineno_violation",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-scope",
+        "path": "nav_excluded",
+        "expected": true
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "anchor-not-in-fold-hard-gate",
+    "kind": "cli",
+    "description": "锚点检查不并入折叠硬门（design D2）：同夹具树上存在悬空锚点时 validate_knowledge 仍零违规——一处陈旧锚点不得阻塞全树折叠校验",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -",
+        "stdin": "\nimport json, pathlib, tempfile\nfrom core.knowledge import check_anchor_references, validate_knowledge\nroot = pathlib.Path(tempfile.mkdtemp(prefix=\"verify-anchor-gate-\"))\n(root / \"spec/archive/2026-01-01-demo\").mkdir(parents=True)\n(root / \"spec/knowledge/domains/dom-a\").mkdir(parents=True)\nPAGE = \"\"\"# 示例能力\n\n<!-- knowledge: capability=demo-cap rev=1\n     sources=spec/archive/2026-01-01-demo -->\n\n示例能力一句话。\n\n## 规则\n\n- 示例规则。\n\n## 代码锚点\n\n- 主实现：`core/demo.py`\n- 守卫测试：`tests/test_demo.py`\n\n## 溯源\n\n- 2026-01-01 demo — 新建本页\n\"\"\"\n(root / \"core\").mkdir()\n(root / \"core/demo.py\").write_text(\"def run_demo(): ...\\n\", encoding=\"utf-8\")\n(root / \"spec/knowledge/domains/dom-a/demo.md\").write_text(PAGE, encoding=\"utf-8\")\nd = len(check_anchor_references(root))\nv = len(validate_knowledge(root))\nprint(json.dumps({\"dangling_count\": d, \"hard_gate_violations\": v,\n                  \"independent\": d > 0 and v == 0}, ensure_ascii=False))\n",
+        "as": "probe-gate",
+        "description": "anchor-not-in-fold-hard-gate"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "probe-gate",
+        "path": "dangling_count",
+        "expected": 1
+      },
+      {
+        "type": "json_output",
+        "step": "probe-gate",
+        "path": "hard_gate_violations",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "probe-gate",
+        "path": "independent",
+        "expected": true
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "adr-retired-validation-matrix",
+    "kind": "cli",
+    "description": "ADR retired 词汇校验矩阵：retired+日期注记行合规放行；缺 Retired: 注记行报违规；注记行无 YYYY-MM-DD 日期锚报违规；accepted 无注记行照旧零违规；合法 superseded 照旧放行、缺 Superseded by 行照旧报违规——既有二值行为零回归（core/knowledge.py _ADR_STATUS_RE/_RETIRED_NOTE_RE）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -",
+        "stdin": "\nimport json, pathlib, tempfile\nfrom core.knowledge import validate_knowledge\nGOOD = \"\"\"# ADR-001：x\n\ndate: 2026-11-08\n{header}\n\n## Context\n\n{body}\n\n## Decision\n\n{body}\n\n## Consequences\n\n{body}\n\"\"\"\ndef mk():\n    root = pathlib.Path(tempfile.mkdtemp(prefix=\"verify-adr-matrix-\"))\n    (root / \"spec/archive/2026-01-01-demo\").mkdir(parents=True)\n    (root / \"spec/knowledge/adr\").mkdir(parents=True)\n    return root\ndef w(root, rel, text):\n    p = root / rel\n    p.parent.mkdir(parents=True, exist_ok=True)\n    p.write_text(text, encoding=\"utf-8\")\n    return p\nr = {}\nroot = mk()\nw(root, \"spec/knowledge/adr/ADR-001-x.md\", GOOD.format(header=\"status: retired\\nRetired: 2026-11-08 主体退役\", body=\"原始正文\"))\nw(root, \"spec/knowledge/adr/index.md\", \"- [ADR-001](ADR-001-x.md) — retired\\n\")\nr[\"retired_compliant_zero\"] = len(validate_knowledge(root)) == 0\nw(root, \"spec/knowledge/adr/ADR-002-y.md\", GOOD.format(header=\"status: retired\", body=\"原始正文\"))\nw(root, \"spec/knowledge/adr/index.md\", \"- [ADR-001](ADR-001-x.md) — retired\\n- [ADR-002](ADR-002-y.md) — retired\\n\")\nv = validate_knowledge(root)\nr[\"missing_note_msg\"] = any(\"retired 条目缺 Retired: 注记行\" in x for x in v)\nw(root, \"spec/knowledge/adr/ADR-003-z.md\", GOOD.format(header=\"status: retired\\nRetired: 主体已退役\", body=\"原始正文\"))\nw(root, \"spec/knowledge/adr/index.md\", \"- [ADR-001](ADR-001-x.md) — retired\\n- [ADR-002](ADR-002-y.md) — retired\\n- [ADR-003](ADR-003-z.md) — retired\\n\")\nv = validate_knowledge(root)\nr[\"undated_note_violation\"] = any(\"ADR-003\" in x and \"Retired:\" in x for x in v)\nroot2 = mk()\nw(root2, \"spec/knowledge/adr/ADR-001-x.md\", GOOD.format(header=\"status: accepted\", body=\"原始正文\"))\nw(root2, \"spec/knowledge/adr/index.md\", \"- [ADR-001](ADR-001-x.md) — accepted\\n\")\nr[\"accepted_unchanged_zero\"] = len(validate_knowledge(root2)) == 0\nw(root2, \"spec/knowledge/adr/ADR-002-y.md\", GOOD.format(header=\"status: superseded\\nSuperseded by: ADR-001(新)\", body=\"原始正文\"))\nw(root2, \"spec/knowledge/adr/ADR-003-z.md\", GOOD.format(header=\"status: accepted\", body=\"原始正文\"))\nw(root2, \"spec/knowledge/adr/index.md\", \"- [ADR-001](ADR-001-x.md) — accepted\\n- [ADR-002](ADR-002-y.md) — superseded\\n- [ADR-003](ADR-003-z.md) — accepted\\n\")\nr[\"superseded_valid_zero\"] = len(validate_knowledge(root2)) == 0\nw(root2, \"spec/knowledge/adr/ADR-004-w.md\", GOOD.format(header=\"status: superseded\", body=\"原始正文\"))\nw(root2, \"spec/knowledge/adr/index.md\", \"- [ADR-001](ADR-001-x.md) — accepted\\n- [ADR-002](ADR-002-y.md) — superseded\\n- [ADR-003](ADR-003-z.md) — accepted\\n- [ADR-004](ADR-004-w.md) — superseded\\n\")\nv = validate_knowledge(root2)\nr[\"superseded_missing_msg\"] = any(\"superseded 条目缺 Superseded by 行\" in x for x in v)\nprint(json.dumps(r, ensure_ascii=False))\n",
+        "as": "probe-adr",
+        "description": "adr-retired-validation-matrix"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "probe-adr",
+        "path": "retired_compliant_zero",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-adr",
+        "path": "missing_note_msg",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-adr",
+        "path": "undated_note_violation",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-adr",
+        "path": "accepted_unchanged_zero",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-adr",
+        "path": "superseded_valid_zero",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-adr",
+        "path": "superseded_missing_msg",
+        "expected": true
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "adr-retired-immutability-git",
+    "kind": "cli",
+    "description": "retired 三段正文不可变比对与 superseded 同口径：git 夹具 ADR 提交后，头部补 Retired: 注记行不触发改写违规；改写三段正文报「三段正文被改写」（tests/test_knowledge_anchor_check.py 场景 5 同款）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -",
+        "stdin": "\nimport json, os, pathlib, subprocess, tempfile\nfrom core.knowledge import validate_knowledge\nGIT_ENV = {**os.environ, \"GIT_CONFIG_GLOBAL\": \"/dev/null\", \"GIT_CONFIG_SYSTEM\": \"/dev/null\"}\nGOOD = \"\"\"# ADR-001：x\n\ndate: 2026-11-08\n{header}\n\n## Context\n\n{body}\n\n## Decision\n\n{body}\n\n## Consequences\n\n{body}\n\"\"\"\nroot = pathlib.Path(tempfile.mkdtemp(prefix=\"verify-adr-git-\"))\n(root / \"spec/archive/2026-01-01-demo\").mkdir(parents=True)\n(root / \"spec/knowledge/adr\").mkdir(parents=True)\nidx = root / \"spec/knowledge/adr/index.md\"\nidx.write_text(\"- [ADR-001](ADR-001-x.md) — retired\\n\", encoding=\"utf-8\")\np = root / \"spec/knowledge/adr/ADR-001-x.md\"\np.write_text(GOOD.format(header=\"status: retired\", body=\"原始正文\"), encoding=\"utf-8\")\ndef g(*a):\n    return subprocess.run([\"git\", \"-C\", str(root), *a], env=GIT_ENV,\n                          capture_output=True, text=True, timeout=60)\nfor args in ((\"init\", \"-q\"), (\"config\", \"user.name\", \"t\"), (\"config\", \"user.email\", \"t@t\"),\n             (\"add\", \"--\", \".\"), (\"commit\", \"-q\", \"-m\", \"init\")):\n    assert g(*args).returncode == 0\nr = {}\np.write_text(GOOD.format(header=\"status: retired\\nRetired: 2026-11-08 主体退役\", body=\"原始正文\"), encoding=\"utf-8\")\nr[\"header_note_zero\"] = len(validate_knowledge(root)) == 0\np.write_text(GOOD.format(header=\"status: retired\\nRetired: 2026-11-08 主体退役\", body=\"被改写的正文\"), encoding=\"utf-8\")\nv = validate_knowledge(root)\nr[\"body_rewrite_flagged\"] = any(\"三段正文被改写\" in x for x in v)\nprint(json.dumps(r, ensure_ascii=False))\n",
+        "as": "probe-adr-git",
+        "description": "adr-retired-immutability-git"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "probe-adr-git",
+        "path": "header_note_zero",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-adr-git",
+        "path": "body_rewrite_flagged",
+        "expected": true
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "audit-lesion-six-pending-manual",
+    "kind": "cli",
+    "description": "体检病灶⑥接线：临时知识树夹具（悬空锚点页）直接跑 run_audit——悬空计入 counts.pending_manual、体检报告落「病灶⑥」独立节并列明「锚点悬空: core/demo.py」、悬空锚点行不被机械自删（core/knowledge_audit.py 消费 check_anchor_references）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -",
+        "stdin": "\nimport json, pathlib, tempfile\nfrom core.knowledge_audit import run_audit\nfrom core.knowledge import check_anchor_references\nroot = pathlib.Path(tempfile.mkdtemp(prefix=\"verify-audit-l6-\"))\n(root / \"spec/archive/2026-01-01-demo\").mkdir(parents=True)\n(root / \"spec/knowledge/domains/dom-a\").mkdir(parents=True)\npage = root / \"spec/knowledge/domains/dom-a/demo.md\"\nPAGE = \"\"\"# 示例能力\n\n<!-- knowledge: capability=demo-cap rev=1\n     sources=spec/archive/2026-01-01-demo -->\n\n示例能力一句话。\n\n## 规则\n\n- 示例规则。\n\n## 代码锚点\n\n- 主实现：`core/demo.py`\n- 守卫测试：`tests/test_demo.py`\n\n## 溯源\n\n- 2026-01-01 demo — 新建本页\n\"\"\"\npage.write_text(PAGE, encoding=\"utf-8\")\nclass _NullLogger:\n    def info(self, *a, **k):\n        pass\n    def warning(self, *a, **k):\n        pass\n    def error(self, *a, **k):\n        pass\nresult = run_audit(root, logger=_NullLogger(), spawn=lambda p, r: \"ok\")\nreport = (root / \".fenix\" / \"knowledge_audit_report.md\").read_text(encoding=\"utf-8\")\nr = {}\nr[\"triggered\"] = result.get(\"triggered\")\nr[\"ok\"] = result.get(\"ok\")\nr[\"pending_manual\"] = result.get(\"counts\", {}).get(\"pending_manual\")\nr[\"report_has_lesion6\"] = \"病灶⑥\" in report\nr[\"report_has_dangling\"] = \"锚点悬空: core/demo.py\" in report\nr[\"anchor_line_still_on_page\"] = \"core/demo.py\" in page.read_text(encoding=\"utf-8\")\nr[\"direct_check_count\"] = len(check_anchor_references(root))\nprint(json.dumps(r, ensure_ascii=False))\n",
+        "as": "probe-audit",
+        "description": "audit-lesion-six-pending-manual"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "probe-audit",
+        "path": "triggered",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-audit",
+        "path": "pending_manual",
+        "expected": 2
+      },
+      {
+        "type": "json_output",
+        "step": "probe-audit",
+        "path": "report_has_lesion6",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-audit",
+        "path": "report_has_dangling",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-audit",
+        "path": "anchor_line_still_on_page",
+        "expected": true
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "retirement-content-pruned-state",
+    "kind": "cli",
+    "description": "存量清理落盘状态：五个 amis 壳退役页已删除、runbook 页在盘、dashboard-platform 域表五行移除且表尾退役注记行在位、域页「症状速查」段在位、index.md 计数 dashboard-platform=20 与 knowledge-atlas=14、adr/index.md 五条 ADR 翻 retired 且 ADR-037 保持 accepted、log.md 登记退役批（spec/changes 3.1-3.4）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -",
+        "as": "probe-content",
+        "stdin": "\nimport json, pathlib, re\nr = {}\ndp = pathlib.Path(\"spec/knowledge/domains/dashboard-platform\")\nnames = [\"v2-shell-router\", \"v2-data-adapters\", \"v2-sdk-vendor\", \"v2-sse-bridge\", \"v2-legacy-coexist\"]\nr[\"deleted_absent\"] = all(not (dp / (n + \".md\")).exists() for n in names)\nrunbook = pathlib.Path(\"spec/knowledge/domains/knowledge-atlas/knowledge-retirement-runbook.md\")\nr[\"runbook_exists\"] = runbook.is_file()\ndom = (dp / \"_domain.md\").read_text(encoding=\"utf-8\")\nnote_lines = [ln for ln in dom.splitlines() if ln.lstrip().startswith(\"> 退役：\")]\nr[\"domain_retire_note_present\"] = len(note_lines) >= 1\nr[\"domain_note_has_spec_ptr\"] = any(\"add-knowledge-anchor-lint-and-prune\" in ln for ln in note_lines)\ntable_text = \"\\n\".join(ln for ln in dom.splitlines() if ln.lstrip().startswith(\"|\"))\nr[\"domain_table_no_v2_rows\"] = all(n not in table_text for n in names)\nr[\"domain_has_symptom_quickref\"] = \"## 症状速查\" in dom\nidx = pathlib.Path(\"spec/knowledge/index.md\").read_text(encoding=\"utf-8\")\ndef count_of(rowkey):\n    m = re.search(r\"\\|\\s*\\[\" + rowkey + r\"\\]\\([^)]*\\)\\s*\\|[^|]*\\|\\s*(\\d+)\\s*\\|\", idx)\n    return int(m.group(1)) if m else -1\nr[\"idx_dashboard_platform_count\"] = count_of(\"dashboard-platform\")\nr[\"idx_knowledge_atlas_count\"] = count_of(\"knowledge-atlas\")\nadridx = pathlib.Path(\"spec/knowledge/adr/index.md\").read_text(encoding=\"utf-8\")\nrows = {}\nfor ln in adridx.splitlines():\n    m = re.match(r\"\\|\\s*\\[(ADR-\\d+)\\]\", ln)\n    if m:\n        rows[m.group(1)] = ln\nretired_ok = True\nfor num in (\"ADR-033\", \"ADR-038\", \"ADR-039\", \"ADR-327\", \"ADR-328\"):\n    ln = rows.get(num, \"\")\n    if not (\"[\" + num + \"]\") in ln or not re.search(r\"\\|\\s*retired\\s*\\|\", ln):\n        retired_ok = False\nr[\"adrindex_five_retired\"] = retired_ok\nr[\"adrindex_037_accepted\"] = bool(re.search(r\"\\|\\s*accepted\\s*\\|\", rows.get(\"ADR-037\", \"\")))\nlog = pathlib.Path(\"spec/knowledge/log.md\").read_text(encoding=\"utf-8\")\nr[\"log_has_retire_batch\"] = (\"v2-shell-router\" in log) and (\"ADR-033\" in log) and (\"retired\" in log)\nprint(json.dumps(r, ensure_ascii=False))\n",
+        "description": "盘点清理后真相源落盘状态并输出 JSON"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "probe-content",
+        "path": "deleted_absent",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-content",
+        "path": "runbook_exists",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-content",
+        "path": "domain_retire_note_present",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-content",
+        "path": "domain_note_has_spec_ptr",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-content",
+        "path": "domain_table_no_v2_rows",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-content",
+        "path": "domain_has_symptom_quickref",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-content",
+        "path": "idx_dashboard_platform_count",
+        "expected": 20
+      },
+      {
+        "type": "json_output",
+        "step": "probe-content",
+        "path": "idx_knowledge_atlas_count",
+        "expected": 14
+      },
+      {
+        "type": "json_output",
+        "step": "probe-content",
+        "path": "adrindex_five_retired",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-content",
+        "path": "adrindex_037_accepted",
+        "expected": true
+      },
+      {
+        "type": "json_output",
+        "step": "probe-content",
+        "path": "log_has_retire_batch",
+        "expected": true
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "retirement-no-dangling-refs",
+    "kind": "cli",
+    "description": "退役收口复核 grep：五页 capability 名与五条 ADR 编号在 spec/knowledge+agents+core 扫描面零悬空残留——log.md 编年账、_domain.md 表尾「> 退役：」注记行、adr/ 条目本体、spec/archive 与 _inbox 豁免（历史溯源行的纯文本提及不算残留）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -",
+        "as": "probe-residual",
+        "stdin": "\nimport json, pathlib\nCAPS = [\"v2-shell-router\", \"v2-data-adapters\", \"v2-sdk-vendor\", \"v2-sse-bridge\", \"v2-legacy-coexist\"]\nADRS = [\"ADR-033\", \"ADR-038\", \"ADR-039\", \"ADR-327\", \"ADR-328\"]\nSKIP_PREFIXES = (\"spec/archive/\", \"spec/knowledge/_inbox/\")\ndef scan(tokens):\n    residual = []\n    files = list(pathlib.Path(\"spec/knowledge\").rglob(\"*.md\"))\n    files += list(pathlib.Path(\"agents\").rglob(\"*.md\"))\n    files += list(pathlib.Path(\"core\").rglob(\"*.py\"))\n    for p in files:\n        ps = p.as_posix()\n        if ps.startswith(SKIP_PREFIXES):\n            continue\n        try:\n            lines = p.read_text(encoding=\"utf-8\").splitlines()\n        except (OSError, UnicodeDecodeError):\n            continue\n        for i, ln in enumerate(lines, 1):\n            hit = next((t for t in tokens if t in ln), None)\n            if hit is None:\n                continue\n            if ps == \"spec/knowledge/log.md\":\n                continue\n            if ps == \"spec/knowledge/domains/dashboard-platform/_domain.md\" and ln.lstrip().startswith(\"> 退役：\"):\n                continue\n            if ps.startswith(\"spec/knowledge/adr/\"):\n                continue\n            residual.append(ps + \":\" + str(i) + \":\" + hit)\n    return residual\ncr = scan(CAPS)\nar = scan(ADRS)\nprint(json.dumps({\"cap_residual_count\": len(cr), \"cap_residual_sample\": cr[:3],\n                  \"adr_residual_count\": len(ar), \"adr_residual_sample\": ar[:3]},\n                 ensure_ascii=False))\n",
+        "description": "全库复核 grep 五页名与五条 ADR 编号的悬空残留"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "probe-residual",
+        "path": "cap_residual_count",
+        "expected": 0
+      },
+      {
+        "type": "json_output",
+        "step": "probe-residual",
+        "path": "adr_residual_count",
+        "expected": 0
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "prompt-contract-anchor-line",
+    "kind": "cli",
+    "description": "提示词面轻量接线（design D5）：agents/knowledge-distill.md 模板与 core/knowledge.py build_inbox_fold_prompt 内联段各含「新建能力页必带 ## 代码锚点 段（文件级禁行号）」执行提醒一句",
+    "steps": [
+      {
+        "action": "run",
+        "command": "grep -c \"新建能力页必带\" agents/knowledge-distill.md core/knowledge.py",
+        "as": "grep-prompt",
+        "description": "两处提示词面各含锚点段执行提醒一句"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "file_content",
+        "path": "agents/knowledge-distill.md",
+        "expected": "新建能力页必带 `## 代码锚点` 段（主实现 / 单源符号 / 消费方 / 守卫测试"
+      },
+      {
+        "type": "file_content",
+        "path": "core/knowledge.py",
+        "expected": "``## 代码锚点`` 段（主实现/单源符号/消费方/守卫测试，文件级路径"
+      },
+      {
+        "type": "output_match",
+        "step": "grep-prompt",
+        "expected": "agents/knowledge-distill.md:1"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "contract-pages-documented",
+    "kind": "cli",
+    "description": "契约页文档交付：knowledge-atlas-directory.md 含锚点段四类标签/禁行号契约、退役即删不墓碑语义、世代前缀命名禁令、症状速查段登记；knowledge-audit.md 含病灶⑥检测口径与两道纪律边界（不机械自删、不进 validate_knowledge 硬门）；knowledge-retirement-runbook.md 八步 checklist 关键步骤在位（spec/changes 2.1-2.3）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -c \"import pathlib; print('contract-pages-present')\"",
+        "as": "probe-docs",
+        "description": "确认三个契约/runbook 文件均在盘（存在性粗探针，细粒度走 file_content 断言）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "file_exists",
+        "path": "spec/knowledge/domains/knowledge-atlas/knowledge-retirement-runbook.md"
+      },
+      {
+        "type": "file_content",
+        "path": "spec/knowledge/domains/knowledge-atlas/knowledge-atlas-directory.md",
+        "expected": "按四类固定标签承载实现定位"
+      },
+      {
+        "type": "file_content",
+        "path": "spec/knowledge/domains/knowledge-atlas/knowledge-atlas-directory.md",
+        "expected": "退役即删不墓碑：能力主体从产品删除时，其能力页从真相源**直接删除**"
+      },
+      {
+        "type": "file_content",
+        "path": "spec/knowledge/domains/knowledge-atlas/knowledge-atlas-directory.md",
+        "expected": "新能力页命名禁世代前缀：MUST NOT 使用 `v2-`/`v3-` 式世代前缀"
+      },
+      {
+        "type": "file_content",
+        "path": "spec/knowledge/domains/knowledge-atlas/knowledge-atlas-directory.md",
+        "expected": "域导航页 `_domain.md` 可含「症状速查」段"
+      },
+      {
+        "type": "file_content",
+        "path": "spec/knowledge/domains/knowledge-atlas/knowledge-atlas-directory.md",
+        "expected": "只校验段内路径盘上存在性"
+      },
+      {
+        "type": "file_content",
+        "path": "spec/knowledge/domains/knowledge-atlas/knowledge-audit.md",
+        "expected": "⑥锚点悬空（能力页「代码锚点」段内路径悬空与行号形态违例）"
+      },
+      {
+        "type": "file_content",
+        "path": "spec/knowledge/domains/knowledge-atlas/knowledge-audit.md",
+        "expected": "不机械自删悬空锚点行"
+      },
+      {
+        "type": "file_content",
+        "path": "spec/knowledge/domains/knowledge-atlas/knowledge-audit.md",
+        "expected": "不并入 `validate_knowledge` 硬门"
+      },
+      {
+        "type": "file_content",
+        "path": "spec/knowledge/domains/knowledge-atlas/knowledge-retirement-runbook.md",
+        "expected": "1. **代码与路由删除**"
+      },
+      {
+        "type": "file_content",
+        "path": "spec/knowledge/domains/knowledge-atlas/knowledge-retirement-runbook.md",
+        "expected": "5. **ADR 翻转**"
+      },
+      {
+        "type": "file_content",
+        "path": "spec/knowledge/domains/knowledge-atlas/knowledge-retirement-runbook.md",
+        "expected": "7. **log 登记**"
+      },
+      {
+        "type": "file_content",
+        "path": "spec/knowledge/domains/knowledge-atlas/knowledge-retirement-runbook.md",
+        "expected": "8. **复核 grep**"
+      },
+      {
+        "type": "file_content",
+        "path": "spec/knowledge/domains/knowledge-atlas/knowledge-retirement-runbook.md",
+        "expected": "> 退役：<YYYY-MM-DD> <能力名>"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "anchor-test-suite-green",
+    "kind": "cli",
+    "description": "新增守卫测试全绿：pytest tests/test_knowledge_anchor_check.py -v 逐用例 PASSED（17 例）与汇总 17 passed（spec/changes 1.3/5.1）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_knowledge_anchor_check.py -v --tb=short",
+        "as": "pytest-anchor",
+        "description": "跑新增锚点/retired 守卫测试族"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "pytest-anchor",
+        "expected": "test_anchor_dangling_reported PASSED"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest-anchor",
+        "expected": "test_line_number_form_reports_format_violation PASSED"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest-anchor",
+        "expected": "test_retired_compliant_passes PASSED"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest-anchor",
+        "expected": "test_retired_missing_note_violation PASSED"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest-anchor",
+        "expected": "test_run_audit_consumes_anchor_findings PASSED"
+      },
+      {
+        "type": "output_match",
+        "step": "pytest-anchor",
+        "expected": "17 passed"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "knowledge-family-regression-green",
+    "kind": "cli",
+    "description": "既有知识测试族零回归：tests/test_knowledge_*.py 九文件全量 -q 跑批，237 passed 汇总断言（spec/changes 5.1）",
+    "steps": [
+      {
+        "action": "run",
+        "command": "python3 -m pytest tests/test_knowledge_anchor_check.py tests/test_knowledge.py tests/test_knowledge_audit.py tests/test_knowledge_backfill.py tests/test_knowledge_config.py tests/test_knowledge_distill_resume.py tests/test_knowledge_distill_run_artifacts.py tests/test_knowledge_e2e.py tests/test_knowledge_lanes_e2e.py -q",
+        "as": "pytest-family",
+        "description": "既有知识测试族九文件全量回归"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "pytest-family",
+        "expected": "237 passed"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "api-knowledge-index-surface",
+    "kind": "api",
+    "description": "知识总目录只读端点反映清理后真相源：GET /api/knowledge/index?project=fenixd 返回 200、initialized=true、domains 清单含 knowledge-retirement-runbook.md、五条 retired ADR 状态在 adrs 数组可查且 ADR-037 保持 accepted（端点实现 core/dashboard/routes/knowledge_routes.py:127；无 mock，打真实实例）",
+    "steps": [
+      {
+        "action": "http_request",
+        "method": "GET",
+        "url": "http://127.0.0.1:35981/api/knowledge/index?project=fenixd",
+        "as": "idx",
+        "description": "拉取知识总目录（真实实例，origin 由框架改写）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "status_code",
+        "expected": 200,
+        "response": "idx"
+      },
+      {
+        "type": "json_path",
+        "path": "initialized",
+        "expected": true,
+        "response": "idx"
+      },
+      {
+        "type": "json_path",
+        "path": "project",
+        "expected": "fenixd",
+        "response": "idx"
+      },
+      {
+        "type": "body_contains",
+        "expected": "knowledge-retirement-runbook.md",
+        "response": "idx"
+      },
+      {
+        "type": "json_path",
+        "path": "adrs[32].status",
+        "expected": "retired",
+        "response": "idx"
+      },
+      {
+        "type": "json_path",
+        "path": "adrs[36].status",
+        "expected": "accepted",
+        "response": "idx"
+      },
+      {
+        "type": "json_path",
+        "path": "adrs[37].status",
+        "expected": "retired",
+        "response": "idx"
+      },
+      {
+        "type": "json_path",
+        "path": "adrs[38].status",
+        "expected": "retired",
+        "response": "idx"
+      },
+      {
+        "type": "json_path",
+        "path": "adrs[326].status",
+        "expected": "retired",
+        "response": "idx"
+      },
+      {
+        "type": "json_path",
+        "path": "adrs[327].status",
+        "expected": "retired",
+        "response": "idx"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "api-knowledge-file-endpoints",
+    "kind": "api",
+    "description": "知识单文件只读端点退役语义：GET /api/knowledge/file 取 runbook 页 200 且正文含 checklist；取已删除的 v2-shell-router.md 404 文件不存在（白名单内缺失语义，core/dashboard/routes/knowledge_routes.py:267）",
+    "steps": [
+      {
+        "action": "http_request",
+        "method": "GET",
+        "url": "http://127.0.0.1:35981/api/knowledge/file?project=fenixd&path=domains/knowledge-atlas/knowledge-retirement-runbook.md",
+        "as": "rb",
+        "description": "拉取新建 runbook 页正文"
+      },
+      {
+        "action": "http_request",
+        "method": "GET",
+        "url": "http://127.0.0.1:35981/api/knowledge/file?project=fenixd&path=domains/dashboard-platform/v2-shell-router.md",
+        "as": "gone",
+        "description": "拉取已退役删除的 amis 壳页（应 404）"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "status_code",
+        "expected": 200,
+        "response": "rb"
+      },
+      {
+        "type": "json_path",
+        "path": "path",
+        "expected": "domains/knowledge-atlas/knowledge-retirement-runbook.md",
+        "response": "rb"
+      },
+      {
+        "type": "body_contains",
+        "expected": "checklist",
+        "response": "rb"
+      },
+      {
+        "type": "status_code",
+        "expected": 404,
+        "response": "gone"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  }
+]

@@ -1,0 +1,46 @@
+{
+  "spec": "evo-fix-evolution-push-remote-probe-skip",
+  "group": "S",
+  "patient": "e19beb7a96ba08c1a0d3f867e5bdb8609e1d2f1c",
+  "expected_pass": [
+    "push-probe-contract-suite",
+    "push-probe-zero-remote-evolution-lane",
+    "push-probe-zero-remote-self-review-lane",
+    "push-probe-consecutive-failure-aggregation",
+    "push-probe-cross-day-reset-and-success-clear",
+    "push-probe-warning-copy-repo-path-stderr-tail",
+    "push-probe-self-review-failure-no-aggregation",
+    "push-probe-shared-probe-wiring"
+  ],
+  "valid_ids": [
+    "push-probe-contract-suite",
+    "push-probe-zero-remote-evolution-lane",
+    "push-probe-zero-remote-self-review-lane",
+    "push-probe-consecutive-failure-aggregation",
+    "push-probe-cross-day-reset-and-success-clear",
+    "push-probe-warning-copy-repo-path-stderr-tail",
+    "push-probe-self-review-failure-no-aggregation",
+    "push-probe-shared-probe-wiring"
+  ],
+  "inferred_all_pass": false,
+  "ruler_valid": true,
+  "final_report_status_by_id": {
+    "push-probe-contract-suite": "pass",
+    "push-probe-zero-remote-evolution-lane": "pass",
+    "push-probe-zero-remote-self-review-lane": "pass",
+    "push-probe-consecutive-failure-aggregation": "pass",
+    "push-probe-cross-day-reset-and-success-clear": "pass",
+    "push-probe-warning-copy-repo-path-stderr-tail": "pass",
+    "push-probe-self-review-failure-no-aggregation": "pass",
+    "push-probe-shared-probe-wiring": "pass"
+  },
+  "final_report_mtime": "2026-10-30T18:19:31",
+  "archived_md_conclusion": "pass",
+  "validation_errors": [],
+  "normalization_notes": [],
+  "source": {
+    "progress_dir": "/root/fenixd/.fenix/verify-progress/evo-fix-evolution-push-remote-probe-skip",
+    "test_scenarios_sha256": "b292fa1992b309fb954d4ccefef23d2e08a5990b6ec0080e09e9ca07d9a1cd58"
+  },
+  "frozen_at": "2026-12-14T07:02:05Z"
+}

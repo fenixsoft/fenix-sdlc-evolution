@@ -1,0 +1,574 @@
+[
+  {
+    "id": "it-delivery-syntax-gate",
+    "kind": "cli",
+    "description": "交付物完整性与语法门（tasks.md Deliverables 清单 + 任务 4.2 收尾自检）：tests/integration 下 11 件交付物在场（Dockerfile、run.sh、e2e.sh、checks/×3、fixture/×4、README），run.sh/e2e.sh/check_skills.sh/check_dashboard.sh 过 bash -n、check_dsh_web.py 过 py_compile；.gitignore 覆盖 tests/integration/.env（gitignored 运行时凭据文件契约，design D3）。出处：spec/changes/add-integration-test-env/tasks.md Deliverables 段与任务 4.2、.gitignore:85",
+    "steps": [
+      {
+        "action": "run",
+        "as": "gate",
+        "timeout": 120,
+        "description": "检查 11 件交付物在场并对四个 shell 脚本做 bash -n、GUI 脚本做 py_compile、.gitignore 覆盖 .env",
+        "command": "bad=\"\"\n[ -f tests/integration/Dockerfile ] || bad=\"$bad Dockerfile\"\n[ -f tests/integration/run.sh ] || bad=\"$bad run.sh\"\n[ -f tests/integration/e2e.sh ] || bad=\"$bad e2e.sh\"\n[ -f tests/integration/checks/check_skills.sh ] || bad=\"$bad check_skills.sh\"\n[ -f tests/integration/checks/check_dashboard.sh ] || bad=\"$bad check_dashboard.sh\"\n[ -f tests/integration/checks/check_dsh_web.py ] || bad=\"$bad check_dsh_web.py\"\n[ -f tests/integration/fixture/index.html ] || bad=\"$bad fixture/index.html\"\n[ -f tests/integration/fixture/app.js ] || bad=\"$bad fixture/app.js\"\n[ -f tests/integration/fixture/spec-proposal.md ] || bad=\"$bad fixture/spec-proposal.md\"\n[ -f tests/integration/fixture/spec-tasks.md ] || bad=\"$bad fixture/spec-tasks.md\"\n[ -f tests/integration/README.md ] || bad=\"$bad README.md\"\nbash -n tests/integration/run.sh || bad=\"$bad run.sh-syntax\"\nbash -n tests/integration/e2e.sh || bad=\"$bad e2e.sh-syntax\"\nbash -n tests/integration/checks/check_skills.sh || bad=\"$bad check_skills.sh-syntax\"\nbash -n tests/integration/checks/check_dashboard.sh || bad=\"$bad check_dashboard.sh-syntax\"\npython3 -m py_compile tests/integration/checks/check_dsh_web.py || bad=\"$bad check_dsh_web.py-compile\"\ngit check-ignore -q tests/integration/.env && echo \"GITIGNORE_COVERS_ENV=yes\" || echo \"GITIGNORE_COVERS_ENV=no\"\nif [ -n \"$bad\" ]; then echo \"SYNTAX_GATE=FAIL:$bad\"; else echo \"SYNTAX_GATE=PASS\"; fi"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "gate",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "gate",
+        "expected": "SYNTAX_GATE=PASS"
+      },
+      {
+        "type": "output_match",
+        "step": "gate",
+        "expected": "GITIGNORE_COVERS_ENV=yes"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "it-cli-arg-help-unknown",
+    "kind": "cli",
+    "description": "run.sh 参数解析与用法文档契约：--help 输出用法（含 --smoke/--build-only 指引、FENIX_IT_GIT_REPO 默认 GitHub 克隆源 https://github.com/fenixsoft/fenixd.git、退出码 0/1/2 语义）且 exit 0；未知参数输出「未知参数」提示且 exit 2（用法/装置错误档，覆盖退出码语义的场景面之一）。出处：tests/integration/run.sh:38-45（arg 分支）、run.sh:5-28（用法注释块经 sed -n '3,30p' 输出）",
+    "steps": [
+      {
+        "action": "run",
+        "as": "args",
+        "timeout": 60,
+        "description": "执行 --help 与未知参数两种调用，按退出码与输出标记行记录语义（含 GitHub 默认克隆源与退出码语义文档）",
+        "command": "out_h=$(bash tests/integration/run.sh --help 2>&1); rc_h=$?\necho \"HELP_RC=$rc_h\"\necho \"$out_h\" | grep -q -- \"--smoke\" && echo \"HELP_DOC_SMOKE=yes\" || echo \"HELP_DOC_SMOKE=no\"\necho \"$out_h\" | grep -q -- \"--build-only\" && echo \"HELP_DOC_BUILD=yes\" || echo \"HELP_DOC_BUILD=no\"\necho \"$out_h\" | grep -q \"https://github.com/fenixsoft/fenixd.git\" && echo \"HELP_DOC_GIT_DEFAULT=yes\" || echo \"HELP_DOC_GIT_DEFAULT=no\"\necho \"$out_h\" | grep -q \"退出码\" && echo \"HELP_DOC_EXITCODE=yes\" || echo \"HELP_DOC_EXITCODE=no\"\nout_b=$(bash tests/integration/run.sh --nope 2>&1); rc_b=$?\necho \"BADARG_RC=$rc_b\"\necho \"$out_b\" | grep -q \"未知参数\" && echo \"BADARG_MSG=yes\" || echo \"BADARG_MSG=no\"\nexit 0"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "args",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "args",
+        "expected": "HELP_RC=0"
+      },
+      {
+        "type": "output_match",
+        "step": "args",
+        "expected": "HELP_DOC_SMOKE=yes"
+      },
+      {
+        "type": "output_match",
+        "step": "args",
+        "expected": "HELP_DOC_BUILD=yes"
+      },
+      {
+        "type": "output_match",
+        "step": "args",
+        "expected": "HELP_DOC_GIT_DEFAULT=yes"
+      },
+      {
+        "type": "output_match",
+        "step": "args",
+        "expected": "HELP_DOC_EXITCODE=yes"
+      },
+      {
+        "type": "output_match",
+        "step": "args",
+        "expected": "BADARG_RC=2"
+      },
+      {
+        "type": "output_match",
+        "step": "args",
+        "expected": "BADARG_MSG=yes"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "it-real-mode-missing-creds-fail-loud",
+    "kind": "cli",
+    "description": "真实模式缺凭据 fail-loud 且零调用（spec「一键运行编排契约」场景1）：显式卸载三个 FENIX_IT_LLM_* 环境变量执行真实模式（验证树无 .env 或其不被消费时同判——缺项判定发生在凭据门），期望在任何容器/克隆/网络动作之前 exit 2，输出缺失项清单（点名三个变量）与修复指引（含免凭据 --smoke 指引），且无「启动容器」痕迹（对齐 bin/dsh_acceptance.py accept 的信号式自检哲学）。宿主侧纯检查零容器动作。出处：tests/integration/run.sh:100-119 与 spec.md 同名 Scenario 场景文件缺陷修复（本轮裁决）：步骤原仅 env -u 卸载进程环境变量，未自建「验证树无 .env」前置——引擎执行目录（主树）存在 tests/integration/.env（三要素齐全，gitignored 运行时凭据文件），run.sh:52-73（design D3）在凭据缺项判定前自动加载该文件作缺省值，凭据门放行→真实模式容器动作→120s 超时。修复：步骤前备份并移除 .env、跑完恢复（与 it-env-file-auto-load-cred-gate 同款装置），断言面零改动。",
+    "steps": [
+      {
+        "action": "run",
+        "as": "nocred",
+        "timeout": 120,
+        "description": "显式卸载三个 LLM 凭据变量执行真实模式，记录退出码、缺失清单、修复指引与零容器动作标记",
+        "command": "ENVF=tests/integration/.env\nrestored=\"\"\nif [ -f \"$ENVF\" ]; then cp \"$ENVF\" \"$ENVF.itbak\" && restored=yes; fi\nrm -f \"$ENVF\"\nout=$(env -u FENIX_IT_LLM_BASE_URL -u FENIX_IT_LLM_API_KEY -u FENIX_IT_LLM_MODEL bash tests/integration/run.sh 2>&1); rc=$?\nif [ \"$restored\" = \"yes\" ]; then mv -f \"$ENVF.itbak\" \"$ENVF\"; fi\necho \"RC=$rc\"\necho \"$out\" | grep -q \"缺少 LLM 凭据\" && echo \"MISSING_PROMPT=yes\" || echo \"MISSING_PROMPT=no\"\necho \"$out\" | grep -q \"FENIX_IT_LLM_BASE_URL\" && echo \"MISSING_BASEURL_LISTED=yes\" || echo \"MISSING_BASEURL_LISTED=no\"\necho \"$out\" | grep -q \"FENIX_IT_LLM_API_KEY\" && echo \"MISSING_KEY_LISTED=yes\" || echo \"MISSING_KEY_LISTED=no\"\necho \"$out\" | grep -q \"FENIX_IT_LLM_MODEL\" && echo \"MISSING_MODEL_LISTED=yes\" || echo \"MISSING_MODEL_LISTED=no\"\necho \"$out\" | grep -q \"修复指引\" && echo \"FIX_GUIDANCE=yes\" || echo \"FIX_GUIDANCE=no\"\necho \"$out\" | grep -q \"启动容器\" && echo \"CONTAINER_STARTED=yes\" || echo \"CONTAINER_STARTED=no\"\nexit 0"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "nocred",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "nocred",
+        "expected": "RC=2"
+      },
+      {
+        "type": "output_match",
+        "step": "nocred",
+        "expected": "MISSING_PROMPT=yes"
+      },
+      {
+        "type": "output_match",
+        "step": "nocred",
+        "expected": "MISSING_BASEURL_LISTED=yes"
+      },
+      {
+        "type": "output_match",
+        "step": "nocred",
+        "expected": "MISSING_KEY_LISTED=yes"
+      },
+      {
+        "type": "output_match",
+        "step": "nocred",
+        "expected": "MISSING_MODEL_LISTED=yes"
+      },
+      {
+        "type": "output_match",
+        "step": "nocred",
+        "expected": "FIX_GUIDANCE=yes"
+      },
+      {
+        "type": "output_match",
+        "step": "nocred",
+        "expected": "CONTAINER_STARTED=no"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2
+  },
+  {
+    "id": "it-image-build-dual-harness-cli",
+    "kind": "cli",
+    "description": "镜像构建成功且双 harness CLI 可用（spec「轻量测试镜像契约」场景1）：run.sh --build-only 构建成功退出（输出「预热完成」）、二次调用幂等复用镜像（输出「镜像已存在」，内容哈希 tag fenix-it-env:<sha256 前 12 位> 复用回归点，design D2）；镜像内 claude --version 可输出版本、dsh --version 含钉版 0.2.0-rc.2（spec 版本钉扎要求）。环境依赖（Docker daemon 与基础镜像/npm 包拉取；有 fallback: Dockerfile 层缓存 + 内容哈希 tag 复用——本机镜像 fenix-it-env:89ad0e0af6d4 已预热，命中秒级复用路径）。出处：tests/integration/run.sh:72-98、Dockerfile 全文",
+    "steps": [
+      {
+        "action": "run",
+        "as": "build",
+        "timeout": 1800,
+        "description": "执行 --build-only 两次（构建/复用幂等）并以 docker run 校验镜像内双 harness CLI 版本（dsh 钉版 0.2.0-rc.2）",
+        "command": "TAG=\"fenix-it-env:$(sha256sum tests/integration/Dockerfile | cut -c1-12)\"\necho \"IMAGE_TAG=$TAG\"\nout1=$(bash tests/integration/run.sh --build-only 2>&1); rc1=$?\necho \"BUILD_RC=$rc1\"\necho \"$out1\" | grep -q \"预热完成\" && echo \"BUILD_DONE_MSG=yes\" || echo \"BUILD_DONE_MSG=no\"\nout2=$(bash tests/integration/run.sh --build-only 2>&1); rc2=$?\necho \"REUSE_RC=$rc2\"\necho \"$out2\" | grep -q \"镜像已存在\" && echo \"REUSE_MSG=yes\" || echo \"REUSE_MSG=no\"\ndocker run --rm \"$TAG\" bash -c 'claude --version' >/tmp/it-verify-claude.out 2>&1 && echo \"CLAUDE_CLI_OK=yes\" || echo \"CLAUDE_CLI_OK=no\"\ndocker run --rm \"$TAG\" bash -c 'dsh --version' >/tmp/it-verify-dsh.out 2>&1; drc=$?\necho \"DSH_RC=$drc\"\ngrep -q \"0.2.0-rc.2\" /tmp/it-verify-dsh.out && echo \"DSH_VERSION_PINNED=yes\" || echo \"DSH_VERSION_PINNED=no\"\nrm -f /tmp/it-verify-claude.out /tmp/it-verify-dsh.out\nexit 0"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "build",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "build",
+        "expected": "BUILD_RC=0"
+      },
+      {
+        "type": "output_match",
+        "step": "build",
+        "expected": "BUILD_DONE_MSG=yes"
+      },
+      {
+        "type": "output_match",
+        "step": "build",
+        "expected": "REUSE_RC=0"
+      },
+      {
+        "type": "output_match",
+        "step": "build",
+        "expected": "REUSE_MSG=yes"
+      },
+      {
+        "type": "output_match",
+        "step": "build",
+        "expected": "CLAUDE_CLI_OK=yes"
+      },
+      {
+        "type": "output_match",
+        "step": "build",
+        "expected": "DSH_RC=0"
+      },
+      {
+        "type": "output_match",
+        "step": "build",
+        "expected": "DSH_VERSION_PINNED=yes"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2,
+    "resource_group": "fenix-it-docker"
+  },
+  {
+    "id": "it-image-purity-no-framework-no-llm",
+    "kind": "cli",
+    "description": "镜像纯度契约（spec「轻量测试镜像契约」场景2）：静态层——Dockerfile 无 git clone 指令、tests/integration 入库文件无真实 key 形态字面值（sk-+≥8 位字母数字；--exclude=.env：设计内 gitignored 本机凭据注入文件豁免，tasks 1.2/design 明确 key 只落该文件，第一轮裁决 test-defect 修复口径沿用）；运行期层——镜像文件系统无 fenixd.py/.fenix 框架残留（框架只在运行期克隆，design D2）、镜像 env 无 FENIX_IT_LLM_* 声明、docker history 无 key 形态残留。依赖镜像已构建（depends_on it-image-build-dual-harness-cli）。出处：tests/integration/Dockerfile:1-31、spec.md 同名 Scenario",
+    "steps": [
+      {
+        "action": "run",
+        "as": "purity",
+        "timeout": 300,
+        "description": "静态层扫描 Dockerfile 与 tests/integration 入库文件（--exclude=.env），运行期进入镜像文件层/env/history 复查纯度",
+        "command": "TAG=\"fenix-it-env:$(sha256sum tests/integration/Dockerfile | cut -c1-12)\"\ngc=$(grep -cE \"git clone\" tests/integration/Dockerfile || true); echo \"DOCKERFILE_CLONE_HITS=$gc\"\nsk=$(grep -cE \"sk-[A-Za-z0-9]{8,}\" tests/integration/Dockerfile || true); echo \"DOCKERFILE_KEY_HITS=$sk\"\nrk=$(grep -rIlE \"sk-[A-Za-z0-9]{8,}\" tests/integration --exclude=.env 2>/dev/null | wc -l); echo \"TREE_KEY_FILE_HITS=$rk\"\nfs=$(docker run --rm \"$TAG\" bash -c 'find / -maxdepth 4 \\( -path /proc -o -path /sys -o -path /dev -o -path /run \\) -prune -o \\( -name fenixd.py -o -name .fenix \\) -print 2>/dev/null | head -3')\n[ -z \"$fs\" ] && echo \"NO_FRAMEWORK_IN_IMAGE=yes\" || { echo \"NO_FRAMEWORK_IN_IMAGE=no\"; echo \"$fs\"; }\nek=$(docker run --rm \"$TAG\" bash -c 'env | grep -c FENIX_IT_LLM || true'); echo \"IMAGE_ENV_LLM_KEYS=$ek\"\nhk=$(docker history \"$TAG\" --format \"{{.CreatedBy}}\" 2>/dev/null | grep -ciE \"sk-[A-Za-z0-9]{8,}\" || true); echo \"HISTORY_KEY_HITS=$hk\"\nexit 0"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "purity",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "purity",
+        "expected": "DOCKERFILE_CLONE_HITS=0"
+      },
+      {
+        "type": "output_match",
+        "step": "purity",
+        "expected": "DOCKERFILE_KEY_HITS=0"
+      },
+      {
+        "type": "output_match",
+        "step": "purity",
+        "expected": "TREE_KEY_FILE_HITS=0"
+      },
+      {
+        "type": "output_match",
+        "step": "purity",
+        "expected": "NO_FRAMEWORK_IN_IMAGE=yes"
+      },
+      {
+        "type": "output_match",
+        "step": "purity",
+        "expected": "IMAGE_ENV_LLM_KEYS=0"
+      },
+      {
+        "type": "output_match",
+        "step": "purity",
+        "expected": "HISTORY_KEY_HITS=0"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2,
+    "depends_on": [
+      "it-image-build-dual-harness-cli"
+    ]
+  },
+  {
+    "id": "it-env-file-auto-load-cred-gate",
+    "kind": "cli",
+    "description": "预置 .env 自动加载使凭据门放行（spec「一键运行编排契约」场景2「预置 .env 自动加载跑通真实模式」的凭据门机制面，design D3：凭据缺项判定前 MUST 自动加载 tests/integration/.env 作环境变量默认值，set -a; source; set +a）：备份既有 .env（如有）后临时写入假凭据，环境变量卸载三要素 + FENIX_IT_GIT_REPO 指向非 git 目录触发装置检查——期望凭据自检因 .env 自动加载而放行（输出无「缺少 LLM 凭据」清单）、命中「FENIX_IT_GIT_REPO 目录不是 git 仓库」die2 exit 2（证明流程已越过凭据门）、假 key 明文不出现在输出（key 不入日志）。跑完恢复/清理 .env。出处：design.md D3、tests/integration/run.sh:100-157",
+    "steps": [
+      {
+        "action": "run",
+        "as": "envload",
+        "timeout": 240,
+        "description": "备份既有 .env（如有）后写入假凭据，以非 git 目录克隆源触发装置检查，验证凭据门因 .env 自动加载而放行，跑完恢复/清理",
+        "command": "mkdir -p /tmp/it-not-a-repo\nENVF=tests/integration/.env\nrestored=\"\"\nif [ -f \"$ENVF\" ]; then cp \"$ENVF\" \"$ENVF.itbak\" && restored=yes; fi\nprintf 'FENIX_IT_LLM_BASE_URL=https://fake.invalid/v1\\nFENIX_IT_LLM_API_KEY=sk-it-verify-fake-0001\\nFENIX_IT_LLM_MODEL=dummy-model\\n' > \"$ENVF\"\nout=$(env -u FENIX_IT_LLM_BASE_URL -u FENIX_IT_LLM_API_KEY -u FENIX_IT_LLM_MODEL FENIX_IT_GIT_REPO=/tmp/it-not-a-repo bash tests/integration/run.sh 2>&1); rc=$?\nif [ \"$restored\" = \"yes\" ]; then mv -f \"$ENVF.itbak\" \"$ENVF\"; else rm -f \"$ENVF\"; fi\necho \"RC=$rc\"\necho \"$out\" | grep -q \"缺少 LLM 凭据\" && echo \"ENVFILE_LOADED=no\" || echo \"ENVFILE_LOADED=yes\"\necho \"$out\" | grep -q \"不是 git 仓库\" && echo \"GIT_GATE_HIT=yes\" || echo \"GIT_GATE_HIT=no\"\necho \"$out\" | grep -q \"sk-it-verify-fake-0001\" && echo \"KEY_LEAK=yes\" || echo \"KEY_LEAK=no\"\nexit 0"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "envload",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "envload",
+        "expected": "RC=2"
+      },
+      {
+        "type": "output_match",
+        "step": "envload",
+        "expected": "ENVFILE_LOADED=yes"
+      },
+      {
+        "type": "output_match",
+        "step": "envload",
+        "expected": "GIT_GATE_HIT=yes"
+      },
+      {
+        "type": "output_match",
+        "step": "envload",
+        "expected": "KEY_LEAK=no"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2,
+    "depends_on": [
+      "it-image-build-dual-harness-cli"
+    ]
+  },
+  {
+    "id": "it-smoke-mode-full-green",
+    "kind": "cli",
+    "description": "smoke 免凭据全绿（spec「smoke 免凭据模式」场景1 + 场景2「被验证引擎复用」——本场景即引擎复用的 cli 执行目标，design D8）：免凭据执行 run.sh --smoke 全链——镜像自检（双 harness CLI/Playwright/Chromium 版本打印）、克隆安装（FENIX_IT_GIT_REPO=$PWD 本地仓形态，spec 环境变量契约内的覆盖面，消除容器内 GitHub 外联的不可自建环境依赖；运行期克隆框架不入镜像契约不变，第一轮 smoke 场景 GitHub 默认源已按 env 豁免留档）、夹具项目创建 + daemon 启动健康检查、三插件面（skill 装配 / dashboard HTTP 200 + 夹具项目可见 / dsh web 完整 GUI：面板桥「项目」菜单行、iframe src 含 embed=1、dashboard 前端 iframe 内渲染、截图落盘）全部 pass 且 exit 0；summary.json 落盘（mode=smoke、exit_code=0、plugin_faces 三面全 pass、rounds[0]=pass）。环境依赖（容器内 npm/pnpm 安装与 Chromium；有 fallback: FENIX_IT_GIT_REPO/FENIX_IT_PLUGINS_REPO 可覆盖可达源——本场景已用本地仓形态）。出处：tests/integration/e2e.sh:489-507（smoke 分派）、e2e.sh:529-546（三插件面）、run.sh:148-162（本地仓形态挂载）",
+    "steps": [
+      {
+        "action": "run",
+        "as": "smoke",
+        "timeout": 1800,
+        "description": "免凭据执行 run.sh --smoke（FENIX_IT_GIT_REPO=$PWD 本地仓形态）并解析 summary.json 的模式/退出码/三插件面结果与截图落盘",
+        "command": "export FENIX_IT_GIT_REPO=\"$PWD\"\nexport FENIX_IT_ARTIFACTS_DIR=\"$PWD/.history/it-verify/smoke\"\nrm -rf \"$PWD/.history/it-verify/smoke\"\nout=$(bash tests/integration/run.sh --smoke 2>&1); rc=$?\necho \"SMOKE_RC=$rc\"\npython3 - <<'PY'\nimport json, os\nd = json.load(open('.history/it-verify/smoke/summary.json'))\nprint('SUMMARY_PARSE=ok')\nprint('SUMMARY_MODE=' + str(d.get('mode', '')))\nprint('SUMMARY_EXIT=' + str(d.get('exit_code')))\nfaces = d.get('plugin_faces', {})\nprint('FACE_SKILLS=' + str(faces.get('skills', '')))\nprint('FACE_DASHBOARD=' + str(faces.get('dashboard', '')))\nprint('FACE_DSH_WEB=' + str(faces.get('dsh_web', '')))\nrounds = d.get('rounds', [])\nst = rounds[0].get('status', 'none') if rounds else 'none'\nprint('SMOKE_ROUND_STATUS=' + str(st))\nprint('SCREENSHOT_OK=' + ('yes' if os.path.exists('.history/it-verify/smoke/dsh-web-embed.png') else 'no'))\nPY\nexit 0"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "smoke",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "smoke",
+        "expected": "SMOKE_RC=0"
+      },
+      {
+        "type": "output_match",
+        "step": "smoke",
+        "expected": "SUMMARY_MODE=smoke"
+      },
+      {
+        "type": "output_match",
+        "step": "smoke",
+        "expected": "SUMMARY_EXIT=0"
+      },
+      {
+        "type": "output_match",
+        "step": "smoke",
+        "expected": "FACE_SKILLS=pass"
+      },
+      {
+        "type": "output_match",
+        "step": "smoke",
+        "expected": "FACE_DASHBOARD=pass"
+      },
+      {
+        "type": "output_match",
+        "step": "smoke",
+        "expected": "FACE_DSH_WEB=pass"
+      },
+      {
+        "type": "output_match",
+        "step": "smoke",
+        "expected": "SMOKE_ROUND_STATUS=pass"
+      },
+      {
+        "type": "output_match",
+        "step": "smoke",
+        "expected": "SCREENSHOT_OK=yes"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2,
+    "depends_on": [
+      "it-image-build-dual-harness-cli"
+    ],
+    "resource_group": "fenix-it-docker"
+  },
+  {
+    "id": "it-artifacts-complete-contract",
+    "kind": "cli",
+    "description": "产物完整落盘契约（spec「产物落盘与退出码契约」场景1）：依赖 smoke 运行的产物目录（.history/it-verify/smoke，gitignored 临时产物约定）下存在可解析的 summary.json（含 mode/exit_code/rounds/plugin_faces/failures/artifacts_dir/finished_at 七字段与 git_repo 溯源值）、编排日志 orchestrate.log、安装日志 install.log、前端构建日志 frontend-build.log、daemon 日志 daemon-smoke.log 与 dsh web GUI 截图 dsh-web-embed.png。出处：tests/integration/e2e.sh:54-88（write_summary 字段契约）、e2e.sh:41/155/167/433/500（日志路径）、checks/check_dsh_web.py:348（截图名）、spec.md 同名 Scenario",
+    "steps": [
+      {
+        "action": "run",
+        "as": "artifacts",
+        "timeout": 120,
+        "description": "校验 smoke 产物目录：summary.json 七字段完备可解析且带 git_repo 溯源值，编排/安装/前端构建/daemon 日志与 GUI 截图在场",
+        "command": "python3 - <<'PY'\nimport json\nd = json.load(open('.history/it-verify/smoke/summary.json'))\nneed = ('mode', 'exit_code', 'rounds', 'plugin_faces', 'failures', 'artifacts_dir', 'finished_at')\nmissing = [k for k in need if k not in d]\nprint('SUMMARY_FIELDS=' + ('COMPLETE' if not missing else 'MISSING:' + ','.join(missing)))\nprint('GIT_REPO_ECHO=' + ('present' if d.get('git_repo') else 'empty'))\nPY\nfor f in orchestrate.log install.log frontend-build.log daemon-smoke.log dsh-web-embed.png; do\n  [ -f \".history/it-verify/smoke/$f\" ] && echo \"ARTIFACT_OK=$f\" || echo \"ARTIFACT_MISSING=$f\"\ndone\nexit 0"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "artifacts",
+        "expected": 0
+      },
+      {
+        "type": "file_exists",
+        "path": ".history/it-verify/smoke/summary.json"
+      },
+      {
+        "type": "file_exists",
+        "path": ".history/it-verify/smoke/orchestrate.log"
+      },
+      {
+        "type": "file_exists",
+        "path": ".history/it-verify/smoke/dsh-web-embed.png"
+      },
+      {
+        "type": "output_match",
+        "step": "artifacts",
+        "expected": "SUMMARY_FIELDS=COMPLETE"
+      },
+      {
+        "type": "output_match",
+        "step": "artifacts",
+        "expected": "GIT_REPO_ECHO=present"
+      },
+      {
+        "type": "output_match",
+        "step": "artifacts",
+        "expected": "ARTIFACT_OK=orchestrate.log"
+      },
+      {
+        "type": "output_match",
+        "step": "artifacts",
+        "expected": "ARTIFACT_OK=install.log"
+      },
+      {
+        "type": "output_match",
+        "step": "artifacts",
+        "expected": "ARTIFACT_OK=frontend-build.log"
+      },
+      {
+        "type": "output_match",
+        "step": "artifacts",
+        "expected": "ARTIFACT_OK=daemon-smoke.log"
+      },
+      {
+        "type": "output_match",
+        "step": "artifacts",
+        "expected": "ARTIFACT_OK=dsh-web-embed.png"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2,
+    "depends_on": [
+      "it-smoke-mode-full-green"
+    ]
+  },
+  {
+    "id": "it-dual-round-independent-summary",
+    "kind": "cli",
+    "description": "双 harness 独立轮执行并汇总（spec「双 harness 各跑一轮」场景1 的可机械验证面 + 场景2 dsh 轮 bundle 车道的编排面）：注入占位凭据（http://127.0.0.1:1 恒拒绝，零真实模型调用零费用）与 FENIX_IT_TIMEOUT=240 执行真实模式——claude 与 dsh 两轮各自独立夹具项目/配置/超时预算，占位凭据下两轮均 fail 但互不阻断（dsh 轮含 fenix-dsh-bundle 容器内部署：npm install + 自定义 profile 创建 + dsh plugin add \"link:<repo>\" 软链挂入 + bundles 追加 + dump-config 挂载自检），摘要 JSON 汇总双轮终态（rounds 同时含 claude 与 dsh 各自 fail）与三插件面记录且整体 exit 1（退出码契约：判定失败=1）。dsh 轮模型显式配置三要素经同源注入恒齐备；三要素缺失 fail-loud 负例分支需真实凭据轮触达、占位凭据轮不可达，不作断言。真实 LLM 全链闭环（编排契约场景3）按 proposal L20 属人工/CI 触发步骤、不在验证场景面。交互契约候选 link（design.md:49 的 dsh plugin add \"link:<repo>\" 为插件软链安装语法记号，非页面交互元素）声明纯展示。环境依赖（Docker；有 fallback: FENIX_IT_GIT_REPO=$PWD 本地仓形态消除 GitHub 外联）。出处：tests/integration/e2e.sh:509-518（双轮分派）、e2e.sh:373-427（bundle 部署）、run.sh:206-211（退出码语义）",
+    "steps": [
+      {
+        "action": "run",
+        "as": "dualrun",
+        "timeout": 1800,
+        "description": "注入占位凭据（127.0.0.1:1 恒拒绝）与 240s 轮预算执行真实模式，解析 summary.json 双轮终态与三插件面记录",
+        "command": "export FENIX_IT_GIT_REPO=\"$PWD\"\nexport FENIX_IT_ARTIFACTS_DIR=\"$PWD/.history/it-verify/dualrun\"\nrm -rf \"$PWD/.history/it-verify/dualrun\"\nout=$(env FENIX_IT_LLM_BASE_URL=http://127.0.0.1:1 FENIX_IT_LLM_API_KEY=sk-it-dual-placeholder FENIX_IT_LLM_MODEL=dummy-model FENIX_IT_TIMEOUT=240 bash tests/integration/run.sh 2>&1); rc=$?\necho \"DUAL_RC=$rc\"\npython3 - <<'PY'\nimport json\nd = json.load(open('.history/it-verify/dualrun/summary.json'))\nprint('SUMMARY_MODE=' + str(d.get('mode', '')))\nprint('SUMMARY_EXIT=' + str(d.get('exit_code')))\nrounds = {r.get('harness'): r.get('status') for r in d.get('rounds', [])}\nprint('CLAUDE_ROUND=' + str(rounds.get('claude', 'missing')))\nprint('DSH_ROUND=' + str(rounds.get('dsh', 'missing')))\nprint('BOTH_ROUNDS_PRESENT=' + ('yes' if 'claude' in rounds and 'dsh' in rounds else 'no'))\nfaces = d.get('plugin_faces', {})\nprint('FACES_RECORDED=' + ('yes' if len(faces) == 3 else 'no'))\nPY\nexit 0"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "dualrun",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "dualrun",
+        "expected": "DUAL_RC=1"
+      },
+      {
+        "type": "output_match",
+        "step": "dualrun",
+        "expected": "SUMMARY_MODE=real"
+      },
+      {
+        "type": "output_match",
+        "step": "dualrun",
+        "expected": "SUMMARY_EXIT=1"
+      },
+      {
+        "type": "output_match",
+        "step": "dualrun",
+        "expected": "CLAUDE_ROUND=fail"
+      },
+      {
+        "type": "output_match",
+        "step": "dualrun",
+        "expected": "DSH_ROUND=fail"
+      },
+      {
+        "type": "output_match",
+        "step": "dualrun",
+        "expected": "BOTH_ROUNDS_PRESENT=yes"
+      },
+      {
+        "type": "output_match",
+        "step": "dualrun",
+        "expected": "FACES_RECORDED=yes"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2,
+    "depends_on": [
+      "it-image-build-dual-harness-cli"
+    ],
+    "resource_group": "fenix-it-docker",
+    "declared_display": [
+      "link"
+    ]
+  },
+  {
+    "id": "it-plugin-repo-unreachable-fail-loud",
+    "kind": "cli",
+    "description": "插件仓不可达时明确报告（spec「三插件面安装与使用验证」场景3 + 退出码契约判定失败档）：FENIX_IT_PLUGINS_REPO 指向保留 TLD 不可解析域（https://it-unreachable.invalid/...，失败确定且快速）执行 --smoke，dsh web 插件面须 fail-loud——摘要 plugin_faces.dsh_web=fail、failures 非空且明细点名 dsh 面（含失败阶段与原始错误）、整体 exit 1（不静默降级为通过，design D7 与风险段）；skills/dashboard 两面不受牵连仍在场记录。环境依赖（前置克隆/安装/daemon 各面正常推进；有 fallback: FENIX_IT_GIT_REPO=$PWD 本地仓形态）。出处：tests/integration/e2e.sh:542-546（dsh web 面 fail-loud）、checks/check_dsh_web.py（插件源克隆段）、spec.md 同名 Scenario",
+    "steps": [
+      {
+        "action": "run",
+        "as": "plugmiss",
+        "timeout": 1800,
+        "description": "以不可解析域插件仓执行 --smoke，解析 summary.json 验证 dsh web 面 fail-loud、failures 明细点名 dsh 面、整体 exit 1",
+        "command": "export FENIX_IT_GIT_REPO=\"$PWD\"\nexport FENIX_IT_ARTIFACTS_DIR=\"$PWD/.history/it-verify/plugin-missing\"\nrm -rf \"$PWD/.history/it-verify/plugin-missing\"\nout=$(FENIX_IT_PLUGINS_REPO=https://it-unreachable.invalid/fenix-plugins.git bash tests/integration/run.sh --smoke 2>&1); rc=$?\necho \"PLUGIN_RC=$rc\"\npython3 - <<'PY'\nimport json\nd = json.load(open('.history/it-verify/plugin-missing/summary.json'))\nprint('SUMMARY_MODE=' + str(d.get('mode', '')))\nprint('SUMMARY_EXIT=' + str(d.get('exit_code')))\nfaces = d.get('plugin_faces', {})\nprint('FACE_DSH_WEB=' + str(faces.get('dsh_web', '')))\nfails = d.get('failures', [])\nprint('FAILURES_NONEMPTY=' + ('yes' if fails else 'no'))\nprint('DSH_FAIL_MENTIONED=' + ('yes' if any('dsh' in str(f) for f in fails) else 'no'))\nPY\nexit 0"
+      }
+    ],
+    "assertions": [
+      {
+        "type": "exit_code",
+        "step": "plugmiss",
+        "expected": 0
+      },
+      {
+        "type": "output_match",
+        "step": "plugmiss",
+        "expected": "PLUGIN_RC=1"
+      },
+      {
+        "type": "output_match",
+        "step": "plugmiss",
+        "expected": "SUMMARY_MODE=smoke"
+      },
+      {
+        "type": "output_match",
+        "step": "plugmiss",
+        "expected": "SUMMARY_EXIT=1"
+      },
+      {
+        "type": "output_match",
+        "step": "plugmiss",
+        "expected": "FACE_DSH_WEB=fail"
+      },
+      {
+        "type": "output_match",
+        "step": "plugmiss",
+        "expected": "FAILURES_NONEMPTY=yes"
+      },
+      {
+        "type": "output_match",
+        "step": "plugmiss",
+        "expected": "DSH_FAIL_MENTIONED=yes"
+      }
+    ],
+    "schema_version": 1,
+    "contract_version": 2,
+    "depends_on": [
+      "it-image-build-dual-harness-cli"
+    ],
+    "resource_group": "fenix-it-docker"
+  }
+]

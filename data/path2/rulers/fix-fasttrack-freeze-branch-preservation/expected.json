@@ -1,0 +1,40 @@
+{
+  "spec": "fix-fasttrack-freeze-branch-preservation",
+  "group": "A",
+  "patient": "033797aacc128d420b58664e82fe7905e5ed8795",
+  "expected_pass": [
+    "impl-preservation-suite-green",
+    "s1-freeze-preserves-impl-site",
+    "s2-unfreeze-hits-resume-channel",
+    "s3-cleanup-guard-skips-preserved-site",
+    "s4-zero-commit-degrades-to-current",
+    "s5-preserve-failure-fail-open"
+  ],
+  "valid_ids": [
+    "impl-preservation-suite-green",
+    "s1-freeze-preserves-impl-site",
+    "s2-unfreeze-hits-resume-channel",
+    "s3-cleanup-guard-skips-preserved-site",
+    "s4-zero-commit-degrades-to-current",
+    "s5-preserve-failure-fail-open"
+  ],
+  "inferred_all_pass": false,
+  "ruler_valid": true,
+  "final_report_status_by_id": {
+    "impl-preservation-suite-green": "pass",
+    "s1-freeze-preserves-impl-site": "pass",
+    "s2-unfreeze-hits-resume-channel": "pass",
+    "s3-cleanup-guard-skips-preserved-site": "pass",
+    "s4-zero-commit-degrades-to-current": "pass",
+    "s5-preserve-failure-fail-open": "pass"
+  },
+  "final_report_mtime": "2026-11-09T18:04:02",
+  "archived_md_conclusion": "pass",
+  "validation_errors": [],
+  "normalization_notes": [],
+  "source": {
+    "progress_dir": "/root/fenixd/.fenix/verify-progress/fix-fasttrack-freeze-branch-preservation",
+    "test_scenarios_sha256": "85b9a324685c60905e10f45c5167e293f1e41afc0233c6ec237cc12c56493ecd"
+  },
+  "frozen_at": "2026-12-14T07:02:05Z"
+}
