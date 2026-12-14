@@ -17,7 +17,7 @@
       "arm": "baseline",
       "group": "R",
       "repeats": 3,
-      "timeout": 5400,
+      "timeout": 7200,
       "note": "expected_pass=17 kinds={'web': 18} | 可重复性子研究 ×3"
     },
     {
@@ -25,7 +25,7 @@
       "arm": "baseline",
       "group": "R",
       "repeats": 1,
-      "timeout": 5400,
+      "timeout": 7200,
       "note": "expected_pass=11 kinds={'web': 11}"
     },
     {
@@ -33,7 +33,7 @@
       "arm": "baseline",
       "group": "R",
       "repeats": 1,
-      "timeout": 5400,
+      "timeout": 7200,
       "note": "expected_pass=24 kinds={'web': 24} inferred_all_pass"
     },
     {
@@ -41,7 +41,7 @@
       "arm": "baseline",
       "group": "R",
       "repeats": 1,
-      "timeout": 5400,
+      "timeout": 7200,
       "note": "expected_pass=15 kinds={'web': 15} inferred_all_pass"
     },
     {
@@ -49,7 +49,7 @@
       "arm": "baseline",
       "group": "R",
       "repeats": 1,
-      "timeout": 5400,
+      "timeout": 7200,
       "note": "expected_pass=15 kinds={'web': 16}"
     },
     {
@@ -57,7 +57,7 @@
       "arm": "baseline",
       "group": "R",
       "repeats": 3,
-      "timeout": 5400,
+      "timeout": 7200,
       "note": "expected_pass=16 kinds={'web': 4, 'api': 2, 'cli': 10} | 可重复性子研究 ×3"
     },
     {
@@ -65,7 +65,7 @@
       "arm": "baseline",
       "group": "R",
       "repeats": 1,
-      "timeout": 5400,
+      "timeout": 7200,
       "note": "expected_pass=23 kinds={'cli': 12, 'web': 7, 'api': 4} inferred_all_pass"
     },
     {
@@ -73,7 +73,7 @@
       "arm": "baseline",
       "group": "R",
       "repeats": 1,
-      "timeout": 5400,
+      "timeout": 7200,
       "note": "expected_pass=7 kinds={'api': 1, 'web': 13} inferred_all_pass"
     },
     {
@@ -81,7 +81,7 @@
       "arm": "baseline",
       "group": "R",
       "repeats": 1,
-      "timeout": 5400,
+      "timeout": 7200,
       "note": "expected_pass=8 kinds={'web': 8} inferred_all_pass"
     },
     {
@@ -89,7 +89,7 @@
       "arm": "baseline",
       "group": "R",
       "repeats": 1,
-      "timeout": 5400,
+      "timeout": 7200,
       "note": "expected_pass=23 kinds={'web': 18, 'api': 8, 'cli': 4} inferred_all_pass"
     },
     {
@@ -253,5 +253,5 @@
       "note": "expected_pass=14 kinds={'cli': 12, 'api': 2}"
     }
   ],
-  "timeout_rationale": "单格 5400s：沙箱 agents.run_timeout_seconds=15000（框架自身预算远大于格窗），历史 implementer 时长 p50 10 / p90 34 / max 52 分钟 + 验证/serve/judge 轮次；3600s 会截断尾部格并按 infra 剔除（偏差）。超 90 分钟仍收口的格如实记 infra。"
+  "timeout_rationale": "单格 5400s：沙箱 agents.run_timeout_seconds=15000（框架自身预算远大于格窗），历史 implementer 时长 p50 10 / p90 34 / max 52 分钟 + 验证/serve/judge 轮次；3600s 会截断尾部格并按 infra 剔除（偏差）。超 90 分钟仍收口的格如实记 infra。 重冒烟实证：R 组两格 3600s 内未收口（implementer 41–55 分钟 + serve/场景 + judge 慢网关 153s stall + 修复循环）→ R 组 7200s。"
 }
