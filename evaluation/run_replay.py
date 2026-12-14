@@ -409,7 +409,11 @@ def read_spec_state(sandbox: Path, spec: str) -> dict:
     for line in m.group(1).splitlines():
         km = re.match(r"^-\s+(\w+):\s*(.*)$", line.strip())
         if km:
-            entry[km.group(1)] = km.group(2).strip()
+            v = km.group(2).strip()
+            # STATE.md 的空值字面量 ``null`` 须解析为 None：否则 error="null" 为真值——
+            # breaker_rate 把每格都计为熔断；drive_daemon 的「升级人工」停靠规则会把一切
+            # 在 testing 停留超宽限的格误停靠（P1 实证：10 格被误停靠，其中 9 格须重跑）
+            entry[km.group(1)] = None if v == "null" else v
     return entry
 
 
@@ -482,6 +486,7 @@ def drive_daemon(sandbox: Path, spec: str, timeout_s: int, log_path: Path,
         "rounds": _to_int_or_none(entry.get("_impl_run_budget_used")),
         "tokens_in": _to_int_or_none(entry.get("_tokens_in")),
         "tokens_out": _to_int_or_none(entry.get("_tokens_out")),
+        "cost_usd": _to_int_or_none(entry.get("_cost_usd")),
         "error": entry.get("error"),
     }
     return stats, timed_out
@@ -836,6 +841,8 @@ def _build_record(*, run_id, arm_name, spec, entry, surgeon, daemon_log,
             "in": stats.get("tokens_in"),
             "out": stats.get("tokens_out"),
         },
+        # 沙箱 STATE 的 _cost_usd（daemon 收口快照；无锚点时 null）
+        "cost_usd": stats.get("cost_usd"),
         "wallclock": round(time.monotonic() - started, 1),
         "timeout_s": timeout_s,
         "timed_out": timed_out,

@@ -189,11 +189,7 @@ def test_read_spec_state_parses_null_literal_as_none(rr, tmp_path):
     sb = tmp_path / "sb"
     (sb / ".fenix").mkdir(parents=True)
     (sb / ".fenix" / "STATE.md").write_text(
-        "### s
-- status: testing
-- error: null
-- rounds: 2
-", encoding="utf-8")
+        "### s\n- status: testing\n- error: null\n- rounds: 2\n", encoding="utf-8")
     e = rr.read_spec_state(sb, "s")
     assert e["error"] is None and e["status"] == "testing" and e["rounds"] == "2"
 
