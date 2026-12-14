@@ -17,7 +17,7 @@
       "arm": "baseline",
       "group": "R",
       "repeats": 3,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=17 kinds={'web': 18} | 可重复性子研究 ×3"
     },
     {
@@ -25,7 +25,7 @@
       "arm": "baseline",
       "group": "R",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=11 kinds={'web': 11}"
     },
     {
@@ -33,7 +33,7 @@
       "arm": "baseline",
       "group": "R",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=24 kinds={'web': 24} inferred_all_pass"
     },
     {
@@ -41,7 +41,7 @@
       "arm": "baseline",
       "group": "R",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=15 kinds={'web': 15} inferred_all_pass"
     },
     {
@@ -49,7 +49,7 @@
       "arm": "baseline",
       "group": "R",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=15 kinds={'web': 16}"
     },
     {
@@ -57,7 +57,7 @@
       "arm": "baseline",
       "group": "R",
       "repeats": 3,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=16 kinds={'web': 4, 'api': 2, 'cli': 10} | 可重复性子研究 ×3"
     },
     {
@@ -65,7 +65,7 @@
       "arm": "baseline",
       "group": "R",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=23 kinds={'cli': 12, 'web': 7, 'api': 4} inferred_all_pass"
     },
     {
@@ -73,7 +73,7 @@
       "arm": "baseline",
       "group": "R",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=7 kinds={'api': 1, 'web': 13} inferred_all_pass"
     },
     {
@@ -81,7 +81,7 @@
       "arm": "baseline",
       "group": "R",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=8 kinds={'web': 8} inferred_all_pass"
     },
     {
@@ -89,7 +89,7 @@
       "arm": "baseline",
       "group": "R",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=23 kinds={'web': 18, 'api': 8, 'cli': 4} inferred_all_pass"
     },
     {
@@ -97,7 +97,7 @@
       "arm": "baseline",
       "group": "A",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=12 kinds={'cli': 12}"
     },
     {
@@ -105,7 +105,7 @@
       "arm": "baseline",
       "group": "A",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=8 kinds={'cli': 8}"
     },
     {
@@ -113,7 +113,7 @@
       "arm": "baseline",
       "group": "A",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=12 kinds={'cli': 9, 'api': 2, 'web': 1}"
     },
     {
@@ -121,7 +121,7 @@
       "arm": "baseline",
       "group": "A",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=12 kinds={'cli': 12}"
     },
     {
@@ -129,7 +129,7 @@
       "arm": "baseline",
       "group": "A",
       "repeats": 3,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=20 kinds={'cli': 20} | 可重复性子研究 ×3"
     },
     {
@@ -137,7 +137,7 @@
       "arm": "baseline",
       "group": "A",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=15 kinds={'cli': 15}"
     },
     {
@@ -145,7 +145,7 @@
       "arm": "baseline",
       "group": "A",
       "repeats": 3,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=18 kinds={'cli': 18} | 可重复性子研究 ×3"
     },
     {
@@ -153,7 +153,7 @@
       "arm": "baseline",
       "group": "A",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=17 kinds={'cli': 17}"
     },
     {
@@ -161,7 +161,7 @@
       "arm": "baseline",
       "group": "A",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=10 kinds={'cli': 10}"
     },
     {
@@ -169,7 +169,7 @@
       "arm": "baseline",
       "group": "A",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=6 kinds={'cli': 6}"
     },
     {
@@ -177,7 +177,7 @@
       "arm": "baseline",
       "group": "S",
       "repeats": 3,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=16 kinds={'cli': 16} | 可重复性子研究 ×3"
     },
     {
@@ -185,7 +185,7 @@
       "arm": "baseline",
       "group": "S",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=10 kinds={'cli': 10}"
     },
     {
@@ -193,7 +193,7 @@
       "arm": "baseline",
       "group": "S",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=9 kinds={'cli': 9}"
     },
     {
@@ -201,7 +201,7 @@
       "arm": "baseline",
       "group": "S",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=8 kinds={'cli': 8}"
     },
     {
@@ -209,7 +209,7 @@
       "arm": "baseline",
       "group": "S",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=8 kinds={'cli': 8}"
     },
     {
@@ -217,7 +217,7 @@
       "arm": "baseline",
       "group": "S",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=6 kinds={'cli': 6}"
     },
     {
@@ -225,7 +225,7 @@
       "arm": "baseline",
       "group": "S",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=10 kinds={'cli': 10}"
     },
     {
@@ -233,7 +233,7 @@
       "arm": "baseline",
       "group": "S",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=13 kinds={'cli': 13}"
     },
     {
@@ -241,7 +241,7 @@
       "arm": "baseline",
       "group": "S",
       "repeats": 3,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=21 kinds={'cli': 18, 'web': 3} | 可重复性子研究 ×3"
     },
     {
@@ -249,8 +249,9 @@
       "arm": "baseline",
       "group": "S",
       "repeats": 1,
-      "timeout": 3600,
+      "timeout": 5400,
       "note": "expected_pass=14 kinds={'cli': 12, 'api': 2}"
     }
-  ]
+  ],
+  "timeout_rationale": "单格 5400s：沙箱 agents.run_timeout_seconds=15000（框架自身预算远大于格窗），历史 implementer 时长 p50 10 / p90 34 / max 52 分钟 + 验证/serve/judge 轮次；3600s 会截断尾部格并按 infra 剔除（偏差）。超 90 分钟仍收口的格如实记 infra。"
 }
