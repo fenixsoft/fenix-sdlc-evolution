@@ -1,0 +1,22 @@
+{
+  "name": "resmoke_v21_rerun",
+  "protocol": "v2.1 重冒烟补跑：两格因 surgeon worktree 同秒撞名（已修：路径含患者名）首跑失败",
+  "cells": [
+    {
+      "spec": "fix-provider-transient-backoff",
+      "arm": "baseline",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "web4/api2/cli10 + 跟踪契约（v3 构建 serve）：验证 serving 路径"
+    },
+    {
+      "spec": "add-cost-observability",
+      "arm": "baseline",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 3600,
+      "note": "11 条旧 schema web 场景 + serve-only 契约：验证旧集归一/迁移路径（推断全 pass）"
+    }
+  ]
+}
