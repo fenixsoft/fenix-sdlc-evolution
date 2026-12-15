@@ -96,6 +96,7 @@ python3 -m pytest tests/ -q --junit-xml=.fenix/regression/junit.xml
 | wo_regression | `admin.regression.enabled=false` | cfg | 有下游触碰任务 |
 | wo_distill | 归档蒸馏停用（approve_push 派发点摘除） | patch（core/pm_engine/engine.py） | knowledge_n>0 的 18 条 Path 2 |
 | vanilla_fasttrack | 关闭并行出题（`verify.parallel_planning=false`）+ spec-review 车道（`gates.spec_review_mode=never`） | cfg | 全部 |
+| agents_v2a | **非消融**（agent prompt 实验臂族）：17 个 `agents/*.md` 出处标签移出 + 模板内重复陈述删除，规则语义零改动（implementer.md 因字节快照锁保持 v1）；判定走非劣性框架 | patch（`agents/*.md`） | 全部 Path 2；门禁记录 `agent_prompt/v2a/GATES.md` |
 
 - patch 臂在 fenixd 外科医生检出（`surgeon_base_commit` 钉扎）上制作，`git apply --check`
   与 `--reverse --check` 双向幂等校验通过（校验记录与 patch sha256 见 arms.yaml 头注释）；

@@ -90,3 +90,21 @@ arms:
       .spec.yaml mode 字段逐 SPEC 声明（无全局强制键），本 cfg 按任务书定义
       削除 full 模式两条并行化/评审车道逼近 vanilla 单线派发形态。
     applicable_task_sets: [全部]
+
+  # ── agent prompt 实验臂族（协议 v2.1 §2 / evaluation/agent_prompt/README.md）────────────
+  # 判定框架为非劣性（协议 §5.2），不是消融的「差 ≥2」规则。制作基点 da737dd95（与基线同一
+  # 钉扎检出），门禁：lint_agent_contracts REQUIRED 全过 + fenixd 全套件 12,105 过
+  # （16 失败中 15 为本环境 v1 即失败：git 身份/ANTHROPIC env/node_modules 等，1 为
+  # implementer.md 字节快照锁 → 该文件保留 v1 原样）；明细见 evaluation/agent_prompt/v2a/CHANGELOG.md。
+  agents_v2a:
+    description: agent prompt 重构第一步——17 个 agents/*.md 的出处标签移出（→ agents/PROVENANCE.md 侧车）+ 模板内重复陈述删除；规则语义零改动
+    mechanism_off: []   # 非消融：不关闭机制，测量「改动是否无回归」
+    config_overrides: null
+    patch: agents_v2a.patch
+    patch_target: agents/*.md（13 文件修改 + PROVENANCE.md 新增；implementer.md 因 tests/fixtures/harness_claude_snapshot.json 字节锁定保持 v1）
+    patch_semantics: >-
+      v1 111,746 → v2a 108,108 字符（−3.3%），28 个 SPEC 名标签移出，删除完全被权威陈述
+      覆盖的重复句；契约字面量/测试锁定短语/MUST-MAY 强弱/数字全部不动；prompt_builder
+      动态注入段不动。sha256=d87cec2fc0c0baf7d9309c7c9fa3fd97ba8f2fa707cad877f966b42bbf4bde9c，
+      在 da737dd95 上双向幂等 forward/reverse/forward_again 全 PASS（2026-12-15）。
+    applicable_task_sets: [全部 Path 2（热路径 implementer 保持 v1 → 实际生效于 planner-judge / code-fix / fast-track / planner-plan 离线）]

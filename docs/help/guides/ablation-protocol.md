@@ -49,7 +49,7 @@
 | wo_distill | 归档蒸馏 | patch（approve_push 蒸馏派发点摘除） | knowledge_n>0 的 18 条（按 snapshot_manifest 实测） |
 | vanilla_fasttrack | 并行出题 + spec-review 车道 | cfg（`verify.parallel_planning=false` + `gates.spec_review_mode=never`） | 全部（v2.1 注：冻结集注入后并行出题本就短路、spec-review 在 ready 起点不触发——该臂在 Path 2 重放中近似 baseline，P2 需重审其可度量性） |
 
-**v2.1 新增臂族（agent prompt 实验，用户批准的框架）**：`agents_v2a`（出处段移出 + 去重）→ `agents_v2b`（策略段重写）→ `agents_en`（被接受 v2 的英文版）。实现方式 = patch 臂，打在外科医生 worktree 的 `agents/*.md` 上（沙箱 `.fenix/core` 为指向外科医生的软链，`AGENT_PROMPT_DIR = Path(__file__).resolve().parents[2] / "agents"` 解析到外科医生根——已实测）。判定框架为**非劣性**（§5.2），不是消融的「差 ≥2」规则。
+**v2.1 新增臂族（agent prompt 实验，用户批准的框架）**：`agents_v2a`（出处段移出 + 去重；**2026-12-15 已产出并通过门禁**：lint PASS、fenixd 全套件 12,105 过且零 v2a 引起的失败、patch 双向幂等 PASS——记录 `evaluation/agent_prompt/v2a/GATES.md`）→ `agents_v2b`（策略段重写）→ `agents_en`（被接受 v2 的英文版）。实现方式 = patch 臂，打在外科医生 worktree 的 `agents/*.md` 上（沙箱 `.fenix/core` 为指向外科医生的软链，`AGENT_PROMPT_DIR = Path(__file__).resolve().parents[2] / "agents"` 解析到外科医生根——已实测）。判定框架为**非劣性**（§5.2），不是消融的「差 ≥2」规则。
 
 patch 制作与校验：在钉扎检出上精确替换后 `git diff` 导出；每个 patch 做「未应用态正向 check → 应用 → 已应用态反向 check → 反向还原 → 再正向 check」双向幂等序列，sha256 与校验结论记进 arms.yaml 头注释。
 

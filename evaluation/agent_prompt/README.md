@@ -1,7 +1,8 @@
 # agent_prompt/ — agent 提示词重构实验（契约清单 + 门禁 + 分阶段臂）
 
-> 状态：准备就绪（2026-12-14，用户批准的框架：非劣性 + 连续辅指标；v2a → v2b → en 分阶段）。
-> 前置：P1 baseline（`evaluation/batches/p1_baseline.json`）给出噪声底线后再启动任何 agents_* 臂。
+> 状态：**v2a 候选已产出并通过全部门禁**（2026-12-15，`v2a/agents/` + `v2a/CHANGELOG.md` + `v2a/GATES.md`，臂 `agents_v2a` 已登记 arms.yaml）；重放度量（每格 ≥2 次，约 60 run）待用户批准预算后启动。
+> 用户决定：v2a 对 17 个文件全部执行（出处标签移出 + 重复陈述删除）。
+> 发现：implementer.md 被 `tests/fixtures/harness_claude_snapshot.json` 逐字节锁定——v2a 保留其 v1 原样，v2b 须连同快照一起处理。
 
 ## 1. 问题量化（2026-12-14 实测）
 
