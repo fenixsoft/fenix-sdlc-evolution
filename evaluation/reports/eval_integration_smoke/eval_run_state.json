@@ -1,0 +1,34 @@
+{
+  "eval": "eval_integration_smoke",
+  "dry_run": false,
+  "started_at": "2026-12-31T13:20:11Z",
+  "updated_at": "2026-12-31T13:23:51Z",
+  "finished_at": null,
+  "budget_capped": false,
+  "budget": {
+    "cap_usd": 50.0,
+    "cost_total_usd": 0.0,
+    "cost_unknown": 0,
+    "budget_capped": false
+  },
+  "layers": [
+    {
+      "layer": "l1",
+      "tool": "run_batch",
+      "status": "layer_error",
+      "record_paths": [],
+      "detail": {
+        "rc": 1,
+        "timed_out": false,
+        "batch_dir": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798722443/evaluation/runs/batch_eval_integration_smoke_l1",
+        "ledger_rows": 1,
+        "records": 0,
+        "plan_file": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798722443/evaluation/reports/eval_integration_smoke/plan_l1.json",
+        "wallclock": 220.7,
+        "stderr_tail": "File \"/usr/lib/python3.10/concurrent/futures/thread.py\", line 58, in run\n    result = self.fn(*self.args, **self.kwargs)\n  File \"/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798722443/evaluation/run_batch.py\", line 431, in run_chain\n    row = run_cell(cell, repeat, args, env, ledger, log_dir)\n  File \"/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798722443/evaluation/run_batch.py\", line 412, in run_cell\n    _log_tracking(row, tracking_uri)\nNameError: name 'tracking_uri' is not defined\n"
+      }
+    }
+  ],
+  "reports": null,
+  "tracking": null
+}

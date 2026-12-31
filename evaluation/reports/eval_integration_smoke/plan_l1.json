@@ -1,0 +1,20 @@
+{
+  "name": "eval_integration_smoke_l1",
+  "cells": [
+    {
+      "spec": "evo-add-self-review-dsh-events-dedup",
+      "arm": "baseline",
+      "repeats": 1,
+      "timeout": 7200,
+      "group": "S"
+    },
+    {
+      "spec": "evo-add-self-review-dsh-events-dedup",
+      "arm": "bare_agent",
+      "repeats": 1,
+      "timeout": 5400,
+      "agent": "claude",
+      "group": "S"
+    }
+  ]
+}

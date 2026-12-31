@@ -1,0 +1,20 @@
+批次 eval_integration_smoke_l1: 2 格 / 2 次 · 并行 2 · 超时 7200s · fenixd_root /mnt/docker-nvme/root/fenixd-eval-pinned · 账本 /mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798722443/evaluation/runs/batch_eval_integration_smoke_l1/progress.jsonl
+  - evo-add-self-review-dsh-events-dedup.baseline  repeats=1  group=S
+  - evo-add-self-review-dsh-events-dedup.bare_agent  repeats=1  group=S
+[21:20:11] evo-add-self-review-dsh-events-dedup.baseline r1 → rc=1 verdict=None status=None wall=0.6s (done 1/2)
+Traceback (most recent call last):
+  File "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798722443/evaluation/run_batch.py", line 683, in <module>
+    sys.exit(main())
+  File "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798722443/evaluation/run_batch.py", line 651, in main
+    f.result()
+  File "/usr/lib/python3.10/concurrent/futures/_base.py", line 451, in result
+    return self.__get_result()
+  File "/usr/lib/python3.10/concurrent/futures/_base.py", line 403, in __get_result
+    raise self._exception
+  File "/usr/lib/python3.10/concurrent/futures/thread.py", line 58, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798722443/evaluation/run_batch.py", line 431, in run_chain
+    row = run_cell(cell, repeat, args, env, ledger, log_dir)
+  File "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798722443/evaluation/run_batch.py", line 412, in run_cell
+    _log_tracking(row, tracking_uri)
+NameError: name 'tracking_uri' is not defined
