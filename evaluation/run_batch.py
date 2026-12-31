@@ -26,6 +26,9 @@
       --env-file /root/fenixd/.fenix/systemd.env --parallel 4
   python3 evaluation/run_batch.py --plan ... --dry-run      # 只打印调度表
   python3 evaluation/run_batch.py --plan ... --finalize-only  # 只跑批末收口（报告链）
+  python3 evaluation/run_batch.py --layer l2b \             # L2 卡层（与 --plan 互斥）：
+      --l2b-limit 2 --fenixd-root /root/fenixd \            # 按卡清单生成 卡×两臂 cells，
+      --env-file /root/fenixd/.fenix/systemd.env            # 分派 evaluation/l2_card_exec.py
 退出码：0 全部格子有账本行 · 1 计划/环境错误 · 2 批次内仍有 infra 格（已重试一次）。
 
 批末收口（SPEC add-eval-observability-report，fail-open）：批次执行完写 summary.json
@@ -85,9 +88,51 @@ def load_plan(path: Path) -> dict:
             raise ValueError(f"replay 格缺 spec/arm: {c}")
         if kind == "swebench" and not c.get("instance"):
             raise ValueError(f"swebench 格缺 instance: {c}")
+        if kind == "l2b" and not (c.get("card") and c.get("arm")):
+            raise ValueError(f"l2b 格缺 card/arm: {c}")
         if int(c.get("repeats", 1)) < 1:
             raise ValueError(f"repeats 须 ≥1: {c}")
     return plan
+
+
+def build_l2b_plan(args) -> dict:
+    """--layer l2b：按卡清单生成 L2 卡 × 两臂分派 cells（不要求 --plan）。
+
+    选卡优先级：``--l2b-cards``（逗号分隔显式 id，供 fixture 冒烟）→
+    ``--l2b-manifest``（data/l2b/l2b_manifest.json 全量，可 --l2b-family
+    过滤 / --l2b-limit 截断）。每卡 × ``--l2b-arms`` 各生成一格
+    {tool: l2b, card, arm}。
+    """
+    if args.l2b_cards:
+        card_ids = [c.strip() for c in args.l2b_cards.split(",") if c.strip()]
+    else:
+        manifest_path = (Path(args.l2b_manifest) if not Path(args.l2b_manifest).is_absolute()
+                         else Path(args.l2b_manifest))
+        if not manifest_path.is_file():
+            raise ValueError(f"l2b 清单不存在: {manifest_path}")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        entries = manifest.get("cards") if isinstance(manifest, dict) else None
+        if not isinstance(entries, list) or not entries:
+            raise ValueError(f"l2b 清单无 cards 列表: {manifest_path}")
+        card_ids = [e["id"] for e in entries if isinstance(e, dict) and e.get("id")]
+        if args.l2b_family:
+            families = set(args.l2b_family)
+            card_ids = [e["id"] for e in entries
+                        if isinstance(e, dict) and e.get("family") in families
+                        and e.get("id")]
+    if args.l2b_limit is not None and args.l2b_limit > 0:
+        card_ids = card_ids[: args.l2b_limit]
+    if not card_ids:
+        raise ValueError("l2b 层选卡为空（检查 --l2b-cards / --l2b-family / 清单）")
+    arms = [a.strip() for a in args.l2b_arms.split(",") if a.strip()]
+    bad = [a for a in arms if a not in ("fenix", "bare_agent")]
+    if bad:
+        raise ValueError(f"l2b 臂非法（仅 fenix / bare_agent）: {bad}")
+    cells = [{"tool": "l2b", "card": cid, "arm": arm, "repeats": args.l2b_repeats,
+              "timeout": args.timeout, "group": f"l2b:{cid}"}
+             for cid in card_ids for arm in arms]
+    name = args.l2b_name or f"l2b_{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}"
+    return {"name": name, "layer": "l2b", "cells": cells}
 
 
 def list_fenix_branches(fenixd_root: Path) -> set:
@@ -136,6 +181,10 @@ class Ledger:
 
 
 def cell_id(cell: dict) -> str:
+    if cell.get("tool") == "l2b":
+        # L2 卡格：l2b.<card>.<arm>（卡 id 含非路径安全字符时按原样保留——
+        # 只作账本键与日志名，不作文件路径）
+        return f"l2b.{cell['card']}.{cell['arm']}"
     return f"{cell.get('spec') or cell.get('instance')}.{cell.get('arm') or 'swebench'}"
 
 
@@ -306,6 +355,19 @@ def run_cell(cell: dict, repeat: int, args, env: dict, ledger: Ledger, log_dir: 
                 cmd = [sys.executable, str(EVAL_ROOT / "run_replay.py"), "--arm", cell["arm"],
                        "--spec", spec, "--timeout", str(cell.get("timeout", args.timeout)),
                        "--fenixd-root", args.fenixd_root] + (["--rerun"] if rerun else [])
+        elif kind == "l2b":
+            # L2 卡格（SPEC add-l2-card-executor）：分派 l2_card_exec（临时卡项目
+            # 自建自管，无患者沙箱重建步）；--fenixd-root 兼作 --surgeon-root
+            # （钉扎检出），env-file 透传（daemon/裸 agent 网关环境同源）
+            cmd = [sys.executable, str(EVAL_ROOT / "l2_card_exec.py"),
+                   "--card", cell["card"], "--arm", cell["arm"],
+                   "--timeout", str(cell.get("timeout", args.timeout)),
+                   "--surgeon-root", str(args.fenixd_root),
+                   "--runs-root", str(Path(args.runs_root) if args.runs_root else RUNS_DIR)]
+            if args.env_file:
+                cmd += ["--env-file", args.env_file]
+            if rerun:
+                cmd += ["--rerun"]
         else:
             cmd = [sys.executable, str(EVAL_ROOT / "run_swebench.py"), "--instance", cell["instance"],
                    "--timeout", str(cell.get("timeout", args.timeout)),
@@ -427,7 +489,7 @@ def finalize_reports(plan: dict, plan_path: Path, batch_dir: Path,
     任一步异常只记日志，不阻断批次。
     """
     reports_root = reports_root or REPORTS_DIR
-    name = plan.get("name") or plan_path.stem
+    name = plan.get("name") or (plan_path.stem if plan_path else "l2b")
     dest = reports_root / name
     runs_dest = dest / "runs"
     steps: dict = {}
@@ -468,7 +530,19 @@ def finalize_reports(plan: dict, plan_path: Path, batch_dir: Path,
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="消融评测批量驱动（并发调度 / 断点续跑 / infra 重跑一次）")
-    ap.add_argument("--plan", required=True, help="批次计划 JSON（含 cells 列表）")
+    layer = ap.add_mutually_exclusive_group(required=True)
+    layer.add_argument("--plan", help="批次计划 JSON（含 cells 列表）")
+    layer.add_argument("--layer", choices=("l2b",),
+                       help="内置分派层：l2b = 按 L2 卡清单生成 卡×两臂 cells（SPEC add-l2-card-executor）")
+    ap.add_argument("--l2b-manifest", default="data/l2b/l2b_manifest.json",
+                    help="l2b 层卡清单（--l2b-cards 未给时消费）")
+    ap.add_argument("--l2b-cards", help="逗号分隔显式卡 id（覆盖清单选卡；fixture 冒烟用）")
+    ap.add_argument("--l2b-arms", default="fenix,bare_agent",
+                    help="l2b 层臂列表（逗号分隔，fenix / bare_agent）")
+    ap.add_argument("--l2b-family", action="append", help="按族过滤清单卡（可重复）")
+    ap.add_argument("--l2b-limit", type=int, help="截取前 N 张卡")
+    ap.add_argument("--l2b-repeats", type=int, default=1, help="l2b 层每格重复次数（默认 1）")
+    ap.add_argument("--l2b-name", help="l2b 批次名（缺省 l2b_<UTC时间戳>）")
     ap.add_argument("--fenixd-root", help="钉扎检出路径（worktree/归档尺/config 模板来源）；--finalize-only 时可省")
     ap.add_argument("--env-file", help="KEY=value 环境文件（生产 daemon systemd.env），合并进子进程环境")
     ap.add_argument("--parallel", type=int, default=4)
@@ -487,13 +561,17 @@ def main(argv=None) -> int:
                     help="收口时删除本次批次运行期间新增的 fenix/* 分支（钉扎检出 refs）")
     args = ap.parse_args(argv)
 
-    plan_path = Path(args.plan)
+    plan_path = None
     try:
-        plan = load_plan(plan_path)
+        if args.layer:
+            plan = build_l2b_plan(args)
+        else:
+            plan_path = Path(args.plan)
+            plan = load_plan(plan_path)
     except (OSError, ValueError, json.JSONDecodeError) as e:
         print(f"批次计划不可用: {e}", file=sys.stderr)
         return 1
-    batch_name = plan.get("name") or plan_path.stem
+    batch_name = plan.get("name") or (plan_path.stem if plan_path else "l2b")
     runs_root = Path(args.runs_root) if args.runs_root else RUNS_DIR
     reports_root = Path(args.reports_root) if args.reports_root else REPORTS_DIR
     batch_dir = runs_root / f"batch_{batch_name}"
@@ -532,7 +610,7 @@ def main(argv=None) -> int:
 
     cells = plan["cells"]
     total_runs = sum(int(c.get("repeats", 1)) for c in cells)
-    batch_dir = RUNS_DIR / f"batch_{plan.get('name', Path(args.plan).stem)}"
+    batch_dir = runs_root / f"batch_{plan.get('name') or (plan_path.stem if plan_path else 'l2b')}"
     log_dir = batch_dir / "logs"
     print(f"批次 {plan.get('name', '?')}: {len(cells)} 格 / {total_runs} 次 · 并行 {args.parallel} · "
           f"超时 {args.timeout}s · fenixd_root {fenixd_root} · 账本 {batch_dir / 'progress.jsonl'}")

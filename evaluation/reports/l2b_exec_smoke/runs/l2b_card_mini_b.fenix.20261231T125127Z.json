@@ -1,0 +1,54 @@
+{
+  "run_id": "l2b_card_mini_b.fenix.20261231T125127Z",
+  "card": "l2b_card_mini_b",
+  "spec": "l2b-card-mini-b",
+  "arm": "fenix",
+  "family": "lib",
+  "tier": "low",
+  "title": "自检迷你大写化",
+  "status_source": "l2b_validate",
+  "verdict": "pass",
+  "reason": null,
+  "hidden_passed": true,
+  "hidden_passed_n": 1,
+  "hidden_total": 1,
+  "nfr_pass": true,
+  "nfr_detail": {
+    "nfr_pass": true,
+    "reason": ""
+  },
+  "nfr_baseline": {
+    "smell_density_per_kloc": 0.0,
+    "security_violations": 0,
+    "workload_ms": 0.008330214768648148
+  },
+  "hidden_output_tail": "SUMMARY passed=1 failed=0",
+  "reasons": [],
+  "tokens": {
+    "in": 1293458,
+    "out": 17966
+  },
+  "cost_usd": null,
+  "wallclock": 213.0,
+  "rounds": 1,
+  "final_status": "done",
+  "timed_out": false,
+  "blocked_parked": false,
+  "parked_reason": null,
+  "timeout_s": 420,
+  "rerun": false,
+  "patient_commit": null,
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "config_sha256": "1c9465d82ad801be4466bfde9c6af52f8748c8af2389dfb38783c6e81a36e3f3",
+  "model_routing": {
+    "agent": "fenixd",
+    "model": "glm-5.3-flash",
+    "subagent_model": "claude-sonnet-5"
+  },
+  "harness_sha": "c52d12d",
+  "error": null,
+  "project_dir": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-l2-card-executor-1798719616/evaluation/sandboxes/l2b/l2b_card_mini_b.fenix",
+  "run_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-l2-card-executor-1798719616/evaluation/runs/logs/l2b-card-mini-b.l2b_card_mini_b.fenix.daemon.log",
+  "recorded_at": "2026-12-31T12:55:00Z",
+  "generated_by": "evaluation/l2_card_exec.py"
+}

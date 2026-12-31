@@ -1,0 +1,76 @@
+{
+  "arm_filter": null,
+  "min_repeats": 2,
+  "n_cells_repeated": 2,
+  "n_runs_in_repeated_cells": 4,
+  "cell_verdict_agreement": 1.0,
+  "retention_within_sd": null,
+  "retention_between_sd": null,
+  "rounds_within_sd": 0.0,
+  "wallclock_within_sd": 2.0,
+  "cells": [
+    {
+      "spec": "l2b-card-mini",
+      "arm": "bare_agent",
+      "group": null,
+      "n": 2,
+      "verdicts": [
+        "pass",
+        "pass"
+      ],
+      "verdict_agree": true,
+      "retention": [],
+      "retention_sd": null,
+      "rounds": [
+        1,
+        1
+      ],
+      "rounds_sd": 0.0,
+      "wallclock": [
+        30.8,
+        29.2
+      ],
+      "wallclock_sd": 1.1314,
+      "final_status": [
+        null,
+        null
+      ],
+      "run_ids": [
+        "l2b_card_mini.bare_agent.20261231T123403Z",
+        "l2b_card_mini.bare_agent.20261231T125058Z"
+      ]
+    },
+    {
+      "spec": "l2b-card-mini-b",
+      "arm": "bare_agent",
+      "group": null,
+      "n": 2,
+      "verdicts": [
+        "pass",
+        "pass"
+      ],
+      "verdict_agree": true,
+      "retention": [],
+      "retention_sd": null,
+      "rounds": [
+        1,
+        1
+      ],
+      "rounds_sd": 0.0,
+      "wallclock": [
+        21.9,
+        25.9
+      ],
+      "wallclock_sd": 2.8284,
+      "final_status": [
+        null,
+        null
+      ],
+      "run_ids": [
+        "l2b_card_mini_b.bare_agent.20261231T123434Z",
+        "l2b_card_mini_b.bare_agent.20261231T125500Z"
+      ]
+    }
+  ],
+  "note": "二元 verdict n=30 配对的 95% CI 半宽约 ±15–20 点（取决于不一致对数）；单次 n=30 无法证明比这更细的无回归——重构类实验以连续辅指标与重复运行为主（协议 §5.2/§5.3）。"
+}
