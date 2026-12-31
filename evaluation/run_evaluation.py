@@ -421,6 +421,9 @@ def _dispatch_l2(layer: dict, ctx: dict) -> dict:
                 rec_path = str(new[-1])
         if rec_path:
             record_paths.append(rec_path)
+            # 逐格即时刷新累计成本（层内护栏粒度：下一格入口检查用最新值）
+            ctx.setdefault("collected_records", []).append(rec_path)
+            _refresh_budget(ctx, ctx["collected_records"])
         cell_status = "ok" if rc == 0 else ("fail" if rc == 3 else
                                             ("infra" if rc == 2 or timed_out else "layer_error"))
         if rc == 1 and not rec_path:
@@ -690,7 +693,8 @@ def main(argv=None) -> int:
     write_state(ctx)
 
     # 依序分派各层（D2：任何一层失败不阻断其他层；task 1.2：超 cap 跳过后续格）
-    record_paths: list = []
+    ctx["collected_records"] = []
+    record_paths = ctx["collected_records"]
     for layer in resolved["layers"]:
         if not budget_check(ctx["budget"]):
             result = _budget_skip_layer(layer, ctx)
@@ -706,17 +710,22 @@ def main(argv=None) -> int:
                 result = {"layer": layer["id"], "tool": layer["tool"], "status": "layer_error",
                           "record_paths": [], "detail": {"error": f"{type(e).__name__}: {e}"}}
         ctx["layer_results"].append(result)
-        record_paths.extend(result.get("record_paths") or [])
+        record_paths.extend(p for p in (result.get("record_paths") or []) if p not in record_paths)
         _refresh_budget(ctx, record_paths)
         if any(c.get("reason") == "budget_capped" for r in ctx["layer_results"]
                for c in (r.get("cells") or [])):
             ctx["budget"]["budget_capped"] = True
         write_state(ctx)
 
-    # 聚合 → 报告 → tracking（fail-open 报告链）
-    ctx["report_steps"] = _report_chain(resolved, record_paths, ctx)
+    # 聚合 → 报告 → tracking（fail-open 报告链）。L3 fault 记录不进归档聚合面
+    # 与 tracking（ADR-006 目录隔离同一纪律：不写共享 evaluation/runs/，也不进
+    # 共享运行面；预算累计仍计入，仅作 cost_unknown 标注）。
+    fault_tools = {"run_fault_batch"}
+    run_records = [p for r in ctx["layer_results"] if r.get("tool") not in fault_tools
+                   for p in (r.get("record_paths") or [])]
+    ctx["report_steps"] = _report_chain(resolved, run_records, ctx)
     write_state(ctx)
-    ctx["tracking"] = _track_records(record_paths, ctx)
+    ctx["tracking"] = _track_records(run_records, ctx)
 
     ctx["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     write_state(ctx)
