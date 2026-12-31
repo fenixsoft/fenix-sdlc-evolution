@@ -133,15 +133,19 @@ def run_git(args, cwd, check=True, timeout=120):
     return sh(["git", *args], cwd=cwd, check=check, timeout=timeout)
 
 
-def pytest_env():
+def pytest_env(pythonpath=None):
     """判定环境与宿主解耦（同 run_swebench.judge 口径）：剥离 PYTHONPATH 防
-    宿主包静默混入；PYTHONDONTWRITEBYTECODE 防 __pycache__ 散件污染工作树。"""
+    宿主包静默混入；PYTHONDONTWRITEBYTECODE 防 __pycache__ 散件污染工作树。
+    pythonpath 注入项仅限患者克隆内部目录（--src-subdir，src-layout 仓的
+    历史源码优先于已安装包，三端语义成立的前提），非宿主泄漏。"""
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    if pythonpath is not None:
+        env["PYTHONPATH"] = str(pythonpath)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     return env
 
 
-def run_pytest(python, cwd, targets, timeout):
+def run_pytest(python, cwd, targets, timeout, pythonpath=None):
     """跑 pytest -q --tb=no，解析摘要计数。返回 dict：
     passed/failed/errors/collected/timeout/rc/out。收集崩溃（usage error
     rc=4 等）按 collected=0 处理，交由调用方按三端语义判废。
@@ -152,7 +156,8 @@ def run_pytest(python, cwd, targets, timeout):
             [python, "-m", "pytest", "-q", "--tb=no",
              "--continue-on-collection-errors", "-p", "no:cacheprovider",
              *targets],
-            cwd=cwd, check=False, timeout=timeout, env=pytest_env(),
+            cwd=cwd, check=False, timeout=timeout,
+            env=pytest_env(pythonpath),
         )
     except subprocess.TimeoutExpired:
         return {"passed": 0, "failed": 0, "errors": 0, "collected": 0,
@@ -170,7 +175,7 @@ def run_pytest(python, cwd, targets, timeout):
             "rc": proc.returncode, "out": out[-2000:]}
 
 
-def collect_tests(python, cwd, target, timeout):
+def collect_tests(python, cwd, target, timeout, pythonpath=None):
     """--collect-only -q 收集测试 id 列表（reference 端 hidden 清单与计数）。"""
     try:
         proc = sh(
@@ -215,6 +220,10 @@ def ensure_repo(repo: str, ref: str | None, timeout: int):
         probe = run_git(["rev-parse", "--git-dir"], clone_dir, check=False)
         if probe.returncode == 0:
             print(f"[clone] 缓存命中: {clone_dir}", file=sys.stderr)
+            if is_url(repo):  # 历史缓存可能缺代理配置（惰性取块必需）
+                proxy = resolve_proxy()
+                run_git(["config", "http.proxy", proxy], clone_dir)
+                run_git(["config", "https.proxy", proxy], clone_dir)
         else:  # 半成品残骸（clone 被强杀等）：删掉重克隆自愈
             print(f"[clone] 缓存残骸，重克隆: {clone_dir}", file=sys.stderr)
             shutil.rmtree(clone_dir, ignore_errors=True)
@@ -235,6 +244,11 @@ def ensure_repo(repo: str, ref: str | None, timeout: int):
         except (RuntimeError, subprocess.TimeoutExpired) as e:
             raise InfraError(f"克隆失败（网络/代理/超时）: {e}") from e
         if is_url(repo):  # partial clone 补全钉扎 ref 所需对象
+            # 代理持久化进仓配置：clone 后的惰性取块/后续 fetch 都从仓配置
+            # 读代理（命令行 -c 不入配置，缺了会让旧提交检出失败）
+            proxy = resolve_proxy()
+            run_git(["config", "http.proxy", proxy], clone_dir)
+            run_git(["config", "https.proxy", proxy], clone_dir)
             run_git(["fetch", "--filter=blob:none", "origin"], clone_dir,
                     timeout=timeout)
     if ref:
@@ -249,14 +263,15 @@ def ensure_repo(repo: str, ref: str | None, timeout: int):
 # 步骤 2：基线
 # ---------------------------------------------------------------------------
 
-def baseline(clone: Path, python: str, timeout: int) -> dict:
+def baseline(clone: Path, python: str, timeout: int, pythonpath=None) -> dict:
     """钉扎提交上全量测试基线：计数 + 坏文件名单（候选质量过滤器）。收集
     崩溃/超时 → infra（提示装配依赖后重试），不伪装成「0 任务判定不过」。"""
     try:
         proc = sh([python, "-m", "pytest", "-q", "--tb=no",
                    "--continue-on-collection-errors",
                    "-p", "no:cacheprovider", "--co"],
-                  cwd=clone, check=False, timeout=timeout, env=pytest_env())
+                  cwd=clone, check=False, timeout=timeout,
+                  env=pytest_env(pythonpath))
     except subprocess.TimeoutExpired as e:
         raise InfraError(f"钉扎提交上测试收集超时（{timeout}s）: {e}") from e
     if proc.returncode != 0 and "collected" not in proc.stdout:
@@ -264,9 +279,16 @@ def baseline(clone: Path, python: str, timeout: int) -> dict:
             "钉扎提交上测试收集崩溃（依赖缺失/测试框架不兼容？）。请先装配"
             f"该仓库依赖后重试。pytest stderr 尾部: {proc.stderr.strip()[-300:]}"
         )
-    run = run_pytest(python, clone, ["."], timeout)
+    run = run_pytest(python, clone, ["."], timeout, pythonpath)
     if run["failed"] == 0 and run["errors"] == 0 and not run["timeout"]:
         bad = None  # None = 全绿（不设文件级过滤）
+    elif run["passed"] == 0 and run["failed"] == 0 and run["errors"] > 0:
+        # 零通过零失败纯报错 = 环境装配破损（import 崩/生成模块缺失），
+        # 探测必全灭，快速 infra 出仓并提示装配
+        raise InfraError(
+            "基线全灭（passed=0, errors>0）：目标仓测试环境装配破损（import "
+            "错误/构建时生成模块缺失等）。请先装配该仓依赖（如 pip install "
+            "-e <克隆>）后重试。pytest 输出尾部: " + run["out"][-300:])
     else:
         # 有失败/错误时复核失败文件名单（-v 行含文件路径）；超时按全量
         # 复核处理（超时轮的失败名单不完整，宁滥勿缺地全收）
@@ -275,13 +297,18 @@ def baseline(clone: Path, python: str, timeout: int) -> dict:
                           "--continue-on-collection-errors",
                           "-p", "no:cacheprovider", "."],
                          cwd=clone, check=False, timeout=timeout,
-                         env=pytest_env())
+                         env=pytest_env(pythonpath))
         except subprocess.TimeoutExpired:
             verbose = type("P", (), {"stdout": ""})()
         bad = set()
         for ln in verbose.stdout.splitlines():
+            ln = re.sub(r"\x1b\[[0-9;]*m", "", ln)  # pytest 会输出 ANSI 色码
             m = re.match(r"^(\S+?)::.*?\b(FAILED|ERROR)\b", ln)
             if m:
+                bad.add(m.group(1))
+                continue
+            m = re.match(r"^(?:ERROR|FAILED)\s+(\S+\.py)$", ln)
+            if m:  # 收集错误行（无 :: 形态）：ERROR tests/test_x.py
                 bad.add(m.group(1))
     return {"passed": run["passed"], "failed": run["failed"],
             "errors": run["errors"], "timeout": run["timeout"],
@@ -438,8 +465,23 @@ def added_test_names(clone: Path, base: str, ref: str, test_path: str) -> list:
 # ---------------------------------------------------------------------------
 
 def checkout(clone: Path, sha: str):
-    run_git(["checkout", "-f", "--detach", sha], clone)
-    run_git(["clean", "-fdq"], clone)
+    """钉扎检出。partial clone（blob:none）检出旧提交会触发惰性取块：缺代理
+    配置时取块失败（clone 命令行 -c 不入仓配置）→ 带代理重试一次，仍败按
+    infra 出仓（网络恢复后重跑即可续跑）。不 clean：目标仓的环境装配产物
+    （如 hatch-vcs 生成的 _version.py）是 untracked，clean 会拆掉装配；
+    滴漏面由 PYTHONDONTWRITEBYTECODE + no:cacheprovider 压住，tracked 文件
+    由 checkout -f 保证与提交一致。"""
+    try:
+        run_git(["checkout", "-f", "--detach", sha], clone)
+    except RuntimeError:
+        proxy = resolve_proxy()
+        r = run_git(["-c", f"http.proxy={proxy}", "-c",
+                     f"https.proxy={proxy}", "checkout", "-f", "--detach",
+                     sha], clone, check=False)
+        if r.returncode != 0:
+            raise InfraError(
+                f"检出 {sha[:12]} 失败（惰性取块/代理不可达？）: "
+                f"{r.stderr.strip()[-200:]}") from None
 
 
 def drop_file(clone: Path, rel_path: str, content: bytes):
@@ -464,7 +506,7 @@ def _all_pass(step: dict) -> bool:
 
 
 def pick_p2p(clone: Path, base: str, ref: str, test_path: str, tree_ref: list,
-             python: str, timeout: int, budget: int):
+             python: str, timeout: int, budget: int, pythonpath=None):
     """P2P 兄弟文件选取：同测试目录、base↔reference 逐字节一致、含 ≥1 测试、
     两端全过。体积降序预排（代理覆盖面），取前 budget 个逐一探测。"""
     tdir = str(Path(test_path).parent)
@@ -482,9 +524,9 @@ def pick_p2p(clone: Path, base: str, ref: str, test_path: str, tree_ref: list,
         content = read_blob(clone, ref, s)
         checkout(clone, base)
         drop_file(clone, s, content)
-        at_base = run_pytest(python, clone, [s], timeout)
+        at_base = run_pytest(python, clone, [s], timeout, pythonpath)
         checkout(clone, ref)
-        at_ref = run_pytest(python, clone, [s], timeout)
+        at_ref = run_pytest(python, clone, [s], timeout, pythonpath)
         if _all_pass(at_base) and _all_pass(at_ref):
             return s, content, {"base": at_base, "reference": at_ref}
     return None
@@ -492,10 +534,10 @@ def pick_p2p(clone: Path, base: str, ref: str, test_path: str, tree_ref: list,
 
 def probe_candidate(clone: Path, base: str, ref: str, test_path: str,
                     hidden_bytes: bytes, python: str, timeout: int,
-                    p2p_budget: int, tree_ref: list):
+                    p2p_budget: int, tree_ref: list, pythonpath=None):
     """三端探测。返回 (task_meta_p2p 部分, detail) 或 None（不自洽）。"""
     p2p = pick_p2p(clone, base, ref, test_path, tree_ref, python, timeout,
-                   p2p_budget)
+                   p2p_budget, pythonpath)
     if p2p is None:
         return None, {"reason": "no-stable-p2p-sibling"}
     p2p_path, p2p_bytes, p2p_detail = p2p
@@ -503,11 +545,11 @@ def probe_candidate(clone: Path, base: str, ref: str, test_path: str,
     checkout(clone, base)
     drop_file(clone, test_path, hidden_bytes)
     drop_file(clone, p2p_path, p2p_bytes)
-    hidden_at_base = run_pytest(python, clone, [test_path], timeout)
+    hidden_at_base = run_pytest(python, clone, [test_path], timeout, pythonpath)
     p2p_at_base = p2p_detail["base"]
     # reference 端：checkout 后两文件天然为 reference 内容，无需放回
     checkout(clone, ref)
-    hidden_at_ref = run_pytest(python, clone, [test_path], timeout)
+    hidden_at_ref = run_pytest(python, clone, [test_path], timeout, pythonpath)
     p2p_at_ref = p2p_detail["reference"]
     base_fail = (not hidden_at_base["timeout"]) and \
         (hidden_at_base["failed"] + hidden_at_base["errors"] >= 1)
@@ -594,17 +636,19 @@ def render_task_md(meta: dict, added: list, slice_files: list) -> str:
 """
 
 
-def next_task_id(out_dir: Path, start: int | None) -> str:
-    if start is not None:
-        n = start
-    else:
+def next_task_id(out_dir: Path, start: int | None):
+    """下一个任务 id。start=None 时扫 out 目录取最大已用号续号；
+    start 为显式起始序号（下一个可用号）。返回 (task_id, 已用号)。"""
+    if start is None:
         n = 0
         if out_dir.is_dir():
             for d in out_dir.iterdir():
                 m = re.fullmatch(r"l2a-(\d+)", d.name)
                 if m:
                     n = max(n, int(m.group(1)))
-    return f"l2a-{n + 1:02d}"
+    else:
+        n = start - 1
+    return f"l2a-{n + 1:02d}", n + 1
 
 
 def merge_manifest(manifest_path: Path, entries: list):
@@ -639,8 +683,9 @@ def derive(args) -> dict:
     clone, pinned = ensure_repo(args.repo, args.ref, args.timeout * 3)
     name = repo_name(args.repo)
     print(f"[pin] {name} @ {pinned[:12]}", file=sys.stderr)
+    srcpath = (clone / args.src_subdir) if args.src_subdir else None
 
-    base_info = baseline(clone, args.python, args.timeout)
+    base_info = baseline(clone, args.python, args.timeout, srcpath)
     known_bad = base_info["bad_files"] or set()
     print(f"[baseline] passed={base_info['passed']} failed={base_info['failed']}"
           f" errors={base_info['errors']}", file=sys.stderr)
@@ -721,16 +766,16 @@ def derive(args) -> dict:
                                   clone).stdout.splitlines()
             p2p_part, detail = probe_candidate(
                 clone, seg["base"], ref, t, hidden, args.python, args.timeout,
-                args.p2p_budget, tree_at_ref)
+                args.p2p_budget, tree_at_ref, srcpath)
             if p2p_part is None:
                 rejections.append({"test_file": t, "base": seg["base"],
                                    "reference": ref, "reason":
                                        detail.get("reason", "not-self-consistent")})
                 continue
-            task_id = next_task_id(out_dir, args.task_id_start)
-            args.task_id_start = int(task_id.split("-")[1]) + 1
+            task_id, args.task_id_start = next_task_id(
+                out_dir, args.task_id_start)
             hidden_ids, hidden_count = collect_tests(
-                args.python, clone, t, args.timeout)
+                args.python, clone, t, args.timeout, srcpath)
             top_pkgs = {Path(p).parts[0] for p in slice_of[t]}
             family = args.family or (
                 "cross-module" if len(top_pkgs) >= 2 else "library")
@@ -823,6 +868,9 @@ def main(argv=None) -> int:
                     help="单次 pytest / 克隆 硬超时（秒）")
     ap.add_argument("--python", default=sys.executable,
                     help="运行目标仓测试的解释器")
+    ap.add_argument("--src-subdir", default=None,
+                    help="src-layout 仓的源码子目录（注入 PYTHONPATH 使历史"
+                         "工作树优先于已安装包，如 src）")
     ap.add_argument("--manifest", default=None,
                     help="manifest 路径（提供则合并派生任务初稿）")
     ap.add_argument("--task-id-start", type=int, default=None,
