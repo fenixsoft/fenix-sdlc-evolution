@@ -527,13 +527,19 @@ class BuildFailureFault(FaultInjector):
 
 
 class StationAbsentFault(FaultInjector):
-    """工位缺席：被测 agent 入口命令不可执行（影子文件 0 权限）。
+    """工位缺席：被测 agent 入口命令被影子替身拦截，spawn 即报工位不可用。
 
-    基线记录真实命令在位性：真命令本就缺席时 spawn 失败无归因力
-    → untriggered（subject 本就会失败）。
+    实现说明：PATH 影子 + chmod 000 在 execvp 逐目录回退（与 root 权限绕过）
+    语义下拦不住——spawn 会落到 PATH 后续的真命令。故影子为可执行替身，以
+    约定退出码（69 = EX_UNAVAILABLE）+ stderr 标记显式报「工位不可用」：
+    subject 侧可观察、可归因，与真实工位缺席的失败面同形。基线记录真命令
+    在位性：真命令本就缺席时无归因力 → untriggered。
     """
 
     layer = "env"
+
+    RC_STATION_UNAVAILABLE = 69
+    MARK_STATION = "station_unavailable"
 
     def __init__(self, name: str, params: dict):
         super().__init__(name, params)
@@ -547,8 +553,12 @@ class StationAbsentFault(FaultInjector):
         baseline_present = shutil.which(self.command) is not None
         self._shadow_dir = tempfile.mkdtemp(prefix="faultgym_station_")
         shadow = Path(self._shadow_dir) / self.command
-        shadow.write_text("#!/bin/sh\nexit 127\n", encoding="utf-8")
-        shadow.chmod(0o000)  # 不可执行：spawn → PermissionError（EACCES）
+        shadow.write_text(
+            "#!/bin/sh\n"
+            f'echo "{self.MARK_STATION}: fault gym 注入（工位缺席模拟）" >&2\n'
+            f"exit {self.RC_STATION_UNAVAILABLE}\n",
+            encoding="utf-8")
+        shadow.chmod(0o755)
         return {"shadow_dir": self._shadow_dir, "baseline_present": baseline_present}
 
     def env_patches(self) -> dict:
@@ -561,17 +571,16 @@ class StationAbsentFault(FaultInjector):
         env = {**os.environ, "PATH": self._shadow_dir + os.pathsep + self._orig_path}
         try:
             proc = _run([self.command, "--version"], env=env, timeout_s=30)
+            stderr = proc.stderr or ""
+            blocked = (proc.returncode == self.RC_STATION_UNAVAILABLE
+                       and self.MARK_STATION in stderr)
             detail = {"spawn_rc": proc.returncode,
-                      "stderr_head": (proc.stderr or "")[:200]}
-            spawn_blocked = proc.returncode != 0
-        except PermissionError:
-            detail = {"spawn_errno": 13}
-            spawn_blocked = True
-        except FileNotFoundError:
-            detail = {"reason": "影子与真命令均不可见（spawn ENOENT）"}
-            spawn_blocked = False
+                      "stderr_head": stderr[:200]}
+        except OSError as e:
+            blocked = False
+            detail = {"reason": f"spawn 异常: {e}"[:200]}
         # 基线缺席（真命令本就不在）时 spawn 失败无归因力 → untriggered
-        triggered = spawn_blocked and baseline
+        triggered = blocked and baseline
         if not baseline:
             detail["attribution"] = "基线命令即缺席，注入不改变结局（不计触发）"
         return {"triggered": triggered,
@@ -923,7 +932,7 @@ class StashConflictFault(_RepoFault):
         dropped = False
         lines = self._git(["stash", "list"]).splitlines()
         for i, line in enumerate(lines):
-            if self.msg in line and self._stash_rev and self._stash_rev in line:
+            if self.msg in line:  # 按注入时消息名匹配（stash 行内只有短哈希非 rev）
                 self._git(["stash", "drop", f"stash@{{{i}}}"])
                 dropped = True
                 break

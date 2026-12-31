@@ -480,7 +480,10 @@ def run_batch(args) -> int:
         return 1
     try:
         for f in faults:
-            parse_fault_id(f)
+            layer, name = parse_fault_id(f)
+            if name not in injectors.FAULT_CATALOG[layer]:
+                raise ValueError(
+                    f"未知扰动 {f!r}；该层允许: {injectors.FAULT_CATALOG[layer]}")
     except ValueError as e:
         print(f"错误: {e}", file=sys.stderr)
         return 1
