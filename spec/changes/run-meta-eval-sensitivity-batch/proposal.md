@@ -14,7 +14,7 @@
 ## Capabilities
 
 ### New Capabilities
-- `meta-eval-batch: 评测集灵敏度与特异性首批实验
+- `meta-eval-batch`: 评测集灵敏度与特异性首批实验
 
 ### Modified Capabilities
 
