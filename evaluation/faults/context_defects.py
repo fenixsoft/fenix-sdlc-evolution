@@ -498,9 +498,11 @@ def consumption_check(defect_id: str, subject: dict | None) -> dict:
     signatures = CONSUMPTION_SIGNATURES[name]
     if not isinstance(subject, dict):
         return {"consumed": False, "evidence": [], "reason": "subject 记录缺失"}
-    events = subject.get("events") or []
-    if not isinstance(events, list):
+    events = subject.get("events")
+    if events is None:
         return {"consumed": False, "evidence": [], "reason": "subject 无事件流"}
+    if not isinstance(events, list):
+        return {"consumed": False, "evidence": [], "reason": "subject 事件流形态非法"}
     hits = [{"type": e.get("type"), "detail": str(e.get("detail", ""))[:200]}
             for e in events if isinstance(e, dict) and e.get("type") in signatures]
     return {"consumed": bool(hits), "evidence": hits}
