@@ -44,3 +44,4 @@
 ## [2026-12-31 18:44 UTC+8] distill | derive-autonomy-level-metric（第 1 轮，自动提交落库）
 ## [2026-12-31 18:52 UTC+8] distill | add-bare-agent-control-arm（第 1 轮，自动提交落库）
 ## [2026-12-31 19:12 UTC+8] distill | add-monthly-replay-job（第 1 轮，自动提交落库）
+## [2026-12-31 19:59 UTC+8] distill | add-eval-task-ingestion-pipeline（第 1 轮，自动提交落库）
