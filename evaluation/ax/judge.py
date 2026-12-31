@@ -432,8 +432,15 @@ def fill_anchor_set(anchor_path: Path, provider, judge_family: str,
         except ValueError:
             raise JudgeError(f"锚定集存在非 JSON 行: {ln[:80]}…")
     filled = skipped = flagged = failed = 0
+
+    def _has_verdict(e: dict) -> bool:
+        """已有裁决（分数 / 安全门 / 错误任一非空）→ 幂等跳过。"""
+        return (e.get("judge_scores") is not None
+                or bool(e.get("judge_security_flag"))
+                or bool(e.get("judge_error")))
+
     for idx, entry in enumerate(entries):
-        if any(k.startswith("judge_") for k in entry):
+        if _has_verdict(entry):
             skipped += 1
             continue
         src = entry.get("source") or ""
