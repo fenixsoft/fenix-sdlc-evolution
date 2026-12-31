@@ -19,4 +19,4 @@
 
 #### Scenario: 集成冒烟
 - **WHEN** 对冒烟配置运行
-- **THEN** `reports/<eval>/` 含 metrics.json（outcome_layer / product_layer / guardrails / diagnostics / autonomy_level）、report.html，index.html 含该批
+- **THEN** `reports/<eval>/` 含 metrics.json（outcome_layer / product_layer / guardrails / diagnostics / autonomy_level，其中 autonomy_level 段在 derive-autonomy-level-metric 交付前为 null 占位，见 design D4）、report.html，index.html 含该批
