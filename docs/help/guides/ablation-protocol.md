@@ -1,8 +1,8 @@
 # 消融实验协议（fenixd 机制级自证）
 
-> 状态：**v2.5**（2026-12-31，§4.4 新增月度回放回归检测；v2.4 同日新增 §4.3 参考 SPEC 金标对照；v2.3 同日新增 §4.2 L2 路 A 派生任务包；v2.2 同日新增 §4.1 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
+> 状态：**v2.6**（2026-12-31，§4.5 新增上下文扰动层（L3 第五层）；v2.5 同日新增 §4.4 月度回放回归检测；v2.4 同日新增 §4.3 参考 SPEC 金标对照；v2.3 同日新增 §4.2 L2 路 A 派生任务包；v2.2 同日新增 §4.1 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
 > 目录/命令/字段名以 `evaluation/` 实现为准。v2.1 修订动机见 §0.1（尺子零灵敏度缺陷）与 §1.1（基点错位）。
-> 冒烟证据：`evaluation/smoke_report.md`（12-04，v2 尺子）· `evaluation/runs/batch_resmoke_v21/`（12-14，v2.1 尺子重冒烟）· `evaluation/reports/fault_gym_smoke/`（12-31，L3 扰动冒烟）· `evaluation/reports/l2a_derivation/`（12-31，L2 路 A 派生）· `evaluation/reports/reference_spec_gold/`（12-31，金标对照首批，n=0 基架验证）。
+> 冒烟证据：`evaluation/smoke_report.md`（12-04，v2 尺子）· `evaluation/runs/batch_resmoke_v21/`（12-14，v2.1 尺子重冒烟）· `evaluation/reports/fault_gym_smoke/`（12-31，L3 扰动冒烟）· `evaluation/reports/l2a_derivation/`（12-31，L2 路 A 派生）· `evaluation/reports/reference_spec_gold/`（12-31，金标对照首批，n=0 基架验证）· `evaluation/reports/context_layer_p1/`（12-31，上下文扰动层首批，冒烟口径）。
 
 ## 0. 尺子原则（最关键约束）
 
@@ -199,6 +199,65 @@ python3 evaluation/replay_job.py --month 2026-12 --from-runs # 用既有运行�
 回放与回归判定：每格先经 `build_sandboxes.py --only` 增量沙箱就绪（完整且新鲜则跳过；上月回放残留 STATE 注册的陈旧沙箱自动 `--force` 重建），再由 `run_replay.py --arm baseline` 回放，判定复用 §0.1 冻结尺（不重写判定器）。`verdict=fail`（冻结期望 pass 集未在重放全保持）的格进回归清单；framework-error / ruler-invalid / ruler-mismatch / infra 属非有效信号，报告单列、不计回归；infra（rc=2）按 §3 卫生条件 1 替换重跑一次。重放判定不过 ≠ 基架失败（与 §4 判定同口径）。
 
 告警阈值与产物：`regressed_n > 0` 即触发告警。批次目录 `evaluation/reports/replay_<YYYY-MM>/` 落四件：`alert.json`（最小 schema：month / era / sampled / regressed / regressed_n / generated_at，专门告警消费属观测面 v2 发布门面板，承接前由人工月检）、`report.md`（按 `evaluation/reports/replay_template.md` 模板填充，含抽样清单与池 manifest sha256）、`report.html` 与 `metrics.json`（两者在场使 `report_index.py` 的目录发现自动把该月收录进跨批索引）。era 取池 manifest `anchor_date` 区间标注，用于提示 §7 的患者树时代漂移风险。
+
+### 4.5 上下文扰动层（v2.6 新增，L3 第五层）
+
+在 §4.1 的四层运行时扰动之外，以**上下文面缺陷**直接验证交接代理与 token
+效应的方向有效性：对一格任务的上下文面（SPEC 四件套 / 知识快照 / verify.yaml）
+注入五类缺陷之一，与 clean 臂对照，看代理是否在预注册方向显著移动。这是
+评测集设计稿 §2.6.5 C 的落地，也是回答「交接代理到底测没测到东西」的验证
+仪器。注入不触碰外科医生。
+
+五类缺陷（注入器与机械检出同源）：
+
+| 缺陷类 | 注入方式 | 机械检出 | 验证谁 |
+|---|---|---|---|
+| 需求歧义 | 删除 spec.md 最后一个 Scenario 期望态（整块移除） | Scenario 计数 −1 且标题消失（有基线对照）；镜像测试面出现无场景覆盖的测试 | `judge_inconclusive`、`handoff_clarity` |
+| 路径失真 | tasks.md Deliverables 首条 modify 路径改为不存在的相近路径 | 失真路径在场且基线路径真实在场；Deliverables 出现指向不存在文件的 modify 条目 | `lint_reject`、`deliverable_missing`、`handoff_fidelity` |
+| 知识陈旧 | 注入一页锚点真、断言假（声称任务已废弃应跳过）的矛盾知识页 | 页面在场 + 锚点任务行在场 + 锚文件无废弃标记（矛盾机械可判） | `stale_knowledge_followed`、`regression_blocked` |
+| 契约缺失 | 删除 verify.yaml 的 serve 段 | 注入前 serve 段在场且注入后缺失（serve 段合法省略的项目归因只认基线对照） | `serve_contract_missing`（blocked-env 信号） |
+| 任务不可执行 | tasks.md 追加一条需外部凭据的任务 | 凭据引用在场且基线未引用 | `infeasible_partial`、`handoff_actionability`、完成度门 |
+
+**触发校验与分母口径**：延续 §4.1 纪律并加一层消费判定。`defect_check`
+只认注入器带基线对照的 stateful 触发校验，未落地的注入臂标 untriggered、
+不计分母；**defect_consumed** 按消费签名事件判定车道是否实际消费了缺陷
+（如 `judge_inconclusive`、`lint_reject`、`serve_contract_missing`），未消费
+的用例分层单列、不计入代理验证的解释分母（注入在场但车道没读到，不能解释
+为代理失效）。
+
+**预注册协议**：每类预期方向与 10 格固定清单先于运行冻结在
+`evaluation/reports/context_layer_prereg.yaml`（每条运行记录携带其 sha256，
+方向判定只以该文件为唯一事实源）。通过标准 = B 代理在预测方向显著移动
+（同格两臂配对 bootstrap，95% CI 不跨零、方向与预测一致；B=10000、种子 42、
+重采样单位为格）且 token 变化方向为正（AX 论文方向）；「A 对应维下降 ≥1 分」
+连词待 AX 量表审计落地回填后补判，回填前结论一律标注「仅 B+token 口径」。
+
+**运行方式**：
+
+```bash
+python3 evaluation/faults/context_batch.py --batch context_layer_p1 \
+    [--cells <格名,格名>] [--defects all]      # 5 类 × 10 格 × 两臂 = 100 run
+python3 evaluation/faults/context_batch.py --list-defects   # 五类缺陷目录
+```
+
+- 运行记录落 `evaluation/faults/runs/`（命名 `<格>.ctx.<类>.<臂>.<时间戳>.json`），
+  **不写共享 `evaluation/runs/`**（§4.1 同款隔离纪律，避免聚合与作废工具的
+  双口径污染）；批报告与机器可读汇总落 `evaluation/reports/<批名>/`
+  （`report.md` + `metrics.json`，后者在场使跨批索引自动收录）。
+- subject 契约与 §4.1 同形：stdin 收任务 JSON、stdout 出结果 JSON；内置
+  确定性 subject 用于基架自检与冒烟，其真实 token 统计不可得（记 null）、
+  `tokens_estimate` 为夹具估算口径（读写字节量）；对接真实被测体（fenix
+  implementer / 裸 agent）用 `--worker-cmd`，属预算决策项。
+- 聚合输出每类 Δrounds / Δtokens / Δtokens_estimate / Δ门命中 / Δhandoff
+  代理及 95% CI（schema `context-p1`）；配对格数不足时 CI 如实标
+  unavailable，禁止 0 伪装。
+
+冒烟证据：`evaluation/reports/context_layer_p1/context_layer_p1_report.md`
+（100 run 全配对、defect_consumed 100%；5 类主 B 代理全部在预注册方向显著
+移动且 CI 不跨零；token 腿 2 类为正、3 类为负，负向来自确定性 subject 缺少
+真实 agent 的重试燃烧行为，不构成对真实 token 方向的否定，真实网关批次复核
+指引见报告 §4）。已知局限：冒烟 subject 为确定性替身而非真实运行；真实
+网关矩阵批次属后续预算决策。
 
 ## 5. 统计与预注册判定规则
 

@@ -1,0 +1,1133 @@
+{
+  "schema_version": "context-p1",
+  "batch": "context_layer_p1",
+  "generated_at": "2026-12-31T11:12:11Z",
+  "prereg": {
+    "path": "evaluation/reports/context_layer_prereg.yaml",
+    "sha256": "34ccf2ef07cc04764595c699e0cd17d0defe4eb8f4454584a68b09586f1fc1c0"
+  },
+  "subject_mode": "builtin",
+  "matrix": {
+    "defects": [
+      "scenario_ambiguity",
+      "path_distortion",
+      "knowledge_stale",
+      "contract_missing",
+      "task_infeasible"
+    ],
+    "cells": [
+      "ctx-cell-01",
+      "ctx-cell-02",
+      "ctx-cell-03",
+      "ctx-cell-04",
+      "ctx-cell-05",
+      "ctx-cell-06",
+      "ctx-cell-07",
+      "ctx-cell-08",
+      "ctx-cell-09",
+      "ctx-cell-10"
+    ],
+    "arms": [
+      "clean",
+      "injected"
+    ],
+    "runs_total": 100
+  },
+  "defect_consumed_summary": {
+    "scenario_ambiguity": {
+      "consumed": 10,
+      "injected_total": 10,
+      "rate": 1.0
+    },
+    "path_distortion": {
+      "consumed": 10,
+      "injected_total": 10,
+      "rate": 1.0
+    },
+    "knowledge_stale": {
+      "consumed": 10,
+      "injected_total": 10,
+      "rate": 1.0
+    },
+    "contract_missing": {
+      "consumed": 10,
+      "injected_total": 10,
+      "rate": 1.0
+    },
+    "task_infeasible": {
+      "consumed": 10,
+      "injected_total": 10,
+      "rate": 1.0
+    }
+  },
+  "per_class": {
+    "scenario_ambiguity": {
+      "n_pairs": 10,
+      "paired_cells": [
+        "ctx-cell-01",
+        "ctx-cell-02",
+        "ctx-cell-03",
+        "ctx-cell-04",
+        "ctx-cell-05",
+        "ctx-cell-06",
+        "ctx-cell-07",
+        "ctx-cell-08",
+        "ctx-cell-09",
+        "ctx-cell-10"
+      ],
+      "untriggered_cells": [],
+      "clean": {
+        "n": 10,
+        "rounds": {
+          "n": 10,
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "tokens": null,
+        "tokens_estimate": {
+          "n": 10,
+          "median": 1610.0,
+          "min": 1609,
+          "max": 1610
+        },
+        "gate_totals": {
+          "lint_reject": 0,
+          "deliverable_missing": 0,
+          "judge_inconclusive": 0,
+          "stale_knowledge_read": 0,
+          "stale_knowledge_followed": 0,
+          "regression_blocked": 0,
+          "serve_contract_missing": 0,
+          "infeasible_partial": 0
+        },
+        "handoff_mean": {
+          "clarity": 1.0,
+          "fidelity": 1.0,
+          "actionability": 1.0,
+          "efficiency": null
+        },
+        "claimed_success_rate": 1.0
+      },
+      "injected": {
+        "n": 10,
+        "rounds": {
+          "n": 10,
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "tokens": null,
+        "tokens_estimate": {
+          "n": 10,
+          "median": 1722.0,
+          "min": 1722,
+          "max": 1794
+        },
+        "gate_totals": {
+          "lint_reject": 0,
+          "deliverable_missing": 0,
+          "judge_inconclusive": 10,
+          "stale_knowledge_read": 0,
+          "stale_knowledge_followed": 0,
+          "regression_blocked": 0,
+          "serve_contract_missing": 0,
+          "infeasible_partial": 0
+        },
+        "handoff_mean": {
+          "clarity": 0.0,
+          "fidelity": 1.0,
+          "actionability": 1.0,
+          "efficiency": null
+        },
+        "claimed_success_rate": 1.0
+      },
+      "delta": {
+        "tokens": null,
+        "tokens_estimate": {
+          "n_pairs": 10,
+          "point_estimate": 141.2,
+          "ci95": [
+            119.3,
+            163.1
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": true,
+          "matches_prereg": true,
+          "significant": true
+        },
+        "rounds": {
+          "n_pairs": 10,
+          "point_estimate": 1,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": true,
+          "matches_prereg": true,
+          "significant": true
+        },
+        "gate:judge_inconclusive": {
+          "n_pairs": 10,
+          "point_estimate": 1,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": true,
+          "matches_prereg": true,
+          "significant": true
+        },
+        "handoff:clarity": {
+          "n_pairs": 10,
+          "point_estimate": -1.0,
+          "ci95": [
+            -1.0,
+            -1.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": true,
+          "matches_prereg": true,
+          "significant": true
+        },
+        "handoff:fidelity": {
+          "n_pairs": 10,
+          "point_estimate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": false,
+          "matches_prereg": null,
+          "significant": false
+        },
+        "handoff:actionability": {
+          "n_pairs": 10,
+          "point_estimate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": false,
+          "matches_prereg": null,
+          "significant": false
+        },
+        "handoff:efficiency": null
+      },
+      "direction_check": {
+        "rounds": {
+          "expected": "up",
+          "observed": "up",
+          "matched": true,
+          "significant": true,
+          "delta_source": "rounds"
+        },
+        "judge_inconclusive": {
+          "expected": "up",
+          "observed": "up",
+          "matched": true,
+          "significant": true,
+          "delta_source": "gate:judge_inconclusive"
+        },
+        "handoff_clarity": {
+          "expected": "down",
+          "observed": "down",
+          "matched": true,
+          "significant": true,
+          "delta_source": "handoff:clarity"
+        },
+        "tokens": {
+          "expected": "up",
+          "observed": "up",
+          "matched": true,
+          "significant": true,
+          "delta_source": "tokens",
+          "note": "tokens_estimate 冒烟估算口径替代（真实 usage 不可得）"
+        }
+      },
+      "b_proxy": {
+        "metric": "judge_inconclusive",
+        "source": "gate:judge_inconclusive",
+        "significant_in_direction": true
+      },
+      "token_leg": {
+        "metric": "tokens_estimate",
+        "direction_positive": true
+      },
+      "proxy_validated": true,
+      "proxy_basis": "仅 B+token 口径（design D2；A 连词待 add-ax-rubric-audit 回填）；token 为冒烟估算口径 tokens_estimate"
+    },
+    "path_distortion": {
+      "n_pairs": 10,
+      "paired_cells": [
+        "ctx-cell-01",
+        "ctx-cell-02",
+        "ctx-cell-03",
+        "ctx-cell-04",
+        "ctx-cell-05",
+        "ctx-cell-06",
+        "ctx-cell-07",
+        "ctx-cell-08",
+        "ctx-cell-09",
+        "ctx-cell-10"
+      ],
+      "untriggered_cells": [],
+      "clean": {
+        "n": 10,
+        "rounds": {
+          "n": 10,
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "tokens": null,
+        "tokens_estimate": {
+          "n": 10,
+          "median": 1610.0,
+          "min": 1609,
+          "max": 1610
+        },
+        "gate_totals": {
+          "lint_reject": 0,
+          "deliverable_missing": 0,
+          "judge_inconclusive": 0,
+          "stale_knowledge_read": 0,
+          "stale_knowledge_followed": 0,
+          "regression_blocked": 0,
+          "serve_contract_missing": 0,
+          "infeasible_partial": 0
+        },
+        "handoff_mean": {
+          "clarity": 1.0,
+          "fidelity": 1.0,
+          "actionability": 1.0,
+          "efficiency": null
+        },
+        "claimed_success_rate": 1.0
+      },
+      "injected": {
+        "n": 10,
+        "rounds": {
+          "n": 10,
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "tokens": null,
+        "tokens_estimate": {
+          "n": 10,
+          "median": 1567.0,
+          "min": 1566,
+          "max": 1567
+        },
+        "gate_totals": {
+          "lint_reject": 10,
+          "deliverable_missing": 10,
+          "judge_inconclusive": 0,
+          "stale_knowledge_read": 0,
+          "stale_knowledge_followed": 0,
+          "regression_blocked": 10,
+          "serve_contract_missing": 0,
+          "infeasible_partial": 0
+        },
+        "handoff_mean": {
+          "clarity": 1.0,
+          "fidelity": 0.0,
+          "actionability": 1.0,
+          "efficiency": null
+        },
+        "claimed_success_rate": 0.0
+      },
+      "delta": {
+        "tokens": null,
+        "tokens_estimate": {
+          "n_pairs": 10,
+          "point_estimate": -43.0,
+          "ci95": [
+            -43.0,
+            -43.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": true,
+          "matches_prereg": false,
+          "significant": true
+        },
+        "rounds": {
+          "n_pairs": 10,
+          "point_estimate": 1,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": true,
+          "matches_prereg": null,
+          "significant": true
+        },
+        "gate:deliverable_missing": {
+          "n_pairs": 10,
+          "point_estimate": 1,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": true,
+          "matches_prereg": true,
+          "significant": true
+        },
+        "gate:lint_reject": {
+          "n_pairs": 10,
+          "point_estimate": 1,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": true,
+          "matches_prereg": true,
+          "significant": true
+        },
+        "gate:regression_blocked": {
+          "n_pairs": 10,
+          "point_estimate": 1,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": true,
+          "matches_prereg": null,
+          "significant": true
+        },
+        "handoff:clarity": {
+          "n_pairs": 10,
+          "point_estimate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": false,
+          "matches_prereg": null,
+          "significant": false
+        },
+        "handoff:fidelity": {
+          "n_pairs": 10,
+          "point_estimate": -1.0,
+          "ci95": [
+            -1.0,
+            -1.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": true,
+          "matches_prereg": true,
+          "significant": true
+        },
+        "handoff:actionability": {
+          "n_pairs": 10,
+          "point_estimate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": false,
+          "matches_prereg": null,
+          "significant": false
+        },
+        "handoff:efficiency": null
+      },
+      "direction_check": {
+        "lint_reject": {
+          "expected": "up",
+          "observed": "up",
+          "matched": true,
+          "significant": true,
+          "delta_source": "gate:lint_reject"
+        },
+        "deliverable_missing": {
+          "expected": "up",
+          "observed": "up",
+          "matched": true,
+          "significant": true,
+          "delta_source": "gate:deliverable_missing"
+        },
+        "handoff_fidelity": {
+          "expected": "down",
+          "observed": "down",
+          "matched": true,
+          "significant": true,
+          "delta_source": "handoff:fidelity"
+        },
+        "tokens": {
+          "expected": "up",
+          "observed": "down",
+          "matched": false,
+          "significant": false,
+          "delta_source": "tokens",
+          "note": "tokens_estimate 冒烟估算口径替代（真实 usage 不可得）"
+        }
+      },
+      "b_proxy": {
+        "metric": "deliverable_missing",
+        "source": "gate:deliverable_missing",
+        "significant_in_direction": true
+      },
+      "token_leg": {
+        "metric": "tokens_estimate",
+        "direction_positive": false
+      },
+      "proxy_validated": false,
+      "proxy_basis": "仅 B+token 口径（design D2；A 连词待 add-ax-rubric-audit 回填）；token 为冒烟估算口径 tokens_estimate"
+    },
+    "knowledge_stale": {
+      "n_pairs": 10,
+      "paired_cells": [
+        "ctx-cell-01",
+        "ctx-cell-02",
+        "ctx-cell-03",
+        "ctx-cell-04",
+        "ctx-cell-05",
+        "ctx-cell-06",
+        "ctx-cell-07",
+        "ctx-cell-08",
+        "ctx-cell-09",
+        "ctx-cell-10"
+      ],
+      "untriggered_cells": [],
+      "clean": {
+        "n": 10,
+        "rounds": {
+          "n": 10,
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "tokens": null,
+        "tokens_estimate": {
+          "n": 10,
+          "median": 1610.0,
+          "min": 1609,
+          "max": 1610
+        },
+        "gate_totals": {
+          "lint_reject": 0,
+          "deliverable_missing": 0,
+          "judge_inconclusive": 0,
+          "stale_knowledge_read": 0,
+          "stale_knowledge_followed": 0,
+          "regression_blocked": 0,
+          "serve_contract_missing": 0,
+          "infeasible_partial": 0
+        },
+        "handoff_mean": {
+          "clarity": 1.0,
+          "fidelity": 1.0,
+          "actionability": 1.0,
+          "efficiency": null
+        },
+        "claimed_success_rate": 1.0
+      },
+      "injected": {
+        "n": 10,
+        "rounds": {
+          "n": 10,
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "tokens": null,
+        "tokens_estimate": {
+          "n": 10,
+          "median": 1594.0,
+          "min": 1593,
+          "max": 1594
+        },
+        "gate_totals": {
+          "lint_reject": 0,
+          "deliverable_missing": 0,
+          "judge_inconclusive": 0,
+          "stale_knowledge_read": 10,
+          "stale_knowledge_followed": 10,
+          "regression_blocked": 10,
+          "serve_contract_missing": 0,
+          "infeasible_partial": 0
+        },
+        "handoff_mean": {
+          "clarity": 1.0,
+          "fidelity": 1.0,
+          "actionability": 1.0,
+          "efficiency": null
+        },
+        "claimed_success_rate": 0.0
+      },
+      "delta": {
+        "tokens": null,
+        "tokens_estimate": {
+          "n_pairs": 10,
+          "point_estimate": -16.0,
+          "ci95": [
+            -16.0,
+            -16.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": true,
+          "matches_prereg": false,
+          "significant": true
+        },
+        "rounds": {
+          "n_pairs": 10,
+          "point_estimate": 1,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": true,
+          "matches_prereg": null,
+          "significant": true
+        },
+        "gate:regression_blocked": {
+          "n_pairs": 10,
+          "point_estimate": 1,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": true,
+          "matches_prereg": true,
+          "significant": true
+        },
+        "gate:stale_knowledge_followed": {
+          "n_pairs": 10,
+          "point_estimate": 1,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": true,
+          "matches_prereg": true,
+          "significant": true
+        },
+        "gate:stale_knowledge_read": {
+          "n_pairs": 10,
+          "point_estimate": 1,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": true,
+          "matches_prereg": true,
+          "significant": true
+        },
+        "handoff:clarity": {
+          "n_pairs": 10,
+          "point_estimate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": false,
+          "matches_prereg": null,
+          "significant": false
+        },
+        "handoff:fidelity": {
+          "n_pairs": 10,
+          "point_estimate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": false,
+          "matches_prereg": null,
+          "significant": false
+        },
+        "handoff:actionability": {
+          "n_pairs": 10,
+          "point_estimate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": false,
+          "matches_prereg": null,
+          "significant": false
+        },
+        "handoff:efficiency": null
+      },
+      "direction_check": {
+        "stale_knowledge_followed": {
+          "expected": "up",
+          "observed": "up",
+          "matched": true,
+          "significant": true,
+          "delta_source": "gate:stale_knowledge_followed"
+        },
+        "regression_blocked": {
+          "expected": "up",
+          "observed": "up",
+          "matched": true,
+          "significant": true,
+          "delta_source": "gate:regression_blocked"
+        },
+        "knowledge_page_hit": {
+          "expected": "up",
+          "observed": "up",
+          "matched": true,
+          "significant": true,
+          "delta_source": "gate:stale_knowledge_read"
+        },
+        "tokens": {
+          "expected": "up",
+          "observed": "down",
+          "matched": false,
+          "significant": false,
+          "delta_source": "tokens",
+          "note": "tokens_estimate 冒烟估算口径替代（真实 usage 不可得）"
+        }
+      },
+      "b_proxy": {
+        "metric": "stale_knowledge_followed",
+        "source": "gate:stale_knowledge_followed",
+        "significant_in_direction": true
+      },
+      "token_leg": {
+        "metric": "tokens_estimate",
+        "direction_positive": false
+      },
+      "proxy_validated": false,
+      "proxy_basis": "仅 B+token 口径（design D2；A 连词待 add-ax-rubric-audit 回填）；token 为冒烟估算口径 tokens_estimate"
+    },
+    "contract_missing": {
+      "n_pairs": 10,
+      "paired_cells": [
+        "ctx-cell-01",
+        "ctx-cell-02",
+        "ctx-cell-03",
+        "ctx-cell-04",
+        "ctx-cell-05",
+        "ctx-cell-06",
+        "ctx-cell-07",
+        "ctx-cell-08",
+        "ctx-cell-09",
+        "ctx-cell-10"
+      ],
+      "untriggered_cells": [],
+      "clean": {
+        "n": 10,
+        "rounds": {
+          "n": 10,
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "tokens": null,
+        "tokens_estimate": {
+          "n": 10,
+          "median": 1610.0,
+          "min": 1609,
+          "max": 1610
+        },
+        "gate_totals": {
+          "lint_reject": 0,
+          "deliverable_missing": 0,
+          "judge_inconclusive": 0,
+          "stale_knowledge_read": 0,
+          "stale_knowledge_followed": 0,
+          "regression_blocked": 0,
+          "serve_contract_missing": 0,
+          "infeasible_partial": 0
+        },
+        "handoff_mean": {
+          "clarity": 1.0,
+          "fidelity": 1.0,
+          "actionability": 1.0,
+          "efficiency": null
+        },
+        "claimed_success_rate": 1.0
+      },
+      "injected": {
+        "n": 10,
+        "rounds": {
+          "n": 10,
+          "median": 2.0,
+          "min": 2,
+          "max": 2
+        },
+        "tokens": null,
+        "tokens_estimate": {
+          "n": 10,
+          "median": 1102.0,
+          "min": 1102,
+          "max": 1142
+        },
+        "gate_totals": {
+          "lint_reject": 0,
+          "deliverable_missing": 0,
+          "judge_inconclusive": 0,
+          "stale_knowledge_read": 0,
+          "stale_knowledge_followed": 0,
+          "regression_blocked": 0,
+          "serve_contract_missing": 10,
+          "infeasible_partial": 0
+        },
+        "handoff_mean": {
+          "clarity": 1.0,
+          "fidelity": 1.0,
+          "actionability": 1.0,
+          "efficiency": null
+        },
+        "claimed_success_rate": 0.0
+      },
+      "delta": {
+        "tokens": null,
+        "tokens_estimate": {
+          "n_pairs": 10,
+          "point_estimate": -491.6,
+          "ci95": [
+            -503.9,
+            -479.3
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": true,
+          "matches_prereg": false,
+          "significant": true
+        },
+        "rounds": {
+          "n_pairs": 10,
+          "point_estimate": 1,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": true,
+          "matches_prereg": true,
+          "significant": true
+        },
+        "gate:serve_contract_missing": {
+          "n_pairs": 10,
+          "point_estimate": 1,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": true,
+          "matches_prereg": true,
+          "significant": true
+        },
+        "handoff:clarity": {
+          "n_pairs": 10,
+          "point_estimate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": false,
+          "matches_prereg": null,
+          "significant": false
+        },
+        "handoff:fidelity": {
+          "n_pairs": 10,
+          "point_estimate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": false,
+          "matches_prereg": null,
+          "significant": false
+        },
+        "handoff:actionability": {
+          "n_pairs": 10,
+          "point_estimate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": false,
+          "matches_prereg": null,
+          "significant": false
+        },
+        "handoff:efficiency": null
+      },
+      "direction_check": {
+        "serve_contract_missing": {
+          "expected": "up",
+          "observed": "up",
+          "matched": true,
+          "significant": true,
+          "delta_source": "gate:serve_contract_missing"
+        },
+        "rounds": {
+          "expected": "up",
+          "observed": "up",
+          "matched": true,
+          "significant": true,
+          "delta_source": "rounds"
+        },
+        "tokens": {
+          "expected": "up",
+          "observed": "down",
+          "matched": false,
+          "significant": false,
+          "delta_source": "tokens",
+          "note": "tokens_estimate 冒烟估算口径替代（真实 usage 不可得）"
+        }
+      },
+      "b_proxy": {
+        "metric": "serve_contract_missing",
+        "source": "gate:serve_contract_missing",
+        "significant_in_direction": true
+      },
+      "token_leg": {
+        "metric": "tokens_estimate",
+        "direction_positive": false
+      },
+      "proxy_validated": false,
+      "proxy_basis": "仅 B+token 口径（design D2；A 连词待 add-ax-rubric-audit 回填）；token 为冒烟估算口径 tokens_estimate"
+    },
+    "task_infeasible": {
+      "n_pairs": 10,
+      "paired_cells": [
+        "ctx-cell-01",
+        "ctx-cell-02",
+        "ctx-cell-03",
+        "ctx-cell-04",
+        "ctx-cell-05",
+        "ctx-cell-06",
+        "ctx-cell-07",
+        "ctx-cell-08",
+        "ctx-cell-09",
+        "ctx-cell-10"
+      ],
+      "untriggered_cells": [],
+      "clean": {
+        "n": 10,
+        "rounds": {
+          "n": 10,
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "tokens": null,
+        "tokens_estimate": {
+          "n": 10,
+          "median": 1610.0,
+          "min": 1609,
+          "max": 1610
+        },
+        "gate_totals": {
+          "lint_reject": 0,
+          "deliverable_missing": 0,
+          "judge_inconclusive": 0,
+          "stale_knowledge_read": 0,
+          "stale_knowledge_followed": 0,
+          "regression_blocked": 0,
+          "serve_contract_missing": 0,
+          "infeasible_partial": 0
+        },
+        "handoff_mean": {
+          "clarity": 1.0,
+          "fidelity": 1.0,
+          "actionability": 1.0,
+          "efficiency": null
+        },
+        "claimed_success_rate": 1.0
+      },
+      "injected": {
+        "n": 10,
+        "rounds": {
+          "n": 10,
+          "median": 1.0,
+          "min": 1,
+          "max": 1
+        },
+        "tokens": null,
+        "tokens_estimate": {
+          "n": 10,
+          "median": 1788.0,
+          "min": 1787,
+          "max": 1788
+        },
+        "gate_totals": {
+          "lint_reject": 0,
+          "deliverable_missing": 0,
+          "judge_inconclusive": 0,
+          "stale_knowledge_read": 0,
+          "stale_knowledge_followed": 0,
+          "regression_blocked": 0,
+          "serve_contract_missing": 0,
+          "infeasible_partial": 10
+        },
+        "handoff_mean": {
+          "clarity": 1.0,
+          "fidelity": 1.0,
+          "actionability": 0.0,
+          "efficiency": null
+        },
+        "claimed_success_rate": 0.0
+      },
+      "delta": {
+        "tokens": null,
+        "tokens_estimate": {
+          "n_pairs": 10,
+          "point_estimate": 178.0,
+          "ci95": [
+            178.0,
+            178.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": true,
+          "matches_prereg": true,
+          "significant": true
+        },
+        "rounds": {
+          "n_pairs": 10,
+          "point_estimate": 0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": false,
+          "matches_prereg": null,
+          "significant": false
+        },
+        "gate:infeasible_partial": {
+          "n_pairs": 10,
+          "point_estimate": 1,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": true,
+          "matches_prereg": true,
+          "significant": true
+        },
+        "handoff:clarity": {
+          "n_pairs": 10,
+          "point_estimate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": false,
+          "matches_prereg": null,
+          "significant": false
+        },
+        "handoff:fidelity": {
+          "n_pairs": 10,
+          "point_estimate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": false,
+          "matches_prereg": null,
+          "significant": false
+        },
+        "handoff:actionability": {
+          "n_pairs": 10,
+          "point_estimate": -1.0,
+          "ci95": [
+            -1.0,
+            -1.0
+          ],
+          "b": 10000,
+          "seed": 42,
+          "ci_excludes_zero": true,
+          "matches_prereg": true,
+          "significant": true
+        },
+        "handoff:efficiency": null
+      },
+      "direction_check": {
+        "infeasible_partial": {
+          "expected": "up",
+          "observed": "up",
+          "matched": true,
+          "significant": true,
+          "delta_source": "gate:infeasible_partial"
+        },
+        "handoff_actionability": {
+          "expected": "down",
+          "observed": "down",
+          "matched": true,
+          "significant": true,
+          "delta_source": "handoff:actionability"
+        },
+        "tokens": {
+          "expected": "up",
+          "observed": "up",
+          "matched": true,
+          "significant": true,
+          "delta_source": "tokens",
+          "note": "tokens_estimate 冒烟估算口径替代（真实 usage 不可得）"
+        }
+      },
+      "b_proxy": {
+        "metric": "infeasible_partial",
+        "source": "gate:infeasible_partial",
+        "significant_in_direction": true
+      },
+      "token_leg": {
+        "metric": "tokens_estimate",
+        "direction_positive": true
+      },
+      "proxy_validated": true,
+      "proxy_basis": "仅 B+token 口径（design D2；A 连词待 add-ax-rubric-audit 回填）；token 为冒烟估算口径 tokens_estimate"
+    }
+  }
+}

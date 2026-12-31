@@ -14,6 +14,8 @@
 | `l2_derive.py` | L2 特性任务自动派生器（克隆钉扎 → 基线 → 单测反向切片 → 跨 commit 特性识别 → 任务包落 `data/l2a/tasks/<id>/`） |
 | `l2_validate.py` | L2 任务三端自洽验证器（reference F2P / base fail / P2P 两端；invalid 不入 manifest，`--update-manifest` 重建） |
 | `reference_spec_compare.py` | 参考 SPEC 金标对照实验器（L2 卡 × {fenix 产出 SPEC, `reference_spec.md`} 两臂裸 implementer → 逐卡差值 + 配对 CI；缺参考/缺产物/执行器缺席的卡标 null 单列） |
+| `faults/context_defects.py` | 上下文扰动层五类缺陷注入器（L3 第五层：需求歧义 / 路径失真 / 知识陈旧 / 契约缺失 / 任务不可执行；带基线对照的机械触发校验 + stateless 检出 + defect_consumed 消费签名） |
+| `faults/context_batch.py` | 上下文扰动层批运行器（5 类 × 10 格 × {clean, injected} 两臂，复用 fault gym 运行器约定；聚合 Δrounds / Δtokens / Δ门命中 / Δhandoff 代理 + 配对 CI，逐方向对预注册比对） |
 | `aggregate_metrics.py` | P0 度量聚合器（含 593 归档离线回填支持） |
 | `bootstrap_ci.py` | 配对 bootstrap CI 与预注册判定规则 |
 | `report_html.py` | 批次静态观测报告渲染器（纯 HTML+CSS 单文件；v2.1/v3 schema 容错；缺口显「—」；零 JS） |
@@ -37,6 +39,13 @@
 - `reports/reference_spec_gold/`：金标对照批报告（`reference_spec_gold_metrics.json`
   机器可读汇总 + `reference_spec_gold_report.md` 中文报告；臂工作区落
   `runs/reference_spec_gold/`，运行时生成不入 git）。
+- `reports/context_layer_prereg.yaml`：上下文扰动层预注册（每类预期方向 + 10 格
+  固定清单，先于运行冻结；运行记录携带其 sha256，方向判定唯一事实源）。
+- `reports/context_layer_p1/`：上下文扰动层批报告包（`metrics.json` schema
+  `context-p1` 机器可读汇总、`report.md` 矩阵明细、`context_layer_p1_report.md`
+  中文验证报告；`metrics.json` 在场使 `report_index.py` 跨批索引自动收录）。
+  运行记录落 `faults/runs/`（`<格>.ctx.<类>.<臂>.<时间戳>.json`，与 L3 扰动
+  gym 同款隔离纪律，不入 git）。
 - 种子数据在 `../data/path1/`（SWE-bench 池+30 选）、`../data/path2/`（归档扫描+30 选+快照锚点）与 `../data/l2a/`（L2 路 A 派生任务包）。
   - `../data/l2a/tasks/<id>/`：任务包三件（实现无关 `task.md` 内嵌 meta 锚点块、`hidden_tests.py`、`p2p_tests.py`，测试自上游原样抽取）；
   - `../data/l2a/l2a_manifest.json`：有效任务 manifest（`valid_count` + 族标签，仅三端验证 valid 任务入册）；
@@ -75,6 +84,11 @@ python3 evaluation/l2_validate.py --src-subdir src \
 # 参考 SPEC 金标对照（L2 路 B 10 卡 × 两臂裸 implementer；协议见 ablation-protocol.md §4.3）
 python3 evaluation/reference_spec_compare.py                          # metrics + 报告落 reports/reference_spec_gold/
 python3 evaluation/reference_spec_compare.py --limit 5 --timeout 1800  # 缩量冒烟
+
+# 上下文扰动层（L3 第五层，5 类缺陷 × 10 格 × 两臂；协议见 ablation-protocol.md §4.5）
+python3 evaluation/faults/context_batch.py --batch context_layer_p1    # 100 run 两臂批次 + 报告包
+python3 evaluation/faults/context_batch.py --list-defects              # 五类缺陷目录
+python3 evaluation/faults/context_batch.py --batch <批名> --worker-cmd "<cmd>"  # 对接真实被测体
 
 # T4 聚合与统计
 python3 evaluation/aggregate_metrics.py --runs evaluation/runs --out evaluation/metrics.json
