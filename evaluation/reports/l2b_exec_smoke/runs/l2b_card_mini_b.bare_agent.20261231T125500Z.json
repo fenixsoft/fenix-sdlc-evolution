@@ -1,0 +1,54 @@
+{
+  "run_id": "l2b_card_mini_b.bare_agent.20261231T125500Z",
+  "card": "l2b_card_mini_b",
+  "spec": "l2b-card-mini-b",
+  "arm": "bare_agent",
+  "family": "lib",
+  "tier": "low",
+  "title": "自检迷你大写化",
+  "status_source": "l2b_validate",
+  "verdict": "pass",
+  "reason": null,
+  "hidden_passed": true,
+  "hidden_passed_n": 1,
+  "hidden_total": 1,
+  "nfr_pass": true,
+  "nfr_detail": {
+    "nfr_pass": true,
+    "reason": ""
+  },
+  "nfr_baseline": {
+    "smell_density_per_kloc": 0.0,
+    "security_violations": 0,
+    "workload_ms": 0.00933883711695671
+  },
+  "hidden_output_tail": "SUMMARY passed=1 failed=0",
+  "reasons": [],
+  "tokens": {
+    "in": 180680,
+    "out": 1997
+  },
+  "cost_usd": 0.175149,
+  "wallclock": 25.9,
+  "rounds": 1,
+  "final_status": null,
+  "timed_out": false,
+  "blocked_parked": null,
+  "parked_reason": null,
+  "timeout_s": 420,
+  "rerun": false,
+  "patient_commit": null,
+  "surgeon_commit": null,
+  "config_sha256": null,
+  "model_routing": {
+    "agent": "claude",
+    "model": "glm-5.3-flash",
+    "subagent_model": null
+  },
+  "harness_sha": "c52d12d",
+  "error": null,
+  "project_dir": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-l2-card-executor-1798719616/evaluation/sandboxes/l2b/l2b_card_mini_b.bare_agent",
+  "run_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-l2-card-executor-1798719616/evaluation/runs/l2b-card-mini-b.l2b_card_mini_b.bare_agent.agent.log",
+  "recorded_at": "2026-12-31T12:55:26Z",
+  "generated_by": "evaluation/l2_card_exec.py"
+}
