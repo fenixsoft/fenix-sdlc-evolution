@@ -734,7 +734,10 @@ def cmd_exec(opts) -> int:
                   else list(CARD_ROOTS))
     surgeon_root = (Path(opts.surgeon_root).resolve() if opts.surgeon_root
                     else DEFAULT_SURGEON_ROOT)
-    project = projects_root / opts.card
+    # 项目路径按臂隔离（<card>/<arm>/，保持 D1 的 l2b/<card>/ 每卡根目录形态）：
+    # run_batch 同卡两臂并行派发时各自重建互不踩踏——共用单目录会让并发
+    # rmtree/git init 撞出 config.lock FileNotFoundError（l2b_exec_smoke 实证）
+    project = projects_root / opts.card / opts.arm
     work_root = runs_dir / f"{run_id}.work"
     work_root.mkdir(parents=True, exist_ok=True)
 
