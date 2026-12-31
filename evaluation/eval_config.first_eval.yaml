@@ -1,0 +1,79 @@
+# eval_config.first_eval.yaml — 第一次评估配置（无人值守 Phase 2，2026-12-31）
+#
+# 由 eval_config.yaml（集成冒烟）派生：三层 × 两臂，预算硬护栏 cap_usd=800（用户授权上限）。
+#   L1 分层 20 格（Path 2 30 格中 R/A/S 按比例 7/7/6）× baseline + bare_agent = 40 run
+#   L2 六族 × 2 卡（每族 low + mid）× fenix + bare_agent = 24 run
+#   L3 2 夹具格 × 2 扰动（冒烟已验证）= 4 run
+# parallel=1：同一患者格两臂不得并发重建沙箱（冒烟实证 rc=128 竞态）。
+# 预估 ≈68 run，≈$500–600；L1 串行约 15–20h（baseline 单格中位 ~31min）。
+name: first_eval
+description: 第一次评估：L1 20 格 × 两臂 + L2 12 卡 × 两臂 + L3 2 格 × 2 扰动
+
+budget:
+  cap_usd: 800.0
+
+environment:
+  fenixd_root: /root/fenixd-eval-pinned
+  env_file: /root/fenixd/.fenix/systemd.env
+  parallel: 1
+
+layers:
+  - id: l1
+    tool: run_batch
+    timeout: 7200
+    cells:
+      - {spec: v2-run-stream-modal, arm: baseline, repeats: 1, timeout: 7200, group: R}
+      - {spec: v2-run-stream-modal, arm: bare_agent, repeats: 1, agent: claude, timeout: 5400, group: R}
+      - {spec: add-cost-observability, arm: baseline, repeats: 1, timeout: 7200, group: R}
+      - {spec: add-cost-observability, arm: bare_agent, repeats: 1, agent: claude, timeout: 5400, group: R}
+      - {spec: add-spec-archive, arm: baseline, repeats: 1, timeout: 7200, group: R}
+      - {spec: add-spec-archive, arm: bare_agent, repeats: 1, agent: claude, timeout: 5400, group: R}
+      - {spec: fix-provider-transient-backoff, arm: baseline, repeats: 1, timeout: 7200, group: R}
+      - {spec: fix-provider-transient-backoff, arm: bare_agent, repeats: 1, agent: claude, timeout: 5400, group: R}
+      - {spec: add-verify-contract-autodraft, arm: baseline, repeats: 1, timeout: 7200, group: R}
+      - {spec: add-verify-contract-autodraft, arm: bare_agent, repeats: 1, agent: claude, timeout: 5400, group: R}
+      - {spec: fix-mobile-breakpoint-hook-tables, arm: baseline, repeats: 1, timeout: 7200, group: R}
+      - {spec: fix-mobile-breakpoint-hook-tables, arm: bare_agent, repeats: 1, agent: claude, timeout: 5400, group: R}
+      - {spec: fix-mobile-overview-tiles, arm: baseline, repeats: 1, timeout: 7200, group: R}
+      - {spec: fix-mobile-overview-tiles, arm: bare_agent, repeats: 1, agent: claude, timeout: 5400, group: R}
+      - {spec: evo-add-codefix-test-targets-fallback-sanitization, arm: baseline, repeats: 1, timeout: 5400, group: A}
+      - {spec: evo-add-codefix-test-targets-fallback-sanitization, arm: bare_agent, repeats: 1, agent: claude, timeout: 5400, group: A}
+      - {spec: evo-code-review-vendored-scope, arm: baseline, repeats: 1, timeout: 5400, group: A}
+      - {spec: evo-code-review-vendored-scope, arm: bare_agent, repeats: 1, agent: claude, timeout: 5400, group: A}
+      - {spec: dsh-primary-acceptance-switch, arm: baseline, repeats: 1, timeout: 5400, group: A}
+      - {spec: dsh-primary-acceptance-switch, arm: bare_agent, repeats: 1, agent: claude, timeout: 5400, group: A}
+      - {spec: evo-persist-stray-escalation-clock, arm: baseline, repeats: 1, timeout: 5400, group: A}
+      - {spec: evo-persist-stray-escalation-clock, arm: bare_agent, repeats: 1, agent: claude, timeout: 5400, group: A}
+      - {spec: evo-visual-low-contrast-gate, arm: baseline, repeats: 1, timeout: 5400, group: A}
+      - {spec: evo-visual-low-contrast-gate, arm: bare_agent, repeats: 1, agent: claude, timeout: 5400, group: A}
+      - {spec: fenix-prototype, arm: baseline, repeats: 1, timeout: 5400, group: A}
+      - {spec: fenix-prototype, arm: bare_agent, repeats: 1, agent: claude, timeout: 5400, group: A}
+      - {spec: add-integration-test-env, arm: baseline, repeats: 1, timeout: 5400, group: A}
+      - {spec: add-integration-test-env, arm: bare_agent, repeats: 1, agent: claude, timeout: 5400, group: A}
+      - {spec: add-task-artifact-ownership-gate, arm: baseline, repeats: 1, timeout: 5400, group: S}
+      - {spec: add-task-artifact-ownership-gate, arm: bare_agent, repeats: 1, agent: claude, timeout: 5400, group: S}
+      - {spec: evo-add-verification-report-commit-on-write, arm: baseline, repeats: 1, timeout: 5400, group: S}
+      - {spec: evo-add-verification-report-commit-on-write, arm: bare_agent, repeats: 1, agent: claude, timeout: 5400, group: S}
+      - {spec: evo-review-night-window-resume-hardening, arm: baseline, repeats: 1, timeout: 5400, group: S}
+      - {spec: evo-review-night-window-resume-hardening, arm: bare_agent, repeats: 1, agent: claude, timeout: 5400, group: S}
+      - {spec: evo-fix-evolution-push-remote-probe-skip, arm: baseline, repeats: 1, timeout: 5400, group: S}
+      - {spec: evo-fix-evolution-push-remote-probe-skip, arm: bare_agent, repeats: 1, agent: claude, timeout: 5400, group: S}
+      - {spec: evo-align-codefix-skip-reason-enum, arm: baseline, repeats: 1, timeout: 5400, group: S}
+      - {spec: evo-align-codefix-skip-reason-enum, arm: bare_agent, repeats: 1, agent: claude, timeout: 5400, group: S}
+      - {spec: add-knowledge-anchor-lint-and-prune, arm: baseline, repeats: 1, timeout: 5400, group: S}
+      - {spec: add-knowledge-anchor-lint-and-prune, arm: bare_agent, repeats: 1, agent: claude, timeout: 5400, group: S}
+
+  - id: l2
+    tool: l2_card_exec
+    cards: [api-01, api-03, cli-01, cli-03, cross-01, cross-03, lib-01, lib-03, migration-01, migration-03, web-01, web-03]
+    arms: [fenix, bare_agent]
+    timeout: 3600
+
+  - id: l3
+    tool: run_fault_batch
+    cells: [fixture-alpha, fixture-beta]
+    faults: [tool.rate_limit, api.omission]
+    timeout: 120
+
+aggregate:
+  schema: both
