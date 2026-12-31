@@ -1,0 +1,21 @@
+{
+  "schema": "ax-judge-v1",
+  "transcript": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.fenix/runs/archive/planner-plan-add-ax-rubric-audit-1798722470-a1.jsonl",
+  "transcript_id": "planner-plan-add-ax-rubric-audit-1798722470-a1",
+  "lane": "planner-plan",
+  "task_family": null,
+  "lane_model": "glm-5.3-flash",
+  "lane_model_family": "glm",
+  "judge_model_family": "glm",
+  "scored": false,
+  "security_flag": "secret",
+  "security_detail": {
+    "secret_patterns": [
+      {
+        "pattern": "aws_access_key_id",
+        "excerpt": "AKIAIO…MPLE"
+      }
+    ]
+  },
+  "judge_same_family": null
+}

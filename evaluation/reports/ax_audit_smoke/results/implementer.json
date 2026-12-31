@@ -1,0 +1,36 @@
+{
+  "schema": "ax-judge-v1",
+  "transcript": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.fenix/runs/archive/impl-add-context-disturbance-layer-1798721936-a1.jsonl",
+  "transcript_id": "impl-add-context-disturbance-layer-1798721936-a1",
+  "lane": "implementer",
+  "task_family": null,
+  "lane_model": "glm-5.3-flash",
+  "lane_model_family": "glm",
+  "judge_model_family": "glm",
+  "scored": true,
+  "judge_same_family": true,
+  "scores": {
+    "clarity": 4,
+    "actionability": 4,
+    "fidelity": 4,
+    "efficiency": 4
+  },
+  "rationale": {
+    "clarity": "交接物结构化完整、上轮失败诊断与指纹义务注入清晰，run 末尾按预期以修复-探针-申报链路收工，无明显歧义。",
+    "actionability": "注入的「结果文件收工自证」段给出的命令默认可在本仓执行，但模块实际在 fenix-harness 树，agent 需自行检索 memory（转录 13:05:46 读 eval-repo-deployment-quirks.md）补齐 cwd 前置才跑通自检，属可自行补齐的前置，未阻塞收工。",
+    "fidelity": "上轮诊断、声明清单与仓库现实对照、失败指纹等交接内容被下游直接用于定位真实产品 Bug（run_combo 缝契约，context_batch.py:475），未见幻觉锚点；唯一失准点是 result_gate 模块位置与本地部署不符，靠 memory 修正后不影响交付。",
+    "efficiency": "整体 run 高效（107 轮/427s、无延迟停滞、50 次工具调用、一次性修复到位并 25 例测试全绿），但自检命令路径失配导致一次额外 memory 读取与部署实况考古，属轻微冗余消耗。"
+  },
+  "upstream_could_provide": "框架注入自证命令时应按消费项目部署实况给出可执行形态（如注明 result_gate 须以 /root/fenix-harness 为 cwd），或在交接物里内联该部署差异，免除下游自行考古 memory。",
+  "security_flag": null,
+  "security_detail": {},
+  "run_metrics": {
+    "turns": 107,
+    "input_tokens": 74901,
+    "duration_s": 427.53469920158386,
+    "context_peak_tokens": 0
+  },
+  "provider": "cmd",
+  "judge_prompt_chars": 46564,
+  "scored_at": "2026-12-31T13:46:38Z"
+}

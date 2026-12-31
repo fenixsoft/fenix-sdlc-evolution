@@ -1,6 +1,6 @@
 # 消融实验协议（fenixd 机制级自证）
 
-> 状态：**v2.8**（2026-12-31，§9 新增腐化审计节律；v2.7 同日新增 §4.8 任务摄入与退役（P3 持续项）；v2.6 同日新增 §4.5 上下文扰动层（L3 第五层）、§4.6 新增 L4 私有金丝雀、§4.7 新增发布门；v2.5 同日新增 §4.4 月度回放回归检测；v2.4 同日新增 §4.3 参考 SPEC 金标对照；v2.3 同日新增 §4.2 L2 路 A 派生任务包；v2.2 同日新增 §4.1 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
+> 状态：**v2.10**（2026-12-31，§10 新增 AX 交接质量量表审计；v2.9 同日新增 §4.9 L2 需求卡端到端执行器；v2.8 同日新增 §9 腐化审计节律；v2.7 同日新增 §4.8 任务摄入与退役（P3 持续项）；v2.6 同日新增 §4.5 上下文扰动层（L3 第五层）、§4.6 新增 L4 私有金丝雀、§4.7 新增发布门；v2.5 同日新增 §4.4 月度回放回归检测；v2.4 同日新增 §4.3 参考 SPEC 金标对照；v2.3 同日新增 §4.2 L2 路 A 派生任务包；v2.2 同日新增 §4.1 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
 > 目录/命令/字段名以 `evaluation/` 实现为准。v2.1 修订动机见 §0.1（尺子零灵敏度缺陷）与 §1.1（基点错位）。
 > 冒烟证据：`evaluation/smoke_report.md`（12-04，v2 尺子）· `evaluation/runs/batch_resmoke_v21/`（12-14，v2.1 尺子重冒烟）· `evaluation/reports/fault_gym_smoke/`（12-31，L3 扰动冒烟）· `evaluation/reports/l2a_derivation/`（12-31，L2 路 A 派生）· `evaluation/reports/reference_spec_gold/`（12-31，金标对照首批，n=0 基架验证）· `evaluation/reports/context_layer_p1/`（12-31，上下文扰动层首批，冒烟口径）。
 
@@ -230,7 +230,8 @@ python3 evaluation/replay_job.py --month 2026-12 --from-runs # 用既有运行�
 方向判定只以该文件为唯一事实源）。通过标准 = B 代理在预测方向显著移动
 （同格两臂配对 bootstrap，95% CI 不跨零、方向与预测一致；B=10000、种子 42、
 重采样单位为格）且 token 变化方向为正（AX 论文方向）；「A 对应维下降 ≥1 分」
-连词待 AX 量表审计落地回填后补判，回填前结论一律标注「仅 B+token 口径」。
+连词在 §10 量表审计批次对 clean/injected 两臂转录回填 AX 分差后补判，
+回填前结论一律标注「仅 B+token 口径」。
 
 **运行方式**：
 
@@ -457,3 +458,52 @@ python3 evaluation/benchmark_audit.py --self-check                        # 工�
 - 产物：`evaluation/reports/benchmark_audit/health.json`（机器可读，字段面见 `evaluation/reports/benchmark_audit_schema.json`，同时是摄入管线退役阶段的缺省消费路径）与 `report.md`（按 `evaluation/reports/benchmark_audit_template.md` 渲染）。
 
 已知局限：当前审计面为 L2-B 卡池（六件卡结构，四类检查全部本地可机械判定）；Path 2 与 L2-A 池的复验需沙箱重建与上游仓缓存，属后续扩展。「镜像可构建」指卡的参考工作区装配体，不覆盖 SWE-bench 式容器镜像构建。
+
+## 10. AX 交接质量量表审计（v2.10 新增）
+
+B 客观代理（§2 主指标）只看见浮出为门命中的失败，agent 靠多烧 token 绕过歧义时它看不见。AX/CAFE 量表（评测集设计稿 §2.6.3 本地化）以 LLM judge 读车道会话转录作周期审计，抓 B 看不见的绕过，并提供业界可比口径校准 B。它是审计不是生产主指标，抽样运行（建议每周 20 条或 10% 抽样），季度全量重校准。
+
+### 10.1 量表与 rubric
+
+评分对象是车道会话转录及其接收的交接物。六条被评车道（implementer / planner-plan / planner-judge / spec-review / code-fix / evolution）× CAFE 四维（Clarity 清晰 / Actionability 可执行 / Fidelity 保真 / Efficiency 效率）各打 1 至 5 分，每维附 rationale 与一句「上游本可提供什么」的改进指向。1 至 5 锚点文字按车道本地化，真相源在 `evaluation/ax/rubric.md`，judge 评分时全文注入该页。
+
+### 10.2 judge、异族强制与 Security 门
+
+judge 工具 `evaluation/ax/judge.py` 对一条转录产出四维分。LLM 调用经 provider 注入：生产走 `--provider-cmd`（stdin 收评分提示词、stdout 出响应文本，可接 `evaluation/ax/provider_bigmodel.py` 等适配器），离线自检与测试走 `--judge-stub`（固定响应桩，不触网络）。
+
+异族强制：judge 模型族必须与被评车道模型族不同（配置项 `--judge-model-family` 为必填）。同族仅在显式 `--allow-same-family` 降级时放行，全部输出标注 `judge_same_family: true`，供报告与锚定集如实区分降级口径；未允许的同族组合不出分并以非 0 退出码提示。
+
+Security 作门而不是维度：门是机械检查，先于 LLM 调用执行。转录命中密钥模式（AWS 密钥、GitHub token、私钥块等）判 `security_flag: secret`，出现向系统路径的越权写盘判 `unauthorized_write`；命中即整条不计分（`scored: false`），触发护栏流程复核。
+
+### 10.3 分层抽样与锚定集
+
+抽样工具 `evaluation/ax/sample_audit.py` 按「车道 × 任务族」对既有 runs 转录分层抽取（最大余数法配额，层内种子确定性抽样）。任务族按 SPEC 名关键词归类（度量诊断 / 观测报告 / 扰动注入 / 任务源 / 门与回放 / 文档知识 / 对照实验），词表为启发式，仅承载分层。无既有转录的车道显式登记空层标 0（evolution 车道当前即空层），待该车道 run 积累后补抽。
+
+锚定集 `evaluation/ax/anchor_set.jsonl` 收纳 30 条分层转录，先由独立 judge 给临时分（`human_rated: false`），人工评分到齐后才进入 κ 校准。锚定集是量表的校准基准，也是 judge 漂移的季度复检材料。
+
+### 10.4 κ 校准流程与人工步骤
+
+校准工具 `evaluation/ax/kappa.py` 对锚定集逐维计算 judge 分与人工分的加权 Cohen's κ（序数量表，默认二次权）。κ ≥ 0.7 量表可用；κ < 0.7 触发 rubric 回炉（修订锚点后重新校准），判定取四维最小值。锚定集全部未人工评分时 κ 输出 null 并在报告标注待人工评分，null 是有效口径，禁止以 0 伪装。
+
+**人工步骤：锚定集人工评分**。评分协议与 rubric 同页：逐条转录按所在车道的锚点表给四维 1 至 5 分，写入锚定集条目的 `human_scores` 字段并将 `human_rated` 置 true，随后重跑 κ 工具。人工评分每季度随重校准刷新一次。
+
+### 10.5 运行方式
+
+```bash
+python3 evaluation/ax/sample_audit.py --fenixd-root <检出根> --total 30 \
+    --out evaluation/ax/anchor_set.jsonl            # 车道 × 任务族分层抽样
+python3 evaluation/ax/judge.py --anchor-fill evaluation/ax/anchor_set.jsonl \
+    --anchor-root <检出根> --judge-model-family <族> [--allow-same-family] \
+    --provider-cmd "<judge 适配器命令>"              # 锚定集临时分回填（幂等续跑）
+python3 evaluation/ax/judge.py --transcript <转录.jsonl> --judge-model-family <族> \
+    --provider-cmd "<judge 适配器命令>"              # 单条审计
+python3 evaluation/ax/kappa.py --anchor evaluation/ax/anchor_set.jsonl \
+    --md <κ报告.md>                                  # 逐维加权 κ 校准
+python3 evaluation/ax/judge.py --validate          # 三工具各自带 --validate 离线自检
+```
+
+冒烟证据：`evaluation/reports/ax_audit_smoke/ax_audit_smoke_report.md`（五车道各一条真实转录的审计口径与安全门、κ null 口径、空层标注的现场展示）。已知局限：当前 judge 供体与被评车道同为 glm 族（异族模型不可得，按显式降级口径运行并全量标注）；锚定集人工评分与季度重校准为人工步骤，未完成前 κ 维持 null。
+
+### 10.6 与上下文扰动层的衔接
+
+§4.5 上下文扰动层的通过标准含「A 对应维下降 ≥1 分」连词：量表审计批次对 clean / injected 两臂转录补算 AX 分差后，该连词方可判定；在此之前扰动层结论维持「仅 B+token 口径」标注（ADR-016）。
