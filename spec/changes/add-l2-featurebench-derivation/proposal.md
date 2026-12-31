@@ -8,7 +8,7 @@
 
 - 新增 `evaluation/l2_derive.py`：输入带测试的开源仓库钉扎克隆，输出任务包（实现无关描述 task.md、隐藏测试、P2P 测试、base/reference 提交）。
 - 新增 `evaluation/l2_validate.py`：参考提交上隐藏测试 F2P 全过、base 提交上失败、P2P 两端全过。
-- `data/l2a/`：20 个任务包与 `manifest.json`（族标签）。
+- `data/l2a/`：20 个任务包与 `data/l2a/l2a_manifest.json`（族标签）。
 
 ## Capabilities
 

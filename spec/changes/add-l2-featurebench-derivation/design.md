@@ -10,7 +10,7 @@
 ## Decisions
 
 - D1 任务粒度 = 跨 ≥2 commit 的特性，由单测反向切片
-- D2 隐藏测试原样抽取不改写；P2P 取同模块其余测试
+- D2 隐藏测试与 P2P 测试均自上游仓库原样抽取落盘不改写，每任务包含 task.md / hidden_tests.py / p2p_tests.py；P2P 取同模块其余测试
 - D3 每任务附 `family` 标签（web / api / cli / library / migration / cross-module）
 
 ## Risks
