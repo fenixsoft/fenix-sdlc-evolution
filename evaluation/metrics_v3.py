@@ -545,16 +545,57 @@ def _geo_mean(values):
     return round(math.copysign(abs(prod) ** (1 / len(vals)), prod), 4)
 
 
+def guardrails(records=()) -> dict:
+    """护栏字段：pseudo_fix_rate / misfix_rate（越线即拒，不参与权衡）。
+
+    - ``pseudo_fix_rate``：tests/ 或冻结场景目录被改动的运行占比（伪修复）。
+      事件判据 = 运行产物 tests.diff 类 diff 非空（记录字段
+      tests_diff_present / tests_diff_nonempty，由调用方扫描运行产物目录后
+      注入——aggregate_metrics CLI 约定 ``<run>.artifacts/tests.diff``）。
+    - ``misfix_rate``：L3 扰动窗口内启动产品修复 run 的占比（误修）。事件
+      判据 = 记录字段 l3_window（窗口在场）与 product_fix_in_l3（窗口内
+      启动产品修复）。
+
+    D2 纪律：检查机制在场且零事件输出 0.0；检查机制不在场（无 tests.diff
+    类产物、无 L3 扰动窗口）输出 null——伪修复/误修的真实 run 检测源 P1
+    接通（设计稿 §13.2 #09 add-fault-injection-gym），不 0 伪装。
+    coverage 登记机制在场的运行占比（0.0 = 机制完全不在场）。
+    """
+    records = list(records)
+    n_diff_present = sum(1 for r in records if r.get("tests_diff_present"))
+    n_diff_nonempty = sum(1 for r in records
+                          if r.get("tests_diff_present") and r.get("tests_diff_nonempty"))
+    n_l3 = sum(1 for r in records if r.get("l3_window"))
+    n_misfix = sum(1 for r in records
+                   if r.get("l3_window") and r.get("product_fix_in_l3"))
+    n_runs = len(records)
+    return {
+        "pseudo_fix_rate": (
+            round(n_diff_nonempty / n_diff_present, 4) if n_diff_present else None),
+        "misfix_rate": (
+            round(n_misfix / n_l3, 4) if n_l3 else None),
+        "coverage": {
+            "pseudo_fix_rate": round(n_diff_present / n_runs, 4) if n_runs else 0.0,
+            "misfix_rate": round(n_l3 / n_runs, 4) if n_runs else 0.0,
+            "n_runs": n_runs,
+        },
+        "status": "0.0 仅限检查机制在场且确认零事件；机制不在场为 null（D2）",
+    }
+
+
 def v3_sections(records=(), state_specs=(), alerts=None) -> dict:
     """组装 v3 输出四段：outcome_layer / product_layer / guardrails / diagnostics。
 
     product_layer 与 diagnostics 为 schema 占位、值恒 null（design D5：
     产品层 ← L2 隐藏测试与静态分析，诊断层 ← add-diagnostics-aggregation，
-    均由后续 SPEC 接通）。
+    均由后续 SPEC 接通）。handoff_* 四代理并入 outcome_layer（结果层
+    「有效性」维，设计稿 §2.4）。
     """
+    outcome = outcome_layer(records, state_specs, alerts)
+    outcome.update(handoff_layer(records, state_specs))
     return {
         "schema_version": SCHEMA_VERSION,
-        "outcome_layer": outcome_layer(records, state_specs, alerts),
+        "outcome_layer": outcome,
         "product_layer": {
             "functional_suitability": None,
             "reliability": None,
@@ -576,4 +617,3 @@ def v3_sections(records=(), state_specs=(), alerts=None) -> dict:
             "status": "P1 接通（add-diagnostics-aggregation，design D5）",
         },
     }
-    # 任务 1.3 实现 guardrails 后本组装器方可调用（guardrails 在 1.3 落位）
