@@ -31,7 +31,7 @@
 
 - [x] 2.1 `judge.py`：读转录与交接物，按 rubric 打分并给 rationale；配置项 `judge_model_family` 与被评车道比对（LLM 调用经 provider 注入，`--judge-stub` 离线桩，见 design D3）
 - [x] 2.2 `kappa.py`：加权 κ，缺人工分 null
-- [ ] 2.3 `sample_audit.py`：分层抽样
+- [x] 2.3 `sample_audit.py`：分层抽样
 
 ## 3. 锚定集
 
