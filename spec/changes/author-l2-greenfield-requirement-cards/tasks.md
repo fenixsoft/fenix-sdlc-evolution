@@ -377,8 +377,8 @@
 
 ## 1. 验证器
 
-- [ ] 1.1 新建 `evaluation/l2b_validate.py`：解包 reference.tar → 跑 hidden_tests / nfr_tests → 覆盖对账 → 盲解模式（裸 agent 从 spec.md 实现）→ 输出每卡结果
-- [ ] 1.2 `tests/test_l2b_validate.py` 用 1 张 fixture 卡（测试内以 tmp_path 编程构造迷你卡，不新增交付清单文件）验证通过 / 失败 / 缺覆盖三种结局
+- [x] 1.1 新建 `evaluation/l2b_validate.py`：解包 reference.tar → 跑 hidden_tests / nfr_tests → 覆盖对账 → 盲解模式（裸 agent 从 spec.md 实现）→ 输出每卡结果
+- [x] 1.2 `tests/test_l2b_validate.py` 用 1 张 fixture 卡（测试内以 tmp_path 编程构造迷你卡，不新增交付清单文件）验证通过 / 失败 / 缺覆盖三种结局
 
 ## 2. web 族
 

@@ -354,8 +354,9 @@ def validate_card(card: dict, work_root: Path, opts) -> dict:
     rc, out, err = _run([sys.executable, "hidden_tests.py"], ws, timeout, baseline_env)
     m = re.search(r"SUMMARY\s+passed=(\d+)\s+failed=(\d+)", out)
     if m:
-        result["hidden_passed"], result["hidden_total"] = int(m.group(1)), int(m.group(2))
-        result["hidden_all_pass"] = int(m.group(2)) == 0 and rc == 0
+        passed, failed = int(m.group(1)), int(m.group(2))
+        result["hidden_passed"], result["hidden_total"] = passed, passed + failed
+        result["hidden_all_pass"] = failed == 0 and rc == 0
     else:
         result["hidden_all_pass"] = False
         result["reasons"].append(
@@ -430,7 +431,8 @@ def blind_solve_card(card: dict, work_root: Path, opts, baseline: dict, timeout:
     )
     m = re.search(r"SUMMARY\s+passed=(\d+)\s+failed=(\d+)", out)
     if m:
-        blind["hidden_passed"], blind["hidden_total"] = int(m.group(1)), int(m.group(2))
+        b_passed, b_failed = int(m.group(1)), int(m.group(2))
+        blind["hidden_passed"], blind["hidden_total"] = b_passed, b_passed + b_failed
     blind["hidden_all_pass"] = rc == 0 and bool(m)
     blind["status"] = "pass" if blind["hidden_all_pass"] else "fail"
     if not blind["hidden_all_pass"]:
