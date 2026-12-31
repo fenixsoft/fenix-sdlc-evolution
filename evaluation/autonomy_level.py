@@ -460,11 +460,8 @@ def main(argv=None) -> int:
     outp = Path(args.out)
     outp.parent.mkdir(parents=True, exist_ok=True)
     outp.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
-    dist = out["distribution"]
-    print(json.dumps({"out": str(outp), "n_specs": dist["n_total"],
-                      "n_derived": dist["n_derived"],
-                      "levels": {k: v for k, v in dist["counts"].items() if v}},
-                     ensure_ascii=False))
+    # stdout = 完整结果 JSON（与 --out 文件同构，评测链可直接管道消费）
+    print(json.dumps(out, ensure_ascii=False))
     return 0
 
 
