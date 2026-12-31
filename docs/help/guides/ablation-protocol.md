@@ -71,6 +71,7 @@ patch 制作与校验：在钉扎检出上精确替换后 `git diff` 导出；�
 
 - Path 2（v2.1）：`verdict=pass ⇔ 期望 pass 集（rulers/<spec>/expected.json）在重放全部保持 pass`（重放状态优先取沙箱引擎 `report.json`，缺则回退 verification-report.md 场景表；冻结集外的重放场景不惩罚；冻结集内期望场景未执行视为回归）。重放未产出验证报告 = 未达验证段 = fail。可判定性前置见 §0.1。
 - Path 1：F2P 全过且 P2P 零回归才 verdict=pass；P2P 中官方数据杂项标 `unmatched` 剔除。
+- L2 路 B（绿地需求卡）：卡判定以卡验证器口径为准（`python3 evaluation/l2b_validate.py --coverage`）：六件结构齐全（migration / cross 族另含可选 `seed/` 遗留资产件）、隐藏测试与 NFR 测试在参考实现上全绿、`# covers:` 注解覆盖 card.yaml 全部 REQ，三者齐备该卡才记 valid，任一缺口即 invalid（退出码 3）。盲解为可选段：bare_agent 臂未就绪时整段记 skipped、不阻塞卡交付；臂就绪后盲解通过率随验证报告一并产出（卡质量复核见「人工步骤」）。
 - 重放判定不过 ≠ 基架失败；基架失败 = 运行记录缺失 / 判定器无法产出（framework-error / ruler-invalid / ruler-mismatch）/ 沙箱构建不完整。重放不过本身是保真度信号。
 
 ## 5. 统计与预注册判定规则
@@ -130,3 +131,17 @@ patch 制作与校验：在钉扎检出上精确替换后 `git diff` 导出；�
 - 单患者仓（fenixd）+ 单外部尺（SWE-bench），跨项目泛化结论超出本协议范围。
 - Path 1 token 计数无回传通道（记 null）。
 - Path 2 token 计数来自沙箱 STATE.md 的 `_tokens_in/_tokens_out`（daemon 收口快照）；blocked 停靠/超时收口的格快照可能无锚点（记 null，不计入 token 口径）。
+
+## 8. 人工步骤：卡质量复核（L2 路 B approve 门）
+
+L2 绿地需求卡（`data/l2b/cards/` 下 30 张）是 L2 路 B 的标尺材料：出题质量决定整条标尺的可信度。机器验证（validate 全绿）只能证明卡自洽，证明不了需求真实与语义无歧义，因此在合并前挂一道人工复核，入口与常规 SPEC 的 approve 门相同。
+
+复核按下列清单执行（每卡约 2 分钟，high 档卡每族 1 张须全读，其余抽查）：
+
+1. 需求真实性：背景故事读起来像真实需求残片而非教科书题面，族内主题与既有卡不重复。
+2. 语义无歧义：REQ 描述在自然读法下只有一种合理解释，兜不住的边界退回重写。
+3. 契约最小性：固定契约只绑定验收必需的入口（模块路径、函数签名、CLI 形态），不夹带内部设计约束。
+4. 难度档位：档位与 REQ 数（≤3 / 4–8 / >8）及真实工作量一致。
+5. 金标对齐：reference_spec.md 的场景与 REQ 一一对应，无遗漏。
+
+复核通过则 approve 放行合并；发现问题按项退回作者修订，重跑 validate 全绿后再送审。盲解通过率（bare_agent 臂就绪后）是复核的佐证，不替代本清单。
