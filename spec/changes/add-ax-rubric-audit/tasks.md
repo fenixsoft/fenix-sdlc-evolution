@@ -35,7 +35,7 @@
 
 ## 3. 锚定集
 
-- [ ] 3.1 从既有 runs 按车道 × 任务族分层抽 30 条转录写入 `anchor_set.jsonl`，附独立 judge 临时分与 `human_rated: false`（evolution 车道无既有转录，登记空层标注待补，见 design D4）
+- [x] 3.1 从既有 runs 按车道 × 任务族分层抽 30 条转录写入 `anchor_set.jsonl`，附独立 judge 临时分与 `human_rated: false`（evolution 车道无既有转录，登记空层标注待补，见 design D4）
 
 ## 4. 冒烟与文档
 
