@@ -25,7 +25,7 @@
 
 ## 1. rubric
 
-- [ ] 1.1 写 `evaluation/ax/rubric.md`：六车道 × CAFE 四维的 1–5 锚点与评分协议（异族 judge、Security 门）
+- [x] 1.1 写 `evaluation/ax/rubric.md`：六车道 × CAFE 四维的 1–5 锚点与评分协议（异族 judge、Security 门）
 
 ## 2. judge 与 κ
 
