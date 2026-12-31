@@ -1,8 +1,8 @@
 # 消融实验协议（fenixd 机制级自证）
 
-> 状态：**v2.8**（2026-12-31，§9 新增腐化审计节律；v2.7 同日新增 §4.8 任务摄入与退役（P3 持续项）；v2.6 同日新增 §4.5 上下文扰动层（L3 第五层）、§4.6 新增 L4 私有金丝雀、§4.7 新增发布门；v2.5 同日新增 §4.4 月度回放回归检测；v2.4 同日新增 §4.3 参考 SPEC 金标对照；v2.3 同日新增 §4.2 L2 路 A 派生任务包；v2.2 同日新增 §4.1 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
+> 状态：**v2.10**（2026-12-31，§4.10 新增一次评估的运行（集成层）；v2.9 同日新增 §4.9 L2 需求卡端到端执行器；v2.8 同日新增 §9 腐化审计节律；v2.7 同日新增 §4.8 任务摄入与退役（P3 持续项）；v2.6 同日新增 §4.5 上下文扰动层（L3 第五层）、§4.6 新增 L4 私有金丝雀、§4.7 新增发布门；v2.5 同日新增 §4.4 月度回放回归检测；v2.4 同日新增 §4.3 参考 SPEC 金标对照；v2.3 同日新增 §4.2 L2 路 A 派生任务包；v2.2 同日新增 §4.1 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
 > 目录/命令/字段名以 `evaluation/` 实现为准。v2.1 修订动机见 §0.1（尺子零灵敏度缺陷）与 §1.1（基点错位）。
-> 冒烟证据：`evaluation/smoke_report.md`（12-04，v2 尺子）· `evaluation/runs/batch_resmoke_v21/`（12-14，v2.1 尺子重冒烟）· `evaluation/reports/fault_gym_smoke/`（12-31，L3 扰动冒烟）· `evaluation/reports/l2a_derivation/`（12-31，L2 路 A 派生）· `evaluation/reports/reference_spec_gold/`（12-31，金标对照首批，n=0 基架验证）· `evaluation/reports/context_layer_p1/`（12-31，上下文扰动层首批，冒烟口径）。
+> 冒烟证据：`evaluation/smoke_report.md`（12-04，v2 尺子）· `evaluation/runs/batch_resmoke_v21/`（12-14，v2.1 尺子重冒烟）· `evaluation/reports/fault_gym_smoke/`（12-31，L3 扰动冒烟）· `evaluation/reports/l2a_derivation/`（12-31，L2 路 A 派生）· `evaluation/reports/reference_spec_gold/`（12-31，金标对照首批，n=0 基架验证）· `evaluation/reports/context_layer_p1/`（12-31，上下文扰动层首批，冒烟口径）· `evaluation/reports/eval_integration_smoke/`（12-31，集成运行器冒烟）。
 
 ## 0. 尺子原则（最关键约束）
 
@@ -352,6 +352,27 @@ python3 evaluation/run_batch.py --layer l2b --l2b-limit 2 \
 批量层与 `--plan` 互斥：`--l2b-manifest`（缺省 `data/l2b/l2b_manifest.json`）按序选卡，`--l2b-family` / `--l2b-limit` 过滤截断，`--l2b-cards` 可显式指定卡 id（fixture 冒烟用）。批量账本、断点续跑与 infra 替换重跑一次（§3 卫生条件 1）复用既有批量机制。退出码沿用 0 / 3 / 1 / 2 口径：判定不过（含隐藏测试未全绿与 NFR 超阈）是有效信号，超预算 / agent 崩溃记 infra。
 
 运行记录落 `evaluation/runs/<卡>.<臂>.<时间戳>.json`；冒烟报告先例见 `evaluation/reports/l2b_exec_smoke/l2b_exec_smoke_report.md`（2 卡 × 2 臂）。已知局限：daemon 在空仓库起步，无患者代码与知识页可依，首次评估（集成阶段）关注的是绿地任务族；卡 tier 高（REQ 多）耗时长，首批评测只取 tier ≤ 4–8。
+
+### 4.10 一次评估的运行（v2.10 新增，集成层）
+
+各层执行器此前各自为政：一次完整评估要手工串起 L1 重放（§1–§3）、L2 卡执行器（§4.9）、L3 扰动 gym（§4.1）三段命令，再逐批聚合、渲染、入运行库。集成运行器 `evaluation/run_evaluation.py` 把这段串接收口为一条命令：`--config evaluation/eval_config.yaml` 从配置解析到报告与运行库一次完成，三层执行器零改动复用（运行器只做子进程分派与产物收集，不侵入各执行器内部）。
+
+配置为唯一事实源（层 / 格清单 / 臂 / 预算 / 超时全在 `evaluation/eval_config.yaml`），解析结果（缺省填充 + 层 × 臂 × 格展开）落 `evaluation/reports/<eval>/eval_config_resolved.json` 供对账。执行前先 `--dry-run` 核对计划：只打印层 × 臂 × 格清单并落 resolved 配置，不触执行器、不产生运行记录。
+
+协议口径：
+
+- 预算护栏：按运行记录 `cost_usd` 累计（记录缺该字段按 0 计入并标 `cost_unknown`，L1 部分历史记录与 L3 fault 记录无此字段），累计超过 `budget.cap_usd` 即跳过后续格并在状态标注 `budget_capped`。护栏定位是失控保险丝而非预算目标；L2 层逐格检查（层内即停），L1 / L3 层在层入口检查。
+- 层失败不阻断：任何一层失败（分派异常 / 执行器基架退出码）标 `layer_error`，其余层照常收口；依赖缺席（如 tracking 存储不可用）按缺席降级只记 WARNING，不造桩。存在 layer_error 层时进程退出码 2（显式提示人看状态文件），配置非法退出码 1（fail-closed，不产出半截计划）。
+- L3 fault 记录隔离（ADR-006 同款纪律）：扰动运行记录留在 `evaluation/faults/runs/`，不进共享 `evaluation/runs/`、不进本评估的聚合输入面与 tracking；评估报告包的 `runs/` 只归档 L1 / L2 记录。
+- 聚合与报告：三层收口后把 L1 / L2 运行记录归档进 `evaluation/reports/<eval>/runs/` → `aggregate_metrics.py`（`--schema both`，v2.1 + v3 四段一次产出）→ `report_html.py` → `report_index.py`（跨批索引自动收录本批）→ tracking（`log_run` 按 run_id 幂等，run_batch 已写入过的记录不重复）。
+- 状态落点：`evaluation/reports/<eval>/eval_run_state.json` 逐层登记格状态（ok / fail / infra / skipped / layer_error）、预算累计与 `budget_capped` 标注；层日志落同目录 `logs/`。
+
+```bash
+python3 evaluation/run_evaluation.py --config evaluation/eval_config.yaml --dry-run   # 先核对层×臂×格计划
+python3 evaluation/run_evaluation.py --config evaluation/eval_config.yaml             # 依序执行 → 聚合 → 报告 → tracking
+```
+
+集成冒烟先例：`evaluation/eval_config.yaml`（L1 同患者格 baseline + bare_agent 两臂 2 格 + L2 fixture 卡 2 卡 × 两臂 + L3 夹具格 1 格 × 2 扰动，cap 50 USD，≈8 run），报告包落 `evaluation/reports/eval_integration_smoke/`。验收口径 = 已交付依赖链路跑通 + 缺席依赖显式标注（autonomy 缺 STATE 源显「—」，不 0 伪装）。
 
 ## 5. 统计与预注册判定规则
 
