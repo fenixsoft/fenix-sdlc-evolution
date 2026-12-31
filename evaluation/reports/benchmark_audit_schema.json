@@ -1,0 +1,110 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "evaluation/reports/benchmark_audit_schema.json",
+  "title": "benchmark_audit 健康报告 schema",
+  "description": "evaluation/benchmark_audit.py 产出的基准腐化审计健康报告（落 evaluation/reports/benchmark_audit/health.json，该路径同时是 ingest_config.yaml retire.audit_report 的缺省消费路径）。schema benchmark-audit/1；四类检查（镜像可构建 / 隐藏测试绿 / 尺子有效 / 可解性复验抽样）；动作词表 ok / repair / retire / unsolvable 与 ingest.py --retire 退役阶段按同词表消费（actions = [retire, repair, unsolvable]）；阈值 design D2：退役/修复比例 > 0.10 触发 needs_attention（严格大于，恰好 10% 不告警）；可解性抽样比例 design D1（缺省 0.1），整段跳过时如实留痕不计分母。",
+  "type": "object",
+  "required": ["schema", "kind", "generated_at", "quarter", "pool", "audit_seed", "summary", "tasks"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "benchmark-audit/1" },
+    "kind": { "const": "benchmark_audit" },
+    "generated_at": { "type": "string", "minLength": 1, "description": "UTC ISO8601 审计时刻" },
+    "quarter": { "type": "string", "minLength": 1, "description": "审计季度标签，如 2026-Q4（缺省按当前 UTC 推导）" },
+    "pool": { "type": "string", "minLength": 1, "description": "任务卡目录根（如 data/l2b/cards）" },
+    "audit_seed": { "type": "string", "minLength": 1, "description": "抽样种子（sha256(\"<seed>|<卡id>\") 排名口径）" },
+    "summary": {
+      "type": "object",
+      "required": ["total", "ok", "repair", "retire", "unsolvable", "action_ratio", "threshold", "needs_attention", "solvability"],
+      "additionalProperties": false,
+      "properties": {
+        "total": { "type": "integer", "minimum": 1 },
+        "ok": { "type": "integer", "minimum": 0 },
+        "repair": { "type": "integer", "minimum": 0, "description": "可修复损坏计数（结构缺件 / 测试语法错 / 隐藏测试在参考上失败 / NFR 基线采集失败 / 尺子无效）" },
+        "retire": { "type": "integer", "minimum": 0, "description": "镜像级损坏计数（reference.tar 解包失败或含不安全成员）" },
+        "unsolvable": { "type": "integer", "minimum": 0, "description": "可解性复验失败计数（独立 agent 从文本解题未过隐藏测试）" },
+        "action_ratio": { "type": "number", "minimum": 0, "maximum": 1, "description": "退役/修复比例 = (repair + retire + unsolvable) / total" },
+        "threshold": { "const": 0.1, "description": "design D2 告警阈值（协议健康线：退役/修复比例 < 10%）" },
+        "needs_attention": { "type": "boolean", "description": "action_ratio > threshold 时为 true" },
+        "solvability": {
+          "type": "object",
+          "required": ["mode", "sample_ratio", "seed", "eligible", "sampled", "dispatched", "passed", "failed", "skip_reason"],
+          "additionalProperties": false,
+          "properties": {
+            "mode": { "enum": ["dispatched", "skipped"] },
+            "sample_ratio": { "type": "number", "minimum": 0, "maximum": 1, "description": "design D1 抽样比例（缺省 0.1）" },
+            "seed": { "type": "string", "minLength": 1 },
+            "eligible": { "type": "integer", "minimum": 0, "description": "静态检查全过、可入抽样的合格卡数" },
+            "sampled": { "type": "array", "items": { "type": "string" }, "description": "本轮实际入样的卡 id（确定性排名）" },
+            "dispatched": { "type": "integer", "minimum": 0 },
+            "passed": { "type": "integer", "minimum": 0 },
+            "failed": { "type": "integer", "minimum": 0 },
+            "skip_reason": { "type": "string", "description": "mode=skipped 时的如实留痕（无 --solve-cmd / 比例 ≤0 / 无合格卡）" }
+          }
+        }
+      }
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "family", "tier", "title", "action", "reasons", "checks"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1, "description": "卡 id（ingest 退役阶段按此键对账候选）" },
+          "family": { "type": ["string", "null"] },
+          "tier": { "type": ["string", "null"] },
+          "title": { "type": ["string", "null"] },
+          "action": { "enum": ["ok", "repair", "retire", "unsolvable"], "description": "卡级动作（ingest 退役词表同源）" },
+          "reasons": { "type": "array", "items": { "type": "string" } },
+          "checks": {
+            "type": "object",
+            "required": ["image_buildable", "hidden_tests_green", "ruler_valid", "solvability"],
+            "additionalProperties": false,
+            "properties": {
+              "image_buildable": {
+                "type": "object",
+                "required": ["status", "reason"],
+                "additionalProperties": false,
+                "properties": {
+                  "status": { "enum": ["pass", "fail", "skipped"] },
+                  "reason": { "type": "string" }
+                }
+              },
+              "hidden_tests_green": {
+                "type": "object",
+                "required": ["status", "passed", "total", "reason"],
+                "additionalProperties": false,
+                "properties": {
+                  "status": { "enum": ["pass", "fail", "skipped"] },
+                  "passed": { "type": ["integer", "null"], "minimum": 0 },
+                  "total": { "type": ["integer", "null"], "minimum": 0 },
+                  "reason": { "type": "string" }
+                }
+              },
+              "ruler_valid": {
+                "type": "object",
+                "required": ["status", "uncovered", "reason"],
+                "additionalProperties": false,
+                "properties": {
+                  "status": { "enum": ["pass", "fail", "skipped"] },
+                  "uncovered": { "type": "array", "items": { "type": "string" }, "description": "未被 # covers: 注解覆盖的 REQ id" },
+                  "reason": { "type": "string" }
+                }
+              },
+              "solvability": {
+                "type": "object",
+                "required": ["status", "reason"],
+                "additionalProperties": false,
+                "properties": {
+                  "status": { "enum": ["pass", "fail", "skipped"] },
+                  "reason": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
