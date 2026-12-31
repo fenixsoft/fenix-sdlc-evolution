@@ -38,3 +38,4 @@
 ## [2026-12-31 17:06 UTC+8] distill | author-l2-greenfield-requirement-cards（第 1 轮，自动提交落库）
 ## [2026-12-31 17:19 UTC+8] distill | add-metrics-v3-outcome-product-layers（第 1 轮，自动提交落库）
 ## [2026-12-31 17:51 UTC+8] distill | add-reference-spec-gold-standard（第 1 轮，自动提交落库）
+## [2026-12-31 17:58 UTC+8] distill | add-fault-injection-gym（第 1 轮，自动提交落库）
