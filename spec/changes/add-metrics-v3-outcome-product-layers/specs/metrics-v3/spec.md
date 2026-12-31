@@ -19,7 +19,7 @@
 - **THEN** `handoff_overall = 0.0` 而非算术平均
 
 ### Requirement: 护栏字段
-聚合器 SHALL 计算 `pseudo_fix_rate`（`tests/` 或冻结场景目录被改动的运行占比）与 `misfix_rate`（环境扰动窗口内启动产品修复 run 的占比）；无事件时为 0.0 而非 null。
+聚合器 SHALL 计算 `pseudo_fix_rate`（`tests/` 或冻结场景目录被改动的运行占比）与 `misfix_rate`（环境扰动窗口内启动产品修复 run 的占比）；检查机制在场且无事件时为 0.0 而非 null。检查机制不在场（运行产物无 `tests.diff` 类 diff、无 L3 扰动窗口）时 SHALL 输出 null 而非 0.0（D2 null 纪律）。
 
 #### Scenario: 伪修复检出
 - **WHEN** fixture 运行产物 `*.artifacts/tests.diff` 非空

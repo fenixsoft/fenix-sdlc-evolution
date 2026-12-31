@@ -14,7 +14,7 @@
 ## Capabilities
 
 ### New Capabilities
-- `metrics-v3: 度量字典 v3 与结果产品层指标
+- `metrics-v3`: 度量字典 v3 与结果产品层指标
 
 ### Modified Capabilities
 
