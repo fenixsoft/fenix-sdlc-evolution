@@ -14,6 +14,8 @@
 | `l2_derive.py` | L2 特性任务自动派生器（克隆钉扎 → 基线 → 单测反向切片 → 跨 commit 特性识别 → 任务包落 `data/l2a/tasks/<id>/`） |
 | `l2_validate.py` | L2 任务三端自洽验证器（reference F2P / base fail / P2P 两端；invalid 不入 manifest，`--update-manifest` 重建） |
 | `reference_spec_compare.py` | 参考 SPEC 金标对照实验器（L2 卡 × {fenix 产出 SPEC, `reference_spec.md`} 两臂裸 implementer → 逐卡差值 + 配对 CI；缺参考/缺产物/执行器缺席的卡标 null 单列） |
+| `canary.py` | L4 私有金丝雀集管理（分层抽样 / 季度轮换 1/3 / 轮出标记；`canary/set.json` 只含 ID 与哈希，D1 防火墙） |
+| `release_gate.py` | 发布门（金丝雀 / replay / L0 三路结果 → 按噪声带判 pass/fail，fail-closed；门报告落 `reports/gate/<批次>/`，schema 见 `reports/release_gate_schema.json`） |
 | `aggregate_metrics.py` | P0 度量聚合器（含 593 归档离线回填支持） |
 | `bootstrap_ci.py` | 配对 bootstrap CI 与预注册判定规则 |
 | `report_html.py` | 批次静态观测报告渲染器（纯 HTML+CSS 单文件；v2.1/v3 schema 容错；缺口显「—」；零 JS） |
@@ -34,6 +36,7 @@
 - `reports/<批次>/`：批次报告包（`report.html` 静态观测报告、`metrics.json`、
   `repeatability.json`、`runs/` 归档），批末报告链自动产出并入库；
   `reports/index.html`：跨批索引（批次 / 日期 / 臂数 / 格数）。
+- `reports/gate/<批次>/`：发布门报告（`gate_report.json`，schema 见 `reports/release_gate_schema.json`）；`canary/set.json`：金丝雀集（只含 ID 与哈希）。
 - `reports/reference_spec_gold/`：金标对照批报告（`reference_spec_gold_metrics.json`
   机器可读汇总 + `reference_spec_gold_report.md` 中文报告；臂工作区落
   `runs/reference_spec_gold/`，运行时生成不入 git）。
@@ -81,6 +84,14 @@ python3 evaluation/aggregate_metrics.py --runs evaluation/runs --out evaluation/
 python3 evaluation/bootstrap_ci.py --demo
 python3 evaluation/bootstrap_ci.py --a 1,0,1,1 --b 0,0,1,0
 
+# L4 私有金丝雀与发布门（协议见 ablation-protocol.md §4.5；设计稿 §4 L4）
+python3 evaluation/canary.py sample --quarter 2026-Q4            # 从 L1/L2 池分层抽样建集（20–30 格）
+python3 evaluation/canary.py rotate --quarter 2027-Q1            # 季度轮换 1/3：轮出者标 released + 同层补位
+python3 evaluation/canary.py release --ids api-01,l2a-03 --reason leak  # 显式轮出标记（--refill 补位）
+python3 evaluation/release_gate.py --batch gate-2027Q1-cand1 \
+    --candidate agents_v2b --canary-results evaluation/runs/canary_q4     # 门报告落 reports/gate/<批次>/
+python3 evaluation/release_gate.py --batch b --canary-results ... --replay-alert reports/replay_2026-12/alert.json --l0-results ...
+
 # T5 静态观测报告（批末 run_batch 自动调用；也可手工重生成）
 python3 evaluation/report_html.py --metrics evaluation/reports/<批次>/metrics.json \
     --runs evaluation/reports/<批次>/runs --out evaluation/reports/<批次>/report.html --batch <批次>
@@ -88,7 +99,7 @@ python3 evaluation/report_index.py
 python3 evaluation/run_batch.py --plan evaluation/batches/<plan>.json --finalize-only  # 只补批末报告链
 ```
 
-## 退出码约定（run_replay / run_bare / run_swebench）
+## 退出码约定（run_replay / run_bare / run_swebench / release_gate）
 
 - `0` 判定过 · `3` 判定不过（有效信号，非基架失败；bare 臂含 fake-fix 伪修复贬格） · `1` 基架错误 ·
   `2` infra 失败（协议允许替换重跑一次，重跑记录带 rerun 标记）。
