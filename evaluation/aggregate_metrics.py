@@ -43,7 +43,9 @@ stderr 提示排除数量，避免与原始记录双计同一格。
   运行产物目录 <run>.artifacts/（tests.diff / l3_window / l3_product_fix
   标志文件，inject_artifact_flags 注入）；任一机制不在场时对应护栏字段
   输出 null（D2 纪律）。--schema v2 仅输出 v2.1 三段（旧形态逐字节兼容），
-  --schema v3 仅输出 v3 四段。
+  --schema v3 仅输出 v3 四段。--state 可选传入 .fenix/STATE.md 快照，为
+  v3 段并入 STATE 事件源（交接代理 STATE 通道、flow_wip、rework 与自主
+  完成分母）；不传则 v3 段仅由运行记录得出。
 
 退出码：0 = 聚合成功；非 0 = runs 目录不存在或为空（输出明确错误）。
 单条记录字段缺失/非法时跳过并向 stderr 警告（必填：verdict；tokens 在场
@@ -59,9 +61,9 @@ import sys
 from pathlib import Path
 
 try:
-    from metrics_v3 import SCHEMA_VERSION, v3_sections
+    from metrics_v3 import SCHEMA_VERSION, parse_state, v3_sections
 except ImportError:  # 脚本直跑（sys.path[0]=evaluation/）之外的包式导入回退
-    from evaluation.metrics_v3 import SCHEMA_VERSION, v3_sections
+    from evaluation.metrics_v3 import SCHEMA_VERSION, parse_state, v3_sections
 
 
 def record_defect(rec) -> str | None:
@@ -391,10 +393,21 @@ def main(argv=None) -> int:
                     help="输出 schema：both=缺省，v2.1 三段 + v3 四段并存"
                          "（旧消费方零破坏）；v2=仅 v2.1 三段；v3=仅 v3 四段"
                          "（outcome_layer/product_layer/guardrails/diagnostics）")
+    ap.add_argument("--state", default=None,
+                    help="可选 .fenix/STATE.md 快照路径（v3 段的 STATE 事件源："
+                         "交接代理 STATE 通道 / flow_wip / rework 与自主完成分母；"
+                         "不传则 v3 段仅由运行记录得出，与既有调用零差异）")
     args = ap.parse_args(argv)
 
     records = load_runs(Path(args.runs))
     inject_artifact_flags(records, Path(args.runs))
+    state_specs = []
+    if args.state:
+        try:
+            state_specs = parse_state(Path(args.state))
+        except OSError as e:
+            print(f"错误: STATE 快照不可读: {e}", file=sys.stderr)
+            return 2
     spec, tok_cells = spec_level(records)
     period = period_level(records)
     warn_frozen_scale_degenerate(period, records)
@@ -406,7 +419,7 @@ def main(argv=None) -> int:
             "budget_aligned_comparison": budget_aligned_comparison(spec, tok_cells),
         })
     if args.schema in ("both", "v3"):
-        metrics.update(v3_sections(records))
+        metrics.update(v3_sections(records, state_specs=state_specs))
     metrics["source_dir"] = str(args.runs)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
