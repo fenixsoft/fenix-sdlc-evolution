@@ -413,5 +413,5 @@
 ## 8. 清单与报告
 
 - [x] 8.1 写 `data/l2b/l2b_manifest.json`（30 卡，族 / 档位 / REQ 数 / 测试数）；每卡目录 `data/l2b/cards/<id>/` 六件：spec.md / hidden_tests.py / nfr_tests.py / reference.tar / card.yaml / reference_spec.md
-- [ ] 8.2 写 `evaluation/reports/l2b_authoring/l2b_authoring_report.md`（分布表 + 盲解结果 + 已知局限）
+- [x] 8.2 写 `evaluation/reports/l2b_authoring/l2b_authoring_report.md`（分布表 + 盲解结果 + 已知局限）
 - [ ] 8.3 经 `/fenix-docs` 修订 `docs/help/guides/ablation-protocol.md`：在 §4 判定增补 L2 路 B 卡验收口径；新增「人工步骤：卡质量复核」一节（approve 门人工复核 30 卡，proposal「见协议『人工步骤』」即指向本节，为本次新增而非既有章节）
