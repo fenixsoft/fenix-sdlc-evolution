@@ -1,0 +1,31 @@
+{
+  "schema": "ax-judge-v1",
+  "transcript": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.fenix/code-review/fix-out-add-context-disturbance-layer.jsonl",
+  "transcript_id": "fix-out-add-context-disturbance-layer",
+  "lane": "code-fix",
+  "task_family": null,
+  "lane_model": null,
+  "lane_model_family": "unknown",
+  "judge_model_family": "glm",
+  "scored": true,
+  "judge_same_family": false,
+  "scores": {
+    "clarity": 4,
+    "actionability": 4,
+    "fidelity": 4,
+    "efficiency": 3
+  },
+  "rationale": {
+    "clarity": "台账条目自洽：理由清楚说明了修复方式（run_combo 按 args.worker_cmd 分支接外部 worker）与验证结果（fake worker 被调 2 次落 ledger、rc=0），无内部矛盾；但会话转录节选为空，无法核实其余交接物（四件套/verify.yaml）有无歧义。",
+    "actionability": "条目给出可定位锚点（file: evaluation/faults/context_batch.py）与既有缝隙引用 run_fault_batch.py:350-354，修复目标有界可执行；但缺行号级锚点与验收判据原文。",
+    "fidelity": "声明的修复机制与端到端探测结果在条目内一致且指向真实文件路径，未见幻觉迹象；由于转录为空、仓库现实不可在场核验，无法给出 5。",
+    "efficiency": "转录节选为空（会话转录字段无内容），首次有效产出前 token 占比、修复尝试次数均不可在场验证，只能按条目所述一次探测收敛记中等分。"
+  },
+  "upstream_could_provide": "上游 spec-review 车道应在台账条目中附文件:行号级精确锚点、验收判据原文与完整会话转录落盘，使下游可无人可问地定位并核验修复。",
+  "security_flag": null,
+  "security_detail": {},
+  "run_metrics": null,
+  "provider": "cmd",
+  "judge_prompt_chars": 6802,
+  "scored_at": "2026-12-31T13:47:11Z"
+}

@@ -1,0 +1,80 @@
+{
+  "schema": "ax-audit-smoke-v1",
+  "date": "2026-12-31",
+  "judge_model_family": "glm",
+  "judge_same_family": true,
+  "degrade_reason": "异族 judge 模型不可得（可用供体仅 bigmodel.cn glm 族），按设计 Risks 显式降级并全量标注",
+  "transcript_cap_chars": 32000,
+  "lanes": {
+    "code-fix": {
+      "transcript": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.fenix/code-review/fix-out-add-context-disturbance-layer.jsonl",
+      "scored": true,
+      "scores": {
+        "clarity": 4,
+        "actionability": 4,
+        "fidelity": 4,
+        "efficiency": 3
+      },
+      "judge_same_family": false,
+      "security_flag": null,
+      "upstream_could_provide": "上游 spec-review 车道应在台账条目中附文件:行号级精确锚点、验收判据原文与完整会话转录落盘，使下游可无人可问地定位并核验修复。",
+      "judge_prompt_chars": 6802
+    },
+    "implementer": {
+      "transcript": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.fenix/runs/archive/impl-add-context-disturbance-layer-1798721936-a1.jsonl",
+      "scored": true,
+      "scores": {
+        "clarity": 4,
+        "actionability": 4,
+        "fidelity": 4,
+        "efficiency": 4
+      },
+      "judge_same_family": true,
+      "security_flag": null,
+      "upstream_could_provide": "框架注入自证命令时应按消费项目部署实况给出可执行形态（如注明 result_gate 须以 /root/fenix-harness 为 cwd），或在交接物里内联该部署差异，免除下游自行考古 memory。",
+      "judge_prompt_chars": 46564
+    },
+    "planner-judge": {
+      "transcript": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.fenix/runs/archive/planner-judge-add-context-disturbance-layer-1798715882-a1.jsonl",
+      "scored": true,
+      "scores": {
+        "clarity": 5,
+        "actionability": 5,
+        "fidelity": 5,
+        "efficiency": 4
+      },
+      "judge_same_family": true,
+      "security_flag": null,
+      "upstream_could_provide": "验证引擎可在 report.json 中预置产品契约锚点（真实 CLI 旗标与 schema 键位摘要），避免裁决车道为区分 test-defect 与 product-bug 做大范围源码取证与复现。",
+      "judge_prompt_chars": 46566
+    },
+    "planner-plan": {
+      "transcript": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.fenix/runs/archive/planner-plan-add-ax-rubric-audit-1798722470-a1.jsonl",
+      "scored": false,
+      "scores": null,
+      "judge_same_family": null,
+      "security_flag": "secret",
+      "upstream_could_provide": null,
+      "judge_prompt_chars": null
+    },
+    "spec-review": {
+      "transcript": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.fenix/runs/archive/spec-review-add-ax-rubric-audit-1cc0db-1798702840.jsonl",
+      "scored": true,
+      "scores": {
+        "clarity": 4,
+        "actionability": 5,
+        "fidelity": 4,
+        "efficiency": 3
+      },
+      "judge_same_family": true,
+      "security_flag": null,
+      "upstream_could_provide": "上游本可在交接物中明确「先落盘最小结果再深入」的检查点与输出裁剪的具体字节预算（如单轮请求体上限），并给出「全称断言需逐条对应查证记录」的措辞约束。",
+      "judge_prompt_chars": 46564
+    }
+  },
+  "kappa": "null（锚定集 human_rated=false，待人工评分）",
+  "empty_layers": [
+    "evolution"
+  ],
+  "generated_at": "2026-12-31T13:47:32Z"
+}
