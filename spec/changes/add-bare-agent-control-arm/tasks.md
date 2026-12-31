@@ -23,13 +23,13 @@
 
 ## 1. 裸臂执行器
 
-- [ ] 1.1 新建 `evaluation/run_bare.py`：参数 `--spec` / `--sandbox` / `--timeout` / `--agent claude|dsh`；在沙箱 worktree 内以非交互模式运行裸 agent，prompt 只含 SPEC 四件套路径与仓库说明
-- [ ] 1.2 运行记录与 `run_replay.py` 同 schema：`arm: bare_agent`、tokens（从 CLI 输出或 usage 事件统计）、wallclock、rounds=1、`harness_sha` = 患者基点、`model_routing` 记录裸 agent 与模型
-- [ ] 1.3 退出码约定与协议一致（0 过 / 3 不过 / 1 基架 / 2 infra）
+- [x] 1.1 新建 `evaluation/run_bare.py`：参数 `--spec` / `--sandbox` / `--timeout` / `--agent claude|dsh`；在沙箱 worktree 内以非交互模式运行裸 agent，prompt 只含 SPEC 四件套路径与仓库说明
+- [x] 1.2 运行记录与 `run_replay.py` 同 schema：`arm: bare_agent`、tokens（从 CLI 输出或 usage 事件统计）、wallclock、rounds=1、`harness_sha` = 患者基点、`model_routing` 记录裸 agent 与模型
+- [x] 1.3 退出码约定与协议一致（0 过 / 3 不过 / 1 基架 / 2 infra）
 
 ## 2. 臂注册与分派
 
-- [ ] 2.1 `arms.yaml` 增 `bare_agent` 条目（kind: external，无 patch/cfg）
+- [x] 2.1 `arms.yaml` 增 `bare_agent` 条目（kind: external，无 patch/cfg）
 - [ ] 2.2 `run_batch.py` 对 external 臂分派到 run_bare，其余臂路径不变
 
 ## 3. 独立判定
