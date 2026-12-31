@@ -1,6 +1,6 @@
 # 消融实验协议（fenixd 机制级自证）
 
-> 状态：**v2.4**（2026-12-31，§4.3 新增参考 SPEC 金标对照；v2.3 同日新增 §4.2 L2 路 A 派生任务包；v2.2 同日新增 §4.1 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
+> 状态：**v2.5**（2026-12-31，§4.4 新增月度回放回归检测；v2.4 同日新增 §4.3 参考 SPEC 金标对照；v2.3 同日新增 §4.2 L2 路 A 派生任务包；v2.2 同日新增 §4.1 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
 > 目录/命令/字段名以 `evaluation/` 实现为准。v2.1 修订动机见 §0.1（尺子零灵敏度缺陷）与 §1.1（基点错位）。
 > 冒烟证据：`evaluation/smoke_report.md`（12-04，v2 尺子）· `evaluation/runs/batch_resmoke_v21/`（12-14，v2.1 尺子重冒烟）· `evaluation/reports/fault_gym_smoke/`（12-31，L3 扰动冒烟）· `evaluation/reports/l2a_derivation/`（12-31，L2 路 A 派生）· `evaluation/reports/reference_spec_gold/`（12-31，金标对照首批，n=0 基架验证）。
 
@@ -177,6 +177,24 @@ python3 evaluation/reference_spec_compare.py --limit 5 --timeout 1800  # 缩量�
 ```
 
 首批运行（2026-12-31）：入选前 10 卡（api-01..05、cli-01..05）全部因 fenix 前置产物未产出而跳过，n=0，报告如实记录功效缺口与重跑指引；裸臂执行器合入且各卡 fenix 四件套落位后重跑即得真实差值。已知局限：只测 SPEC 文件本身，不测知识页与验证契约的交接价值；参考规格出自单点人工，不构成多评委金标；n=10 的配对 CI 半宽有限，结论只作金标参照，不作机制去留依据。
+
+### 4.4 月度回放回归检测（v2.5 新增）
+
+「回放不伤老行为」的周期性测量（评测集设计稿 §6.2 接受规则第 3 条，SEAGym replay 视图）：每月用当前 harness 重跑一小批历史通过的 L1 格，冻结期望未保持的格即回归。月度作业 `evaluation/replay_job.py` 串起抽样、沙箱就绪、回放、报告与告警；cron 行与逐步安装说明见 `evaluation/replay_schedule.md`（cron 安装是人工步骤）。
+
+运行方式：
+
+```bash
+python3 evaluation/replay_job.py --month 2026-12             # 全流程：抽样 → 沙箱就绪 → 回放 → 报告 + 告警
+python3 evaluation/replay_job.py --month 2026-12 --dry-run   # 只抽样并打印确定性 JSON（可重复性的检验面）
+python3 evaluation/replay_job.py --month 2026-12 --from-runs # 用既有运行记录补报告（断点续跑后不重放）
+```
+
+抽样口径：月度抽样池 = `data/path2/snapshot_manifest.json` 的 Path 2 池（现 30 格，源自 629 归档扫描）。按池内 `group`（R/A/S）占比分配 10 格（最大余数法，余量同值按组名字典序优先）；组内以月度种子 `sha256("<月>|<池 manifest sha256>|<spec>")` 十六进制排名取前 k。确定性的前提是「同月 + 同池快照」：同月重跑必抽到同一组格子；月内池变更（新归档进 manifest）后重跑按新池计，报告记录抽样清单与池 manifest sha256 供区分。任务族分层（web/api/cli/库/跨模块/迁移）待 L1 池扩到 60 格后再启用。
+
+回放与回归判定：每格先经 `build_sandboxes.py --only` 增量沙箱就绪（完整且新鲜则跳过；上月回放残留 STATE 注册的陈旧沙箱自动 `--force` 重建），再由 `run_replay.py --arm baseline` 回放，判定复用 §0.1 冻结尺（不重写判定器）。`verdict=fail`（冻结期望 pass 集未在重放全保持）的格进回归清单；framework-error / ruler-invalid / ruler-mismatch / infra 属非有效信号，报告单列、不计回归；infra（rc=2）按 §3 卫生条件 1 替换重跑一次。重放判定不过 ≠ 基架失败（与 §4 判定同口径）。
+
+告警阈值与产物：`regressed_n > 0` 即触发告警。批次目录 `evaluation/reports/replay_<YYYY-MM>/` 落四件：`alert.json`（最小 schema：month / era / sampled / regressed / regressed_n / generated_at，专门告警消费属观测面 v2 发布门面板，承接前由人工月检）、`report.md`（按 `evaluation/reports/replay_template.md` 模板填充，含抽样清单与池 manifest sha256）、`report.html` 与 `metrics.json`（两者在场使 `report_index.py` 的目录发现自动把该月收录进跨批索引）。era 取池 manifest `anchor_date` 区间标注，用于提示 §7 的患者树时代漂移风险。
 
 ## 5. 统计与预注册判定规则
 
