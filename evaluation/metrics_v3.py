@@ -583,16 +583,30 @@ def guardrails(records=()) -> dict:
     }
 
 
-def v3_sections(records=(), state_specs=(), alerts=None) -> dict:
+def v3_sections(records=(), state_specs=(), alerts=None, diagnostics=None) -> dict:
     """组装 v3 输出四段：outcome_layer / product_layer / guardrails / diagnostics。
 
-    product_layer 与 diagnostics 为 schema 占位、值恒 null（design D5：
-    产品层 ← L2 隐藏测试与静态分析，诊断层 ← add-diagnostics-aggregation，
-    均由后续 SPEC 接通）。handoff_* 四代理并入 outcome_layer（结果层
-    「有效性」维，设计稿 §2.4）。
+    product_layer 为 schema 占位、值恒 null（design D5：产品层 ← L2 隐藏测试
+    与静态分析，由后续 SPEC 接通）。diagnostics 缺省（None）输出 schema 占位
+    （值恒 null，历史调用方零破坏——backfill_archive 等既有消费者不变）；
+    传入计算段（diagnostics.diagnostics_section 产物，add-diagnostics-aggregation）
+    时原样替换该键。handoff_* 四代理并入 outcome_layer（结果层「有效性」维，
+    设计稿 §2.4）。
     """
     outcome = outcome_layer(records, state_specs, alerts)
     outcome.update(handoff_layer(records, state_specs))
+    if diagnostics is None:
+        diagnostics = {
+            "dora_four_keys": None,
+            "flow_five_metrics": None,
+            "tokenomics_stage_attribution": None,
+            "harness_tax": None,
+            "gate_hit_rates": None,
+            "flaky_rate": None,
+            "mutation_kill_rate": None,
+            "coverage": None,
+            "status": "P1 接通（add-diagnostics-aggregation，design D5）",
+        }
     return {
         "schema_version": SCHEMA_VERSION,
         "outcome_layer": outcome,
@@ -605,15 +619,5 @@ def v3_sections(records=(), state_specs=(), alerts=None) -> dict:
             "status": "P1 接通（L2 隐藏测试与静态分析，design D5）",
         },
         "guardrails": guardrails(records),
-        "diagnostics": {
-            "dora_four_keys": None,
-            "flow_five_metrics": None,
-            "tokenomics_stage_attribution": None,
-            "harness_tax": None,
-            "gate_hit_rates": None,
-            "flaky_rate": None,
-            "mutation_kill_rate": None,
-            "coverage": None,
-            "status": "P1 接通（add-diagnostics-aggregation，design D5）",
-        },
+        "diagnostics": diagnostics,
     }
