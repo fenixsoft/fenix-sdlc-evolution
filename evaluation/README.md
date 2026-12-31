@@ -13,6 +13,7 @@
 | `run_swebench.py` | SWE-bench Verified 执行器（Path 1：F2P/P2P 官方判定语义） |
 | `l2_derive.py` | L2 特性任务自动派生器（克隆钉扎 → 基线 → 单测反向切片 → 跨 commit 特性识别 → 任务包落 `data/l2a/tasks/<id>/`） |
 | `l2_validate.py` | L2 任务三端自洽验证器（reference F2P / base fail / P2P 两端；invalid 不入 manifest，`--update-manifest` 重建） |
+| `ingest.py` | 评测任务自动摄入管线（fenixd 归档 → L1 候选 + L2-A manifest 现成清单并入；幂等全量清单 `data/l1/l1_candidates.json`；benchmark_audit 报告驱动退役标记；季度刷新到期标记；摘要落 `reports/ingestion/`） |
 | `reference_spec_compare.py` | 参考 SPEC 金标对照实验器（L2 卡 × {fenix 产出 SPEC, `reference_spec.md`} 两臂裸 implementer → 逐卡差值 + 配对 CI；缺参考/缺产物/执行器缺席的卡标 null 单列） |
 | `faults/context_defects.py` | 上下文扰动层五类缺陷注入器（L3 第五层：需求歧义 / 路径失真 / 知识陈旧 / 契约缺失 / 任务不可执行；带基线对照的机械触发校验 + stateless 检出 + defect_consumed 消费签名） |
 | `faults/context_batch.py` | 上下文扰动层批运行器（5 类 × 10 格 × {clean, injected} 两臂，复用 fault gym 运行器约定；聚合 Δrounds / Δtokens / Δ门命中 / Δhandoff 代理 + 配对 CI，逐方向对预注册比对） |
@@ -47,6 +48,11 @@
   运行记录落 `faults/runs/`（`<格>.ctx.<类>.<臂>.<时间戳>.json`，与 L3 扰动
   gym 同款隔离纪律，不入 git）。
 - 种子数据在 `../data/path1/`（SWE-bench 池+30 选）、`../data/path2/`（归档扫描+30 选+快照锚点）与 `../data/l2a/`（L2 路 A 派生任务包）。
+- `../data/l1/l1_candidates.json`：L1 候选全量清单（摄入管线输出，design：重复合并 ID 集不变）。顶层 `schema` / `updated_at` / `refresh_due` / `counts`（`total` + `by_source`）+ `candidates[]`：
+  - archive 源候选：`id` = spec 名（幂等键 = spec 名 + 患者提交，`patient_commit` 记入候选）、`archived_date` / `spec_created` / `title` / `era_flags`（has_frozen_scenarios / has_engine_report / spec_created）/ `era_risks`；
+  - l2a 源候选：`id` = `<task_id>@<base_commit>`、`task_package` / `hidden_test_path` / `p2p_test_path` 任务包引用；
+  - `retired: true` 条目附 `retire_ref`（审计报告/条目/action 引用），保留在清单中不删除（人工审阅定夺）。
+- `reports/ingestion/last_run.json`：最近一次摄入运行摘要（逐源 `scanned` / `candidates` / `skipped`、`skipped_by_reason` 分类、`started_at` / `finished_at` / `fenixd_root` / `config_fingerprint` / `refresh_due` / `retire` 段）；同时是下一次运行的刷新到期判定基准。
   - `../data/l2a/tasks/<id>/`：任务包三件（实现无关 `task.md` 内嵌 meta 锚点块、`hidden_tests.py`、`p2p_tests.py`，测试自上游原样抽取）；
   - `../data/l2a/l2a_manifest.json`：有效任务 manifest（`valid_count` + 族标签，仅三端验证 valid 任务入册）；
   - `../data/l2b/cards/`：L2 路 B 绿地需求卡（见 `docs/help/guides/ablation-protocol.md` §4/§8）。
@@ -80,6 +86,13 @@ python3 evaluation/l2_derive.py --repo <上游仓 URL> --out data/l2a/tasks \
     --manifest data/l2a/l2a_manifest.json --family library --limit 5
 python3 evaluation/l2_validate.py --src-subdir src \
     --results evaluation/runs/l2a_final --update-manifest
+
+# 评测任务摄入（L1 候选全量清单，幂等；协议见 ablation-protocol.md §4.6）
+python3 evaluation/ingest.py --source archive --fenixd-root <检出根>     # 归档源 → L1 候选
+python3 evaluation/ingest.py --source l2a                                # L2-A 现成清单并入
+python3 evaluation/ingest.py --source archive --fenixd-root <检出根> --retire  # 含退役标记
+python3 evaluation/ingest.py --retire                                    # 只重跑退役阶段
+python3 evaluation/ingest.py --validate                                  # 自检
 
 # 参考 SPEC 金标对照（L2 路 B 10 卡 × 两臂裸 implementer；协议见 ablation-protocol.md §4.3）
 python3 evaluation/reference_spec_compare.py                          # metrics + 报告落 reports/reference_spec_gold/
