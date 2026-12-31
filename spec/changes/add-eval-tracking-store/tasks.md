@@ -28,5 +28,5 @@
 
 ## 3. 测试与文档
 
-- [ ] 3.1 `tests/test_tracking.py`（tmp file store）：可查询 / 幂等 / fail-open
+- [x] 3.1 `tests/test_tracking.py`（tmp file store）：可查询 / 幂等 / fail-open
 - [ ] 3.2 README 模块表增 tracking.py；用法段记录 mlflow 依赖安装与 tracking.db 位置
