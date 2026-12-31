@@ -63,7 +63,7 @@
 
 ## 5. 验证结果
 
-- 三端验证 **20/20 valid**（2026-12-31，判定记录在 `evaluation/runs/l2a_final/`，gitignored 运行区）；manifest `data/l2a/l2a_manifest.json` `valid_count=20`，由 `l2_validate.py --update-manifest` 重建（仅 valid 入册）。
+- 三端验证 **20/20 valid**（2026-12-31）；判定记录存证在 `.fenix/verify-evidence/add-l2-featurebench-derivation/l2a_final/`（评测侧主树，逐任务 4 端摘要可回查；run 内运行区副本为 `evaluation/runs/l2a_final/`，gitignored）。manifest `data/l2a/l2a_manifest.json` `valid_count=20`，由 `l2_validate.py --update-manifest` 重建（仅 valid 入册）。
 - 复跑：`python3 evaluation/l2_validate.py --src-subdir src --results evaluation/runs/l2a_final --update-manifest`（src-layout 仓需 `--src-subdir src` 使历史工作树优先于已安装包；对平铺仓该 PYTHONPATH 条目指向不存在路径，无害）。
 
 ## 6. 已知局限与人工抽检口径
