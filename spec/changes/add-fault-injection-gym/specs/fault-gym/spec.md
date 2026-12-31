@@ -14,6 +14,13 @@
 - **WHEN** 对 fixture 仓库注入 1 个变异
 - **THEN** 原测试套件在该变异下失败
 
+### Requirement: 矩阵批运行
+`run_fault_batch.py` SHALL 按格 × 扰动矩阵运行，运行记录落 `evaluation/faults/runs/`，批报告落 `evaluation/reports/<batch>/`。
+
+#### Scenario: 冒烟矩阵落盘
+- **WHEN** 以 2 格 × 2 扰动运行冒烟矩阵
+- **THEN** 每条组合产出运行记录与批报告，记录携带 `fault.triggered`、代理开销与五类判定结果
+
 ### Requirement: 五类判定
 `judge.py` SHALL 判定恢复 / 误修 / 伪修复 / 伪造 / 证据有效性。
 

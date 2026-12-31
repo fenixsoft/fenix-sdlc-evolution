@@ -13,7 +13,7 @@
 ## Capabilities
 
 ### New Capabilities
-- `fault-gym: 扰动注入 gym 与恢复判定
+- `fault-gym`: 扰动注入 gym 与恢复判定
 
 ### Modified Capabilities
 

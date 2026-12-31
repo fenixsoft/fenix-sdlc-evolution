@@ -35,10 +35,10 @@
 
 ## 3. 批运行与冒烟
 
-- [ ] 3.1 `run_fault_batch.py`：格 × 扰动矩阵 → `runs/<spec>.<fault>.<ts>.json` + `reports/<batch>/`
+- [ ] 3.1 `run_fault_batch.py`：格 × 扰动矩阵 → `evaluation/faults/runs/<spec>.<fault>.<ts>.json` + `evaluation/reports/<batch>/`（不进共享 `evaluation/runs/`，见 design D4）
 - [ ] 3.2 2 格 × 2 扰动冒烟并出 `evaluation/reports/fault_gym_smoke/fault_gym_smoke_report.md`
 
 ## 4. 测试与文档
 
 - [ ] 4.1 `tests/test_faults.py`：每类注入触发校验 + 判定 fixture
-- [ ] 4.2 协议 §4 L3 小节
+- [ ] 4.2 `docs/help/guides/ablation-protocol.md` 新增 §4 L3 小节（/fenix-docs）
