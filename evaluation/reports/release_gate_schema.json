@@ -1,0 +1,105 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "evaluation/reports/release_gate_schema.json",
+  "title": "release_gate 门报告 schema",
+  "description": "evaluation/release_gate.py 产出的发布门判定报告（落 evaluation/reports/gate/<批次>/gate_report.json）。schema_version=1.0；判定口径：噪声带取协议 §5.3 实测底线（格级 verdict 一致率 5/6 → 翻转带 1/6；场景保持率组内 SD 0.102 → 2σ 带宽），fail-closed——任一路输入缺失/覆盖不足即 gate=fail。",
+  "type": "object",
+  "required": ["schema_version", "kind", "batch", "generated_at", "gate", "reasons", "insufficient", "noise_band", "canary", "replay", "l0", "mde"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "kind": { "const": "release_gate" },
+    "batch": { "type": "string", "minLength": 1 },
+    "candidate": { "type": ["string", "null"] },
+    "generated_at": { "type": "string", "minLength": 1 },
+    "gate": { "enum": ["pass", "fail"] },
+    "reasons": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "fail 原因枚举：insufficient / canary_regressed / canary_retention_drop / replay_regressed / l0_regressed / missing_input:replay / missing_input:l0；pass 时为空数组"
+    },
+    "insufficient": {
+      "type": "boolean",
+      "description": "金丝雀有效判定覆盖不足集合规模（池不足/非有效信号缺口）"
+    },
+    "noise_band": {
+      "type": "object",
+      "required": ["cell_agreement", "cell_flip_band", "retention_within_sd", "retention_drop_limit", "allowed_regressions_rule", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "cell_agreement": { "const": 0.8333, "description": "格级 verdict 一致率 5/6（协议 §5.3）" },
+        "cell_flip_band": { "const": 0.1667 },
+        "retention_within_sd": { "const": 0.102 },
+        "retention_drop_limit": { "const": 0.204 },
+        "allowed_regressions_rule": { "const": "max(1, floor(n × flip_band))" },
+        "source": { "type": "string" }
+      }
+    },
+    "canary": {
+      "type": "object",
+      "required": ["set_path", "set_sha256", "active_n", "results_n", "covered_n", "missing_n", "regressed", "regressed_n", "allowed_regressions", "unresolved", "off_set_cells", "retention"],
+      "additionalProperties": false,
+      "properties": {
+        "set_path": { "type": "string" },
+        "set_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "set_quarter": { "type": ["string", "null"] },
+        "active_n": { "type": "integer", "minimum": 0 },
+        "results_n": { "type": "integer", "minimum": 0 },
+        "covered_n": { "type": "integer", "minimum": 0 },
+        "missing_n": { "type": "integer", "minimum": 0 },
+        "regressed": { "type": "array", "items": { "type": "string" } },
+        "regressed_n": { "type": "integer", "minimum": 0 },
+        "allowed_regressions": { "type": "integer", "minimum": 1 },
+        "unresolved": { "type": "array", "items": { "type": "string" } },
+        "off_set_cells": { "type": "array", "items": { "type": "string" } },
+        "retention": {
+          "type": "object",
+          "required": ["n", "mean", "drop", "drop_limit"],
+          "additionalProperties": false,
+          "properties": {
+            "n": { "type": "integer", "minimum": 0 },
+            "mean": { "type": ["number", "null"], "minimum": 0, "maximum": 1, "description": "保持率数据缺席为 null（渲染「—」，禁 0 伪装）" },
+            "drop": { "type": ["number", "null"] },
+            "drop_limit": { "type": "number" }
+          }
+        }
+      }
+    },
+    "replay": {
+      "type": "object",
+      "required": ["alert_path", "month", "sampled_n", "regressed", "regressed_n", "allowed_regressions"],
+      "additionalProperties": false,
+      "properties": {
+        "alert_path": { "type": ["string", "null"] },
+        "month": { "type": ["string", "null"] },
+        "sampled_n": { "type": ["integer", "null"], "minimum": 0 },
+        "regressed": { "type": ["array", "null"], "items": { "type": "string" } },
+        "regressed_n": { "type": ["integer", "null"], "minimum": 0 },
+        "allowed_regressions": { "type": ["integer", "null"], "minimum": 1 }
+      }
+    },
+    "l0": {
+      "type": "object",
+      "required": ["results_path", "valid_n", "regressed", "regressed_n", "allowed_regressions", "unresolved"],
+      "additionalProperties": false,
+      "properties": {
+        "results_path": { "type": ["string", "null"] },
+        "valid_n": { "type": "integer", "minimum": 0 },
+        "regressed": { "type": "array", "items": { "type": "string" } },
+        "regressed_n": { "type": "integer", "minimum": 0 },
+        "allowed_regressions": { "type": ["integer", "null"], "minimum": 1 },
+        "unresolved": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "mde": {
+      "type": "object",
+      "required": ["verdict", "retention", "note"],
+      "additionalProperties": false,
+      "properties": {
+        "verdict": { "type": "string" },
+        "retention": { "type": "number" },
+        "note": { "type": "string", "description": "设计稿 §6.4：报告强制写「本批次可检出的最小效应」" }
+      }
+    }
+  }
+}
