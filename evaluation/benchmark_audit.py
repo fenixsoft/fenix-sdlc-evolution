@@ -226,6 +226,7 @@ def audit_card(card: dict, work_root: Path, opts) -> dict:
                 "status": "fail", "passed": None, "total": None,
                 "reason": f"NFR 参考基线采集失败 rc={rc}: {(err or out).strip()[:300]}",
             }
+            reasons.append(checks["hidden_tests_green"]["reason"])
         else:
             result["_baseline"] = baseline
             env = {NFR_BASELINE_ENV: json.dumps(baseline, ensure_ascii=False)}
@@ -246,6 +247,8 @@ def audit_card(card: dict, work_root: Path, opts) -> dict:
                     "status": "fail", "passed": None, "total": None,
                     "reason": f"hidden_tests.py 无 SUMMARY 行 rc={rc}: {(err or out).strip()[-300:]}",
                 }
+            if checks["hidden_tests_green"]["status"] == "fail":
+                reasons.append(checks["hidden_tests_green"]["reason"])
 
     # ── 动作判定（solvability 由抽样阶段覆写）──
     if unpack_failed:
@@ -414,12 +417,12 @@ def audit_pool(opts) -> dict:
             "failed": 0,
             "skip_reason": "",
         }
-        if not opts.solve_cmd:
+        if float(opts.sample_ratio) <= 0:
+            solv["skip_reason"] = f"抽样比例 {opts.sample_ratio} ≤ 0——可解性复验跳过"
+        elif not opts.solve_cmd:
             solv["skip_reason"] = (
                 "未提供 --solve-cmd（独立 agent 派发命令）——可解性复验整段跳过，不计分母"
             )
-        elif float(opts.sample_ratio) <= 0:
-            solv["skip_reason"] = f"抽样比例 {opts.sample_ratio} ≤ 0——可解性复验跳过"
         elif not eligible:
             solv["skip_reason"] = "无静态检查全过的卡可抽样"
         else:
