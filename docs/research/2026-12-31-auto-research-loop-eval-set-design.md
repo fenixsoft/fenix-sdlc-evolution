@@ -749,3 +749,4 @@ L0 外部锚（anchors）      ── SWE-bench Verified 子集（已有 30）+ 
 - 16:00 · 解冻 · 9 个 E SPEC（评审中冻结→drafted）+ H-1（实现中冻结→ready，预算已退款）· provider 近 10 分钟无 cooldown；并发 2 保持；E 当时 2 testing / 4 implementing / 3 ready。
 - 16:17 · 解冻 · H-1 → ready（第 2 次，链路 08:13Z 起已有成功 run）· 6 个 E 冻结 SPEC（评审在 08:05Z 解封保持窗口内失败）达 1h 解冻上限，推迟至 16:45 后；E 时 2 testing / 3 implementing / 7 ready；09 add-fault-injection-gym 已 implemented。
 - 16:45 · 解冻 · 6 个 E 冻结 SPEC（评审中→drafted，1h 上限已过）· provider 近 30 分钟 0 exhausted / 0 cooldown，E 5 次成功；E 时 4 testing / 2 implementing / 6 ready；H-1 implementing。
+- 17:45 · 里程碑 · H-1 `add-spec-provenance-block` 已 pushed（H 侧唯一 SPEC 落地：STATE/报告/告警/API/详情页溯源块 + 中英文档 + 3 知识页）· E 时 3 pushed / 3 testing / 1 implementing / 11 ready。
