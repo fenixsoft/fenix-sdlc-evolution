@@ -803,6 +803,7 @@ def cmd_exec(opts) -> int:
             # daemon/agent 超预算：判定读数留作证据，verdict 按 infra 收口
             #（协议允许替换重跑一次，不伪装成有效失败信号）
             verdict = "infra_timeout"
+            judgment["verdict"] = verdict
             judgment["reason"] = (f"{'daemon' if opts.arm == 'fenix' else '裸 agent'}"
                                   f" 超预算 {opts.timeout}s 被终止（infra）；"
                                   "隐藏/NFR 读数为终止前快照")
