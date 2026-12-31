@@ -39,6 +39,6 @@
 
 ## 4. 冒烟与文档
 
-- [ ] 4.1 对 5 条转录运行审计出 `evaluation/reports/ax_audit_smoke/ax_audit_smoke_report.md`
-- [ ] 4.2 `tests/test_ax.py`（黑盒 CLI 契约，全用桩不触网络）：四维输出 / 安全门 / κ null / 异族校验 / 分层抽样
+- [x] 4.1 对 5 条转录运行审计出 `evaluation/reports/ax_audit_smoke/ax_audit_smoke_report.md`
+- [x] 4.2 `tests/test_ax.py`（黑盒 CLI 契约，全用桩不触网络）：四维输出 / 安全门 / κ null / 异族校验 / 分层抽样
 - [x] 4.3 `evaluation/README.md` 模块表登记 `evaluation/ax/`（模块 + 用法 + 目录约定）；`docs/help/guides/ablation-protocol.md` 新增 §AX 交接质量量表审计 小节（六车道 rubric、异族 judge、Security 门、κ 校准流程与「人工步骤：锚定集评分」；经 `/fenix-docs` 修订）
