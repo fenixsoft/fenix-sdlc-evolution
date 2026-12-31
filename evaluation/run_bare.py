@@ -236,7 +236,7 @@ def run_bare_agent(sandbox: Path, spec: str, timeout_s: int, agent: str,
 
 def _build_record(*, run_id, spec, entry, config_sha256, model_routing,
                   agent, agent_log, timeout_s, rerun, started, stats,
-                  judgment, patient_commit) -> dict:
+                  judgment, patient_commit, pre_run_modified=None) -> dict:
     """裸臂运行记录：与 run_replay._build_record 同 schema（字段集一致），
     外科医生/daemon 侧字段以 None/external 占位，裸臂专有字段附加在尾部。"""
     stats = stats or {}
@@ -286,6 +286,7 @@ def _build_record(*, run_id, spec, entry, config_sha256, model_routing,
         "agent_is_error": bool((stats.get("result") or {}).get("is_error")),
         "agent_num_turns": num_turns,
         "fake_fix": judgment.get("fake_fix"),
+        "pre_run_modified": pre_run_modified or [],
     }
 
 
@@ -302,6 +303,33 @@ def _verdict_rc(verdict: str | None, timed_out) -> int:
     if v.startswith("infra"):
         return 2
     return 1
+
+
+def _baseline_residue(sandbox: Path, spec: str) -> tuple[list[str], list[str]]:
+    """沙箱运行前基线盘点 → (越界 tracked 改动, 越界 untracked 文件)。
+
+    构建器会在白名单路径内合法改动/注入（``spec/changes/<spec>/`` 四件套
+    重注入可修改患者已跟踪文件、``.fenix/`` 下 config/冻结尺为 untracked、
+    ``spec/knowledge/`` 知识快照回置）——白名单外的任何 tracked 改动或
+    untracked 文件都是上一运行残留或构建异常，裸臂拒绝运行（改动归属
+    必须干净：伪修复检测的 tests/ 基线 = 患者提交）。
+    """
+    allowed = (".fenix/", f"spec/changes/{spec}/", "spec/knowledge/")
+    offenders_tracked: list[str] = []
+    offenders_untracked: list[str] = []
+    diff = run_git(["diff", "--name-only", "HEAD"], cwd=str(sandbox))
+    for p in (l.strip() for l in diff.splitlines()):
+        if p and not p.startswith(allowed) and p not in offenders_tracked:
+            offenders_tracked.append(p)
+    status = run_git(["status", "--porcelain"], cwd=str(sandbox))
+    for line in status.splitlines():
+        if len(line) < 4:
+            continue
+        flag, path = line[:2], line[3:].strip()
+        if flag == "??":
+            if path and not path.startswith(allowed) and path not in offenders_untracked:
+                offenders_untracked.append(path)
+    return offenders_tracked, offenders_untracked
 
 
 def cmd_bare(spec: str, sandbox_path: str | None, timeout_s: int, agent: str,
@@ -334,19 +362,23 @@ def cmd_bare(spec: str, sandbox_path: str | None, timeout_s: int, agent: str,
     if not ok:
         print(f"沙箱不完整: {reason}", file=sys.stderr)
         return 1
+    if not (sandbox / ".fenix" / "sandbox-meta.json").is_file():
+        # 构建器产物证明：无 meta = 非构建器产出的目录（新鲜性无从谈起）
+        print(f"沙箱缺 .fenix/sandbox-meta.json（非 build_sandboxes 产物），"
+              f"拒绝裸臂运行", file=sys.stderr)
+        return 1
     try:
-        # 只查已跟踪文件改动（-uno）：沙箱按设计携带 untracked 注入物
-        #（spec/changes/<spec>/ 四件套等），整树 porcelain 会把注入物误判为脏；
-        # 已跟踪文件有改动 = 上一运行残留，拒绝并要求重建。
-        dirty = run_git(["status", "--porcelain", "--untracked-files=no"],
-                        cwd=str(sandbox))
+        off_tracked, off_untracked = _baseline_residue(sandbox, spec)
     except (RuntimeError, OSError) as e:
         print(f"沙箱 git 状态不可读: {e}", file=sys.stderr)
         return 1
-    if dirty.strip():
-        print(f"沙箱非新鲜（已跟踪文件有未提交改动），拒绝裸臂运行——"
+    if off_tracked or off_untracked:
+        print(f"沙箱非新鲜（构建白名单外有残留：tracked={off_tracked[:5]} "
+              f"untracked={off_untracked[:5]}），拒绝裸臂运行——"
               f"先 build_sandboxes.py --only {spec} --force 重建", file=sys.stderr)
         return 1
+    pre_run_modified = run_git(["diff", "--name-only", "HEAD"], cwd=str(sandbox))
+    pre_run_modified = [l.strip() for l in pre_run_modified.splitlines() if l.strip()]
     cfg_file = sandbox / ".fenix" / "config.yaml"
     config_sha256 = hashlib.sha256(cfg_file.read_bytes()).hexdigest()
 
@@ -400,6 +432,7 @@ def cmd_bare(spec: str, sandbox_path: str | None, timeout_s: int, agent: str,
         model_routing=model_routing, agent=agent, agent_log=agent_log,
         timeout_s=timeout_s, rerun=rerun, started=started, stats=stats,
         judgment=judgment, patient_commit=patient,
+        pre_run_modified=pre_run_modified,
     )
     out_path = RUNS_DIR / f"{run_id}.json"
     out_path.write_text(json.dumps(record, ensure_ascii=False, indent=2),

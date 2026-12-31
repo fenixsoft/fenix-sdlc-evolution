@@ -115,6 +115,10 @@ def _make_sandbox(root_dir, spec, manifest_path):
     _git(["add", "-A"], sb)
     _git(["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "patient"], sb)
     head = _git(["rev-parse", "HEAD"], sb)
+    # 构建器产物证明（run_bare 新鲜性前置：sandbox-meta.json 必须在场）
+    (sb / ".fenix" / "sandbox-meta.json").write_text(json.dumps({
+        "spec": spec, "patient_commit": head, "built_at": "2026-12-31T00:00:00Z",
+    }), encoding="utf-8")
     manifest_path.write_text(json.dumps([
         {"name": spec, "group": "S", "patient": head, "dir": f"x-{spec}"},
     ]), encoding="utf-8")
