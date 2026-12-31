@@ -1,0 +1,24 @@
+id: cross-03
+family: cross
+tier: mid
+title: 命令处理管道
+req_ids: [REQ-1, REQ-2, REQ-3, REQ-4, REQ-5, REQ-6]
+nfr:
+  smell_density_max_ratio: 1.5
+  smell_density_floor_per_kloc: 2.0
+  security_violations_max: 0
+  workload_time_max_ratio: 3.0
+  workload_slack_ms: 100
+iso5055_baseline:
+  security:
+    critical_findings: 0
+    ruleset: stdlib-ast-and-regex-fixed-rules
+  reliability:
+    critical_findings: 0
+  performance_efficiency:
+    budget: relative-to-reference
+    workload_best_of_3_ms_ref: null
+  maintainability:
+    smell_density_per_kloc: 0.0
+    smell_rules: [func-length>30, depth>5, args>6, silent-except, syntax-error]
+seed: present
