@@ -592,12 +592,15 @@ def run_fenix_arm(card: dict, change_name: str, project: Path, opts,
         surgeon_code_root = (Path(surgeon["surgeon_checkout"])
                              if surgeon.get("surgeon_checkout") else surgeon_root)
         register_spec_ready(project, change_name, surgeon_code_root)
-    except Exception as e:  # noqa: BLE001 — 注册失败=基架错误，先回收 worktree
+        daemon_log = Path(opts.runs_root) / "logs" / f"{change_name}.{opts.card}.fenix.daemon.log"
+        daemon_log.parent.mkdir(parents=True, exist_ok=True)
+        stats, timed_out = drive_daemon(project, change_name, opts.timeout, daemon_log)
+    except BaseException:
+        # 中断/失败收口：回收本次钉扎 surgeon worktree（防检出目录与主仓
+        # worktree 注册跨 run 累积；与 run_replay.cmd_replay finally 同口径）
         remove_surgeon_worktree(surgeon.get("surgeon_checkout"), surgeon_root)
-        raise ScaffoldError(f"SPEC 注册失败: {e}")
-    daemon_log = Path(opts.runs_root) / "logs" / f"{change_name}.{opts.card}.fenix.daemon.log"
-    daemon_log.parent.mkdir(parents=True, exist_ok=True)
-    stats, timed_out = drive_daemon(project, change_name, opts.timeout, daemon_log)
+        raise
+    remove_surgeon_worktree(surgeon.get("surgeon_checkout"), surgeon_root)
     # config_sha256 取 prepare_surgeon 的实验前冻结值（daemon 具备配置写入能力，
     # run 后重算可被改写污染——与 run_replay 冻结口径一致）
     return (stats, timed_out, frozen_model_routing(project),
@@ -734,10 +737,12 @@ def cmd_exec(opts) -> int:
                   else list(CARD_ROOTS))
     surgeon_root = (Path(opts.surgeon_root).resolve() if opts.surgeon_root
                     else DEFAULT_SURGEON_ROOT)
-    # 项目路径按臂隔离（<card>/<arm>/，保持 D1 的 l2b/<card>/ 每卡根目录形态）：
-    # run_batch 同卡两臂并行派发时各自重建互不踩踏——共用单目录会让并发
-    # rmtree/git init 撞出 config.lock FileNotFoundError（l2b_exec_smoke 实证）
-    project = projects_root / opts.card / opts.arm
+    # 项目路径按臂隔离（<card>.<arm>/，扁平命名）：run_batch 同卡两臂并行派发
+    # 时各自重建互不踩踏——共用单目录会让并发 rmtree/git init 撞出 config.lock
+    # FileNotFoundError（l2b_exec_smoke 实证）。扁平名同时保证 prepare_surgeon
+    # 的临时 surgeon worktree 名（取 sandbox.name）逐卡逐臂唯一，嵌套 <card>/<arm>
+    # 会让所有 fenix 臂的 worktree 同名为 fenix、同秒并行互撞
+    project = projects_root / f"{opts.card}.{opts.arm}"
     work_root = runs_dir / f"{run_id}.work"
     work_root.mkdir(parents=True, exist_ok=True)
 
