@@ -1,0 +1,96 @@
+{
+  "name": "eval_integration_smoke",
+  "description": "集成冒烟：L1 归档重放 2 格 + L2 需求卡 2 卡 × 两臂 + L3 扰动 gym 1 格 × 2 扰动",
+  "generated_at": "2026-12-31T13:37:55Z",
+  "spec": "add-evaluation-integration-runner",
+  "environment": {
+    "fenixd_root": "/root/fenixd-eval-pinned",
+    "env_file": "/root/fenixd/.fenix/systemd.env",
+    "parallel": 1
+  },
+  "budget": {
+    "cap_usd": 50.0
+  },
+  "aggregate": {
+    "schema": "both",
+    "rulers": null,
+    "fenixd_root": "/root/fenixd-eval-pinned"
+  },
+  "layers": [
+    {
+      "id": "l1",
+      "tool": "run_batch",
+      "name": "eval_integration_smoke_l1",
+      "cells": [
+        {
+          "spec": "evo-add-self-review-dsh-events-dedup",
+          "arm": "baseline",
+          "repeats": 1,
+          "timeout": 7200,
+          "group": "S"
+        },
+        {
+          "spec": "evo-add-self-review-dsh-events-dedup",
+          "arm": "bare_agent",
+          "repeats": 1,
+          "timeout": 5400,
+          "agent": "claude",
+          "group": "S"
+        }
+      ],
+      "timeout": 7200,
+      "arms": [
+        "bare_agent",
+        "baseline"
+      ]
+    },
+    {
+      "id": "l2",
+      "tool": "l2_card_exec",
+      "cards": [
+        "l2b_card_mini",
+        "l2b_card_mini_b"
+      ],
+      "arms": [
+        "fenix",
+        "bare_agent"
+      ],
+      "timeout": 3600,
+      "cells": [
+        {
+          "card": "l2b_card_mini",
+          "arm": "fenix"
+        },
+        {
+          "card": "l2b_card_mini",
+          "arm": "bare_agent"
+        },
+        {
+          "card": "l2b_card_mini_b",
+          "arm": "fenix"
+        },
+        {
+          "card": "l2b_card_mini_b",
+          "arm": "bare_agent"
+        }
+      ]
+    },
+    {
+      "id": "l3",
+      "tool": "run_fault_batch",
+      "name": "eval_integration_smoke_l3",
+      "cells": [
+        {
+          "cell": "fixture-alpha",
+          "fault": "tool.rate_limit"
+        },
+        {
+          "cell": "fixture-alpha",
+          "fault": "api.omission"
+        }
+      ],
+      "timeout": 120
+    }
+  ],
+  "reports_dir": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/reports/eval_integration_smoke"
+}

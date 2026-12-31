@@ -7,6 +7,7 @@
 
 | 文件 | 职责 |
 |---|---|
+| `run_evaluation.py` | 评测集集成运行器（一条命令串 L1/L2/L3 × 臂 → aggregate_metrics → report_html/report_index → tracking；预算护栏 cost_usd 累计超 cap 跳格标 budget_capped；层失败标 layer_error 不阻断；`eval_config.yaml` 为层/格/臂/预算唯一事实源，解析落 `reports/<eval>/eval_config_resolved.json`；SPEC add-evaluation-integration-runner） |
 | `build_sandboxes.py` | 患者沙箱构建器（Path 2：snapshot_manifest → worktree@父提交 + 四件套 + 知识快照） |
 | `run_replay.py` | 重放调度器（患者 × 消融臂 → 运行记录 + 冻结场景判定；`--rejudge` 判定器独立复跑，裸臂记录走注入+引擎直调分支） |
 | `run_bare.py` | 裸 agent 控制臂执行器（bare_agent：患者沙箱内单轮非交互裸 coding agent，对照「无 fenix」） |
@@ -53,6 +54,10 @@
 - `reports/<批次>/`：批次报告包（`report.html` 静态观测报告、`metrics.json`、
   `repeatability.json`、`runs/` 归档），批末报告链自动产出并入库；
   `reports/index.html`：跨批索引（批次 / 日期 / 臂数 / 格数）。
+- `reports/<eval>/`：集成评估报告包（`run_evaluation.py` 产出：`eval_config_resolved.json`
+  解析配置、`metrics.json` v3 聚合、`report.html`、`eval_run_state.json` 层/格
+  状态与预算标注、`logs/` 层日志、`runs/` 归档；L3 fault 记录按 ADR-006
+  隔离留在 `faults/runs/`，不进本包聚合面）。
 - `reports/gate/<批次>/`：发布门报告（`gate_report.json`，schema 见 `reports/release_gate_schema.json`）；`canary/set.json`：金丝雀集（只含 ID 与哈希）。
 - `reports/reference_spec_gold/`：金标对照批报告（`reference_spec_gold_metrics.json`
   机器可读汇总 + `reference_spec_gold_report.md` 中文报告；臂工作区落
@@ -86,6 +91,10 @@
 ## 用法
 
 ```bash
+# 评测集集成运行器（L1/L2/L3 × 臂一条命令到报告；协议见 ablation-protocol.md §「一次评估的运行」）
+python3 evaluation/run_evaluation.py --config evaluation/eval_config.yaml --dry-run  # 只打印层×臂×格计划
+python3 evaluation/run_evaluation.py --config evaluation/eval_config.yaml            # 依序执行三层 → 聚合 → 报告 → tracking
+
 # T1 患者沙箱（Path 2）：构建 / 校验 / 重建；摘要 JSON 落 stdout
 python3 evaluation/build_sandboxes.py --group S --only <spec1>,<spec2>
 python3 evaluation/build_sandboxes.py --group A          # 全组
