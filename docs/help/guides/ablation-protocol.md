@@ -94,6 +94,23 @@ patch 制作与校验：在钉扎检出上精确替换后 `git diff` 导出；�
 - 产出两个噪声底线数字：**格级 verdict 一致率**（3 次重复全一致的格占比）、**场景级保持率的组内标准差**（对比组间标准差）。工具：`evaluation/repeatability.py`。
 - 解读：二元 verdict、n=30 配对、95% CI 半宽约 ±15–20 点（取决于不一致对数）——单次 n=30 无法证明比这更细的「无回归」；因此 §5.2 以连续辅指标与重复运行为主。
 
+### 5.4 报告（评测静态观测报告）
+
+每个批次收口时自动产出静态观测报告，作为该批的 v0 证据链入口。落点与生成方式：
+
+- 批末自动生成：`run_batch.py` 在批次收尾依次执行「本批 runs 归档 → `aggregate_metrics.py` → `repeatability.py` → `report_html.py` → `report_index.py`」，产物落 `evaluation/reports/<批次>/`（`metrics.json`、`repeatability.json`、`report.html`、`runs/` 归档）；任一步失败只记日志，不阻断批次结论（fail-open）。断点续跑后可单独补生成：`python3 evaluation/run_batch.py --plan <plan> --finalize-only`。
+- 单批报告：`evaluation/reports/<批次>/report.html`（纯 HTML+CSS 单文件，零 JS 动画，交互只用 `<details>` 折叠）；跨批索引：`evaluation/reports/index.html`（批次名 / 日期 / 臂数 / 格数）。手工重生成：
+
+  ```bash
+  python3 evaluation/report_html.py --metrics evaluation/reports/<批次>/metrics.json \
+      --runs evaluation/reports/<批次>/runs --out evaluation/reports/<批次>/report.html --batch <批次>
+  python3 evaluation/report_index.py
+  ```
+
+- 区块集（顶栏含 schema 分辨率徽标与数据新鲜度、护栏条、Core 4 四卡、自主级别 A0–A4 五卡、产品层雷达占位、臂对照表 + `<details>` 抽屉、诊断折叠区）。臂对照表行 = 格，列 = 臂 + 配对 CI（复用 §5.1 的配对 bootstrap 口径，种子 42）。
+- 口径纪律：缺口显「—」不显 0（null / 缺字段一律「—」，禁止 0 伪装）；数值 tabular-nums；对 v2.1 与 v3 schema 均可渲染（schema 版本从 `metrics.json` 的 `schema_version` 字段读取，缺省 v2.1）；单文件 < 2MB（runs 过大时抽屉自动降级为每格摘要，仍超限则拒绝产出）。
+- v3 区块（纵向趋势、发布门面板、基准健康）不在当前范围；护栏与自主级别在 v3 字段接通前显「—」占位。
+
 ## 6. 分期
 
 - **P0（已完成）**：基架构建 + 冒烟 4 格（v2 尺子）。

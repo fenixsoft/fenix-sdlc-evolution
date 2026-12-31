@@ -12,6 +12,8 @@
 | `run_swebench.py` | SWE-bench Verified 执行器（Path 1：F2P/P2P 官方判定语义） |
 | `aggregate_metrics.py` | P0 度量聚合器（含 593 归档离线回填支持） |
 | `bootstrap_ci.py` | 配对 bootstrap CI 与预注册判定规则 |
+| `report_html.py` | 批次静态观测报告渲染器（纯 HTML+CSS 单文件；v2.1/v3 schema 容错；缺口显「—」；零 JS） |
+| `report_index.py` | 跨批报告索引页生成器（`reports/index.html`：批次名 / 日期 / 臂数 / 格数） |
 | `arms/` | 消融臂唯一事实源（arms.yaml + patch/cfg） |
 | `smoke_report.md` | 冒烟验证报告（4 格端到端证据 + 基架缺陷修复清单） |
 
@@ -24,6 +26,9 @@
   - `sandboxes/swe/_repos/`：上游仓裸仓缓存（partial clone，经本地代理）。
 - `runs/<spec|instance>.<arm>.<ts>.json`：运行记录（判定唯一消费源）；
   `*.daemon.log`：沙箱 daemon 输出；`*.rejudge.json`：判定器复跑修正记录。
+- `reports/<批次>/`：批次报告包（`report.html` 静态观测报告、`metrics.json`、
+  `repeatability.json`、`runs/` 归档），批末报告链自动产出并入库；
+  `reports/index.html`：跨批索引（批次 / 日期 / 臂数 / 格数）。
 - 种子数据在 `../data/path1/`（SWE-bench 池+30 选）与 `../data/path2/`（归档扫描+30 选+快照锚点）。
 
 ## 用法
@@ -48,6 +53,12 @@ python3 evaluation/run_swebench.py --instance <instance_id> --timeout 3600 [--ke
 python3 evaluation/aggregate_metrics.py --runs evaluation/runs --out evaluation/metrics.json
 python3 evaluation/bootstrap_ci.py --demo
 python3 evaluation/bootstrap_ci.py --a 1,0,1,1 --b 0,0,1,0
+
+# T5 静态观测报告（批末 run_batch 自动调用；也可手工重生成）
+python3 evaluation/report_html.py --metrics evaluation/reports/<批次>/metrics.json \
+    --runs evaluation/reports/<批次>/runs --out evaluation/reports/<批次>/report.html --batch <批次>
+python3 evaluation/report_index.py
+python3 evaluation/run_batch.py --plan evaluation/batches/<plan>.json --finalize-only  # 只补批末报告链
 ```
 
 ## 退出码约定（run_replay / run_swebench）
