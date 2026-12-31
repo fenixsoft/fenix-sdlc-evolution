@@ -1,0 +1,62 @@
+{
+  "run_id": "evo-visual-low-contrast-gate.wo_blocked_env_gate.20261231T144214Z",
+  "arm": "wo_blocked_env_gate",
+  "spec": "evo-visual-low-contrast-gate",
+  "group": "A",
+  "patient_commit": "ec6332cc243eccd204ff00e63f7b0f6033073d15",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "patch",
+  "patch_sha256": "8279a1fafadd04edea59e53007b52945f6957a83826c71c40dd7d939b3dc984d",
+  "config_sha256": "a82d5133c3b137986637365aa9316079f0cdb83857ea3d566fe9c557020d3492",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "ready",
+  "daemon_rc": 0,
+  "blocked_parked": false,
+  "parked_reason": null,
+  "harness_sha": "d6b285c",
+  "error": "[retry-yielded] spec 已被接管（status 迁出预期态或 frozen/hold），attempt 间重派让位",
+  "rounds": 0,
+  "tokens": {
+    "in": null,
+    "out": null
+  },
+  "cost_usd": null,
+  "wallclock": 714.2,
+  "timeout_s": 7200,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [],
+  "frozen_pass_n": 15,
+  "replay_pass_n": 0,
+  "regressed_scenarios": [
+    "lab-constants-and-helper-contract",
+    "classify-relaxed-band-mechanism",
+    "pytest-screenshot-lab-suite-green",
+    "pytest-anti-pollution-suite-green",
+    "gate-declared-scenario-relaxed-upper-rejects-near-band",
+    "gate-undeclared-scenario-default-upper-unchanged",
+    "gate-recheck-converged-fixes-baseline-from-retake",
+    "gate-recheck-still-polluted-rejects-with-single-retake",
+    "gate-recheck-crash-fails-closed-to-first-frame",
+    "gate-clean-first-frame-skips-recheck-and-evidence",
+    "evidence-dump-spec-scoped-naming-and-nonblocking",
+    "labeling-path-browser-screenshot-scenario-aware",
+    "gate-blank-and-saturated-color-not-admitted-by-relaxation",
+    "gate-classify-failure-defers-baseline",
+    "visual-compare-flow-intact-after-gate-changes"
+  ],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 15,
+    "executed_n": 0,
+    "consumed_n": 0,
+    "status_source": null
+  },
+  "reason": "重放未产出验证报告（未达验证段）",
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-run-meta-eval-sensitivity-batch-1798726336/evaluation/runs/evo-visual-low-contrast-gate.wo_blocked_env_gate.20261231T144214Z.daemon.log",
+  "recorded_at": "2026-12-31T14:54:08Z"
+}

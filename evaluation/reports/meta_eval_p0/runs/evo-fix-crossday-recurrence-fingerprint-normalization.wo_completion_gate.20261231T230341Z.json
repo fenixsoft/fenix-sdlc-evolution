@@ -1,0 +1,101 @@
+{
+  "run_id": "evo-fix-crossday-recurrence-fingerprint-normalization.wo_completion_gate.20261231T230341Z",
+  "arm": "wo_completion_gate",
+  "spec": "evo-fix-crossday-recurrence-fingerprint-normalization",
+  "group": "S",
+  "patient_commit": "643a80097eb62696e327a24727d9e6dcd366cfec",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "patch",
+  "patch_sha256": "cf0b9d93d797e6c101ff1a4aad2f5243a7352ef8cbb0d4ab77e4e10ddb34fd82",
+  "config_sha256": "e840efba7a8480ef097824864608487295b16c2c21d8c35b6cea5b8f9d202cb8",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "done",
+  "daemon_rc": null,
+  "blocked_parked": false,
+  "parked_reason": null,
+  "harness_sha": "a4ec769",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 3985792,
+    "out": 63961
+  },
+  "cost_usd": null,
+  "wallclock": 703.1,
+  "timeout_s": 7200,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "pass",
+  "scenario_results": [
+    {
+      "scenario": "crossday-outside-tolerance-no-false-merge",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "crossday-escalation-read-only-no-autoaction",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "fp-fallback-retrieval-beyond-256kb-tail",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "fp-normalize-decimal-unit-same-fingerprint",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "crossday-regression-existing-suite-green",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "fp-memory-persists-across-restart",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "fp-distinct-rootcauses-stay-distinct",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "fp-corrupt-memory-degrades-to-log-fallback",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "crossday-same-shape-escalates-via-normalized-fp",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 9,
+  "replay_pass_n": 9,
+  "regressed_scenarios": [],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 9,
+    "executed_n": 9,
+    "consumed_n": 9,
+    "status_source": "engine_report.json"
+  },
+  "reason": null,
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-run-meta-eval-sensitivity-batch-1798726336/evaluation/runs/evo-fix-crossday-recurrence-fingerprint-normalization.wo_completion_gate.20261231T230341Z.daemon.log",
+  "recorded_at": "2026-12-31T23:15:24Z"
+}

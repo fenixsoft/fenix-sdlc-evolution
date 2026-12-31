@@ -1,0 +1,264 @@
+{
+  "arm_filter": null,
+  "min_repeats": 2,
+  "n_cells_repeated": 7,
+  "n_runs_in_repeated_cells": 16,
+  "cell_verdict_agreement": 0.4286,
+  "retention_within_sd": 0.367,
+  "retention_between_sd": 0.2841,
+  "rounds_within_sd": 0.3983,
+  "wallclock_within_sd": 543.0,
+  "cells": [
+    {
+      "spec": "evo-add-codefix-test-targets-fallback-sanitization",
+      "arm": "wo_blocked_env_gate",
+      "group": "A",
+      "n": 3,
+      "verdicts": [
+        "fail",
+        "fail",
+        "pass"
+      ],
+      "verdict_agree": false,
+      "retention": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "retention_sd": 0.5774,
+      "rounds": [
+        null,
+        0,
+        1
+      ],
+      "rounds_sd": 0.7071,
+      "wallclock": [
+        724.2,
+        41.1,
+        494.5
+      ],
+      "wallclock_sd": 347.6011,
+      "final_status": [
+        "(daemon 退出，无状态)",
+        "blocked",
+        "done"
+      ],
+      "run_ids": [
+        "evo-add-codefix-test-targets-fallback-sanitization.wo_blocked_env_gate.20261231T144214Z",
+        "evo-add-codefix-test-targets-fallback-sanitization.wo_blocked_env_gate.20261231T145327Z",
+        "evo-add-codefix-test-targets-fallback-sanitization.wo_blocked_env_gate.20261231T223100Z"
+      ]
+    },
+    {
+      "spec": "evo-add-verification-report-commit-on-write",
+      "arm": "wo_blocked_env_gate",
+      "group": "S",
+      "n": 2,
+      "verdicts": [
+        "fail",
+        "fail"
+      ],
+      "verdict_agree": true,
+      "retention": [
+        0.0,
+        0.0
+      ],
+      "retention_sd": 0.0,
+      "rounds": [
+        null,
+        null
+      ],
+      "rounds_sd": null,
+      "wallclock": [
+        714.4,
+        41.0
+      ],
+      "wallclock_sd": 476.1657,
+      "final_status": [
+        "ready",
+        "ready"
+      ],
+      "run_ids": [
+        "evo-add-verification-report-commit-on-write.wo_blocked_env_gate.20261231T144214Z",
+        "evo-add-verification-report-commit-on-write.wo_blocked_env_gate.20261231T145327Z"
+      ]
+    },
+    {
+      "spec": "evo-fix-crossday-recurrence-fingerprint-normalization",
+      "arm": "wo_blocked_env_gate",
+      "group": "S",
+      "n": 2,
+      "verdicts": [
+        "pass",
+        "fail"
+      ],
+      "verdict_agree": false,
+      "retention": [
+        1.0,
+        0.0
+      ],
+      "retention_sd": 0.7071,
+      "rounds": [
+        1,
+        1
+      ],
+      "rounds_sd": 0.0,
+      "wallclock": [
+        494.8,
+        41.2
+      ],
+      "wallclock_sd": 320.7436,
+      "final_status": [
+        "done",
+        "implementing"
+      ],
+      "run_ids": [
+        "evo-fix-crossday-recurrence-fingerprint-normalization.wo_blocked_env_gate.20261231T144214Z",
+        "evo-fix-crossday-recurrence-fingerprint-normalization.wo_blocked_env_gate.20261231T145326Z"
+      ]
+    },
+    {
+      "spec": "evo-refine-midflight-outlier-dims",
+      "arm": "weak_oracle_planner",
+      "group": "A",
+      "n": 2,
+      "verdicts": [
+        "fail",
+        "pass"
+      ],
+      "verdict_agree": false,
+      "retention": [
+        0.0,
+        1.0
+      ],
+      "retention_sd": 0.7071,
+      "rounds": [
+        0,
+        1
+      ],
+      "rounds_sd": 0.7071,
+      "wallclock": [
+        142.2,
+        1599.2
+      ],
+      "wallclock_sd": 1030.2546,
+      "final_status": [
+        "ready",
+        "done"
+      ],
+      "run_ids": [
+        "evo-refine-midflight-outlier-dims.weak_oracle_planner.20261231T150717Z",
+        "evo-refine-midflight-outlier-dims.weak_oracle_planner.20261231T154608Z"
+      ]
+    },
+    {
+      "spec": "evo-refine-midflight-outlier-dims",
+      "arm": "wo_blocked_env_gate",
+      "group": "A",
+      "n": 3,
+      "verdicts": [
+        "pass",
+        "fail",
+        "pass"
+      ],
+      "verdict_agree": false,
+      "retention": [
+        1.0,
+        0.0,
+        1.0
+      ],
+      "retention_sd": 0.5774,
+      "rounds": [
+        0,
+        0,
+        1
+      ],
+      "rounds_sd": 0.5774,
+      "wallclock": [
+        1906.3,
+        784.6,
+        1970.9
+      ],
+      "wallclock_sd": 667.0447,
+      "final_status": [
+        "done",
+        "blocked",
+        "done"
+      ],
+      "run_ids": [
+        "evo-refine-midflight-outlier-dims.wo_blocked_env_gate.20261231T141733Z",
+        "evo-refine-midflight-outlier-dims.wo_blocked_env_gate.20261231T145407Z",
+        "evo-refine-midflight-outlier-dims.wo_blocked_env_gate.20261231T151308Z"
+      ]
+    },
+    {
+      "spec": "fenix-prototype",
+      "arm": "wo_blocked_env_gate",
+      "group": "A",
+      "n": 2,
+      "verdicts": [
+        "fail",
+        "fail"
+      ],
+      "verdict_agree": true,
+      "retention": [
+        0.0,
+        0.0
+      ],
+      "retention_sd": 0.0,
+      "rounds": [
+        1,
+        1
+      ],
+      "rounds_sd": 0.0,
+      "wallclock": [
+        714.3,
+        41.0
+      ],
+      "wallclock_sd": 476.095,
+      "final_status": [
+        "implementing",
+        "implementing"
+      ],
+      "run_ids": [
+        "fenix-prototype.wo_blocked_env_gate.20261231T144214Z",
+        "fenix-prototype.wo_blocked_env_gate.20261231T145327Z"
+      ]
+    },
+    {
+      "spec": "fix-fasttrack-freeze-branch-preservation",
+      "arm": "wo_blocked_env_gate",
+      "group": "A",
+      "n": 2,
+      "verdicts": [
+        "fail",
+        "fail"
+      ],
+      "verdict_agree": true,
+      "retention": [
+        0.0,
+        0.0
+      ],
+      "retention_sd": 0.0,
+      "rounds": [
+        null,
+        null
+      ],
+      "rounds_sd": null,
+      "wallclock": [
+        714.3,
+        30.9
+      ],
+      "wallclock_sd": 483.2368,
+      "final_status": [
+        "ready",
+        "ready"
+      ],
+      "run_ids": [
+        "fix-fasttrack-freeze-branch-preservation.wo_blocked_env_gate.20261231T144214Z",
+        "fix-fasttrack-freeze-branch-preservation.wo_blocked_env_gate.20261231T145330Z"
+      ]
+    }
+  ],
+  "note": "二元 verdict n=30 配对的 95% CI 半宽约 ±15–20 点（取决于不一致对数）；单次 n=30 无法证明比这更细的无回归——重构类实验以连续辅指标与重复运行为主（协议 §5.2/§5.3）。"
+}

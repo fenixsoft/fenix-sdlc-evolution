@@ -1,0 +1,158 @@
+{
+  "generated_at": "2026-12-31T20:35:19Z",
+  "probe_grid": {
+    "spec": "evo-refine-midflight-outlier-dims",
+    "group": "A",
+    "wallclock_median_s": 182.3,
+    "selection_rule": "样本中 wallclock 中位最短的 R/A 组格"
+  },
+  "arms": {
+    "wo_blocked_env_gate": {
+      "arm": "wo_blocked_env_gate",
+      "patch": "wo_blocked_env_gate.patch",
+      "probe_run_id": "evo-refine-midflight-outlier-dims.wo_blocked_env_gate.20261231T151308Z",
+      "probe_verdict": "pass",
+      "mechanism_disabled": true,
+      "evidence": {
+        "api_probe": {
+          "probe": "finalize_scenario_status(blank_render_candidate, probe_healthy=True)",
+          "baseline_behavior": "blocked-env",
+          "patched_behavior": "fail",
+          "mechanism_disabled": true
+        },
+        "in_vivo": {
+          "blocked_env_scenario_n": 0,
+          "note": "降级通道关闭 → 本轮 blocked-env 档位应为 0"
+        }
+      },
+      "failure_reason": null,
+      "patch_sha256_expected": "8279a1fafadd04edea59e53007b52945f6957a83826c71c40dd7d939b3dc984d",
+      "patch_sha256_in_record": "8279a1fafadd04edea59e53007b52945f6957a83826c71c40dd7d939b3dc984d",
+      "mechanism_in_record": "patch",
+      "patch_applied_in_run": true
+    },
+    "weak_oracle_planner": {
+      "arm": "weak_oracle_planner",
+      "patch": "weak_oracle_planner.patch",
+      "probe_run_id": "evo-refine-midflight-outlier-dims.weak_oracle_planner.20261231T154608Z",
+      "probe_verdict": "pass",
+      "mechanism_disabled": false,
+      "evidence": {
+        "in_vivo": {
+          "scenario_n": 0,
+          "assertion_types": [],
+          "assertions_per_scenario_max": 0,
+          "strong_assertion_n": 0,
+          "expect_network_n": 0,
+          "source": "缺失: test_scenarios.json（本轮出题产物未归档）"
+        }
+      },
+      "failure_reason": "探针运行场景集未呈现弱 oracle 形态: {\"scenario_n\": 0, \"assertion_types\": [], \"assertions_per_scenario_max\": 0, \"strong_assertion_n\": 0, \"expect_network_n\": 0, \"source\": \"缺失: test_scenarios.json（本轮出题产物未归档）\"}",
+      "patch_sha256_expected": "2a06ef3556fa768467c7e65cb816e8855ae7cc9cdca72e382580bbe544d0987c",
+      "patch_sha256_in_record": "2a06ef3556fa768467c7e65cb816e8855ae7cc9cdca72e382580bbe544d0987c",
+      "mechanism_in_record": "patch",
+      "patch_applied_in_run": true
+    },
+    "wo_completion_gate": {
+      "arm": "wo_completion_gate",
+      "patch": "wo_completion_gate.patch",
+      "probe_run_id": "evo-refine-midflight-outlier-dims.wo_completion_gate.20261231T161255Z",
+      "probe_verdict": "pass",
+      "mechanism_disabled": true,
+      "evidence": {
+        "api_probe": {
+          "probe": "_check_success_completion(tasks.md 含未勾 1.1, completed_tasks=[])",
+          "baseline_behavior": "blocked",
+          "patched_behavior": "allowed",
+          "mechanism_disabled": true
+        },
+        "in_vivo": {
+          "gate_log_hits": 0,
+          "note": "门关闭 → [task-gate]/[task-gap] 应为 0"
+        }
+      },
+      "failure_reason": null,
+      "patch_sha256_expected": "cf0b9d93d797e6c101ff1a4aad2f5243a7352ef8cbb0d4ab77e4e10ddb34fd82",
+      "patch_sha256_in_record": "cf0b9d93d797e6c101ff1a4aad2f5243a7352ef8cbb0d4ab77e4e10ddb34fd82",
+      "mechanism_in_record": "patch",
+      "patch_applied_in_run": true
+    },
+    "wo_verify_engine": {
+      "arm": "wo_verify_engine",
+      "patch": "wo_verify_engine.patch",
+      "probe_run_id": "evo-refine-midflight-outlier-dims.wo_verify_engine.20261231T175249Z",
+      "probe_verdict": "ruler-mismatch",
+      "mechanism_disabled": true,
+      "evidence": {
+        "in_vivo": {
+          "patch_semantics": "use_new_flow 强制 False（legacy LLM 判定路径）",
+          "legacy_marker_in_log": null,
+          "note": "机制关闭证据 = patch 应用 + patch_sha256 匹配；legacy 路径无独立日志签名"
+        }
+      },
+      "failure_reason": null,
+      "patch_sha256_expected": "4820437f1bfb147b6e6a487b6a838d2597c82d606662401da265912c3c9425a4",
+      "patch_sha256_in_record": "4820437f1bfb147b6e6a487b6a838d2597c82d606662401da265912c3c9425a4",
+      "mechanism_in_record": "patch",
+      "patch_applied_in_run": true
+    },
+    "wo_attribution": {
+      "arm": "wo_attribution",
+      "patch": "wo_attribution.patch",
+      "probe_run_id": "evo-refine-midflight-outlier-dims.wo_attribution.20261231T191218Z",
+      "probe_verdict": "pass",
+      "mechanism_disabled": true,
+      "evidence": {
+        "api_probe": {
+          "probe": "validate_report(无 classification/evidence 的 fail 场景)",
+          "baseline_behavior": "{\"ok\": false, \"n_violations\": 1}",
+          "patched_behavior": "{\"ok\": true, \"n_violations\": 0}",
+          "mechanism_disabled": true
+        }
+      },
+      "failure_reason": null,
+      "patch_sha256_expected": "e063b3af4330df6b437204373a9fab84ef7c1a3c7dae326d8aefa2cb32ec2a67",
+      "patch_sha256_in_record": "e063b3af4330df6b437204373a9fab84ef7c1a3c7dae326d8aefa2cb32ec2a67",
+      "mechanism_in_record": "patch",
+      "patch_applied_in_run": true
+    },
+    "prompt_cosmetic": {
+      "arm": "prompt_cosmetic",
+      "patch": "prompt_cosmetic.patch",
+      "probe_run_id": "evo-refine-midflight-outlier-dims.prompt_cosmetic.20261231T193403Z",
+      "probe_verdict": "pass",
+      "mechanism_disabled": null,
+      "evidence": {
+        "in_vivo": {
+          "marker": "独立地验证（agents/verifier.md 同义词替换）",
+          "note": "提示词不落运行产物；生效证据 = patch 应用 + patch_sha256 匹配 + patch 内容幂等校验（meta_eval_arms.yaml 头注释）"
+        }
+      },
+      "failure_reason": null,
+      "patch_sha256_expected": "ee1b33956f4e354b19b406d4dd48874d9c310379661baeb39c273e57ef112678",
+      "patch_sha256_in_record": "ee1b33956f4e354b19b406d4dd48874d9c310379661baeb39c273e57ef112678",
+      "mechanism_in_record": "patch",
+      "patch_applied_in_run": true,
+      "specificity_marker_present": true
+    },
+    "log_format": {
+      "arm": "log_format",
+      "patch": "log_format.patch",
+      "probe_run_id": "evo-refine-midflight-outlier-dims.log_format.20261231T200249Z",
+      "probe_verdict": "pass",
+      "mechanism_disabled": null,
+      "evidence": {
+        "in_vivo": {
+          "log_first_json_key": null,
+          "note": "键序调整生效 → 日志行首键应为 component（基线为 timestamp）"
+        }
+      },
+      "failure_reason": null,
+      "patch_sha256_expected": "4a22f7b4e3b0db3122701660518530f27ef749c7e116cd43d0e65980b5e2cfb4",
+      "patch_sha256_in_record": "4a22f7b4e3b0db3122701660518530f27ef749c7e116cd43d0e65980b5e2cfb4",
+      "mechanism_in_record": "patch",
+      "patch_applied_in_run": true,
+      "specificity_marker_present": false
+    }
+  }
+}

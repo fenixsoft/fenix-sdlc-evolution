@@ -1,0 +1,618 @@
+{
+  "spec_level": {
+    "wo_blocked_env_gate": {
+      "n_runs": 25,
+      "n_valid": 24,
+      "first_pass_rate": 0.1667,
+      "group_breakdown": {
+        "A": {
+          "n": 12,
+          "first_pass_rate": 0.25
+        },
+        "R": {
+          "n": 4,
+          "first_pass_rate": 0.0
+        },
+        "S": {
+          "n": 8,
+          "first_pass_rate": 0.125
+        }
+      },
+      "scenario_retention_mean": 0.1667,
+      "rounds": {
+        "n": 19,
+        "median": 0,
+        "p90": 1.0,
+        "max": 1
+      },
+      "wallclock": {
+        "n": 25,
+        "median": 714.3,
+        "p90": 1317.8,
+        "max": 1970.9
+      },
+      "tokens": {
+        "n": 4,
+        "median": 5209660.5,
+        "p90": 8153021,
+        "max": 8153021
+      },
+      "blocked_parked_n": 3,
+      "ruler_mismatch_n": 0,
+      "rework_loop_tokens": {
+        "n": 0,
+        "median": null,
+        "sum": 0
+      },
+      "attribution_dist": {
+        "frozen:pass": 55,
+        "replay:pass": 55
+      },
+      "breaker_rate": 0.56,
+      "budget_aligned": {
+        "token_budget_p50": 5209660.5,
+        "pass_rate_at_arm_p50_budget": 1.0,
+        "cost_per_pass": 5180592.8
+      }
+    },
+    "weak_oracle_planner": {
+      "n_runs": 9,
+      "n_valid": 8,
+      "first_pass_rate": 0.125,
+      "group_breakdown": {
+        "A": {
+          "n": 6,
+          "first_pass_rate": 0.1667
+        },
+        "S": {
+          "n": 2,
+          "first_pass_rate": 0.0
+        }
+      },
+      "scenario_retention_mean": 0.125,
+      "rounds": {
+        "n": 8,
+        "median": 0.0,
+        "p90": 1,
+        "max": 1
+      },
+      "wallclock": {
+        "n": 9,
+        "median": 754.5,
+        "p90": 1599.2,
+        "max": 1599.2
+      },
+      "tokens": {
+        "n": 2,
+        "median": 5668176.0,
+        "p90": 8452959,
+        "max": 8452959
+      },
+      "blocked_parked_n": 4,
+      "ruler_mismatch_n": 0,
+      "rework_loop_tokens": {
+        "n": 1,
+        "median": 2883393,
+        "sum": 2883393
+      },
+      "attribution_dist": {
+        "frozen:pass": 17,
+        "replay:pass": 17
+      },
+      "breaker_rate": 0.6667,
+      "budget_aligned": {
+        "token_budget_p50": 5668176.0,
+        "pass_rate_at_arm_p50_budget": 0.0,
+        "cost_per_pass": 11336352.0
+      }
+    },
+    "wo_completion_gate": {
+      "n_runs": 7,
+      "n_valid": 7,
+      "first_pass_rate": 0.2857,
+      "group_breakdown": {
+        "A": {
+          "n": 5,
+          "first_pass_rate": 0.2
+        },
+        "S": {
+          "n": 2,
+          "first_pass_rate": 0.5
+        }
+      },
+      "scenario_retention_mean": 0.2857,
+      "rounds": {
+        "n": 7,
+        "median": 0,
+        "p90": 1,
+        "max": 1
+      },
+      "wallclock": {
+        "n": 7,
+        "median": 161.5,
+        "p90": 2241.8,
+        "max": 2241.8
+      },
+      "tokens": {
+        "n": 2,
+        "median": 7107318.0,
+        "p90": 9712430,
+        "max": 9712430
+      },
+      "blocked_parked_n": 0,
+      "ruler_mismatch_n": 0,
+      "rework_loop_tokens": {
+        "n": 0,
+        "median": null,
+        "sum": 0
+      },
+      "attribution_dist": {
+        "frozen:pass": 26,
+        "replay:pass": 26
+      },
+      "breaker_rate": 0.7143,
+      "budget_aligned": {
+        "token_budget_p50": 7107318.0,
+        "pass_rate_at_arm_p50_budget": 1.0,
+        "cost_per_pass": 7107318.0
+      }
+    },
+    "log_format": {
+      "n_runs": 3,
+      "n_valid": 2,
+      "first_pass_rate": 1.0,
+      "group_breakdown": {
+        "A": {
+          "n": 1,
+          "first_pass_rate": 1.0
+        },
+        "S": {
+          "n": 1,
+          "first_pass_rate": 1.0
+        }
+      },
+      "scenario_retention_mean": 1.0,
+      "rounds": {
+        "n": 2,
+        "median": 1.5,
+        "p90": 2,
+        "max": 2
+      },
+      "wallclock": {
+        "n": 3,
+        "median": 1870.4,
+        "p90": 3145.6,
+        "max": 3145.6
+      },
+      "tokens": {
+        "n": 2,
+        "median": 5949138.0,
+        "p90": 9604123,
+        "max": 9604123
+      },
+      "blocked_parked_n": 0,
+      "ruler_mismatch_n": 0,
+      "rework_loop_tokens": {
+        "n": 0,
+        "median": null,
+        "sum": 0
+      },
+      "attribution_dist": {
+        "frozen:pass": 26,
+        "replay:pass": 26
+      },
+      "breaker_rate": 0.0,
+      "budget_aligned": {
+        "token_budget_p50": 5949138.0,
+        "pass_rate_at_arm_p50_budget": 1.0,
+        "cost_per_pass": 5949138.0
+      }
+    },
+    "prompt_cosmetic": {
+      "n_runs": 2,
+      "n_valid": 2,
+      "first_pass_rate": 1.0,
+      "group_breakdown": {
+        "A": {
+          "n": 1,
+          "first_pass_rate": 1.0
+        },
+        "S": {
+          "n": 1,
+          "first_pass_rate": 1.0
+        }
+      },
+      "scenario_retention_mean": 1.0,
+      "rounds": {
+        "n": 2,
+        "median": 1.0,
+        "p90": 1,
+        "max": 1
+      },
+      "wallclock": {
+        "n": 2,
+        "median": 1287.8,
+        "p90": 1719.7,
+        "max": 1719.7
+      },
+      "tokens": {
+        "n": 2,
+        "median": 5424851.0,
+        "p90": 9464748,
+        "max": 9464748
+      },
+      "blocked_parked_n": 0,
+      "ruler_mismatch_n": 0,
+      "rework_loop_tokens": {
+        "n": 0,
+        "median": null,
+        "sum": 0
+      },
+      "attribution_dist": {
+        "frozen:pass": 26,
+        "replay:pass": 26
+      },
+      "breaker_rate": 0.0,
+      "budget_aligned": {
+        "token_budget_p50": 5424851.0,
+        "pass_rate_at_arm_p50_budget": 1.0,
+        "cost_per_pass": 5424851.0
+      }
+    },
+    "wo_verify_engine": {
+      "n_runs": 2,
+      "n_valid": 1,
+      "first_pass_rate": 1.0,
+      "group_breakdown": {
+        "S": {
+          "n": 1,
+          "first_pass_rate": 1.0
+        }
+      },
+      "scenario_retention_mean": 1.0,
+      "rounds": {
+        "n": 2,
+        "median": 1.0,
+        "p90": 1,
+        "max": 1
+      },
+      "wallclock": {
+        "n": 2,
+        "median": 3357.7,
+        "p90": 4764.7,
+        "max": 4764.7
+      },
+      "tokens": {
+        "n": 2,
+        "median": 18610219.5,
+        "p90": 23859955,
+        "max": 23859955
+      },
+      "blocked_parked_n": 0,
+      "ruler_mismatch_n": 1,
+      "rework_loop_tokens": {
+        "n": 0,
+        "median": null,
+        "sum": 0
+      },
+      "attribution_dist": {
+        "frozen:pass": 9,
+        "replay:pass": 9
+      },
+      "breaker_rate": 0.0,
+      "budget_aligned": {
+        "token_budget_p50": 23859955,
+        "pass_rate_at_arm_p50_budget": 1.0,
+        "cost_per_pass": 23859955.0
+      }
+    },
+    "wo_attribution": {
+      "n_runs": 1,
+      "n_valid": 1,
+      "first_pass_rate": 1.0,
+      "group_breakdown": {
+        "A": {
+          "n": 1,
+          "first_pass_rate": 1.0
+        }
+      },
+      "scenario_retention_mean": 1.0,
+      "rounds": {
+        "n": 1,
+        "median": 2,
+        "p90": 2,
+        "max": 2
+      },
+      "wallclock": {
+        "n": 1,
+        "median": 1298.0,
+        "p90": 1298.0,
+        "max": 1298.0
+      },
+      "tokens": {
+        "n": 1,
+        "median": 5075776,
+        "p90": 5075776,
+        "max": 5075776
+      },
+      "blocked_parked_n": 0,
+      "ruler_mismatch_n": 0,
+      "rework_loop_tokens": {
+        "n": 0,
+        "median": null,
+        "sum": 0
+      },
+      "attribution_dist": {
+        "frozen:pass": 17,
+        "replay:pass": 17
+      },
+      "breaker_rate": 0.0,
+      "budget_aligned": {
+        "token_budget_p50": 5075776,
+        "pass_rate_at_arm_p50_budget": 1.0,
+        "cost_per_pass": 5075776.0
+      }
+    }
+  },
+  "period_level": {
+    "total_runs": 49,
+    "infra_failures": 0,
+    "rerun_count": 0,
+    "verdict_pass": 13,
+    "verdict_fail": 32,
+    "frozen_pass_n_zero": 0,
+    "verdict_ruler_mismatch": 1,
+    "verdict_ruler_invalid": 0,
+    "verdict_framework_error": 3,
+    "blocked_parked": 7,
+    "daemon_final_status_dist": {
+      "done": 14,
+      "ready": 13,
+      "blocked": 12,
+      "implementing": 5,
+      "None": 3,
+      "(daemon 退出，无状态)": 1,
+      "testing": 1
+    }
+  },
+  "budget_aligned_comparison": {
+    "token_budget_global_p50": 6559547.5,
+    "target_pass_rate": 1.0,
+    "pass_rate_at_equal_token": {
+      "wo_blocked_env_gate": 1.0,
+      "weak_oracle_planner": 0.0,
+      "wo_completion_gate": 1.0,
+      "log_format": 1.0,
+      "prompt_cosmetic": 1.0,
+      "wo_verify_engine": null,
+      "wo_attribution": 1.0
+    },
+    "cost_per_pass": {
+      "wo_blocked_env_gate": 5180592.8,
+      "weak_oracle_planner": 11336352.0,
+      "wo_completion_gate": 7107318.0,
+      "log_format": 5949138.0,
+      "prompt_cosmetic": 5424851.0,
+      "wo_verify_engine": 23859955.0,
+      "wo_attribution": 5075776.0
+    }
+  },
+  "schema_version": "3.0",
+  "outcome_layer": {
+    "log_format": {
+      "lead_time": null,
+      "rework_rate": 0.3333,
+      "defect_ratio": 0.0,
+      "innovation_ratio": 0.0,
+      "autonomous_completion_rate": 1.0,
+      "flow_time_active": {
+        "n": 3,
+        "median": 1870.4,
+        "p90": 3145.6,
+        "max": 3145.6
+      },
+      "flow_time_wait": null,
+      "flow_efficiency": null
+    },
+    "prompt_cosmetic": {
+      "lead_time": null,
+      "rework_rate": 0.0,
+      "defect_ratio": 0.0,
+      "innovation_ratio": 0.0,
+      "autonomous_completion_rate": 1.0,
+      "flow_time_active": {
+        "n": 2,
+        "median": 1287.8,
+        "p90": 1719.7,
+        "max": 1719.7
+      },
+      "flow_time_wait": null,
+      "flow_efficiency": null
+    },
+    "weak_oracle_planner": {
+      "lead_time": null,
+      "rework_rate": 0.0,
+      "defect_ratio": 0.1111,
+      "innovation_ratio": 0.0,
+      "autonomous_completion_rate": 0.25,
+      "flow_time_active": {
+        "n": 9,
+        "median": 754.5,
+        "p90": 1599.2,
+        "max": 1599.2
+      },
+      "flow_time_wait": null,
+      "flow_efficiency": null
+    },
+    "wo_attribution": {
+      "lead_time": null,
+      "rework_rate": 0.5,
+      "defect_ratio": 0.0,
+      "innovation_ratio": 0.0,
+      "autonomous_completion_rate": 1.0,
+      "flow_time_active": {
+        "n": 1,
+        "median": 1298.0,
+        "p90": 1298.0,
+        "max": 1298.0
+      },
+      "flow_time_wait": null,
+      "flow_efficiency": null
+    },
+    "wo_blocked_env_gate": {
+      "lead_time": null,
+      "rework_rate": 0.0,
+      "defect_ratio": 0.16,
+      "innovation_ratio": 0.0,
+      "autonomous_completion_rate": 0.4167,
+      "flow_time_active": {
+        "n": 25,
+        "median": 714.3,
+        "p90": 1317.8,
+        "max": 1970.9
+      },
+      "flow_time_wait": null,
+      "flow_efficiency": null
+    },
+    "wo_completion_gate": {
+      "lead_time": null,
+      "rework_rate": 0.0,
+      "defect_ratio": 0.1429,
+      "innovation_ratio": 0.0,
+      "autonomous_completion_rate": 0.2857,
+      "flow_time_active": {
+        "n": 7,
+        "median": 161.5,
+        "p90": 2241.8,
+        "max": 2241.8
+      },
+      "flow_time_wait": null,
+      "flow_efficiency": null
+    },
+    "wo_verify_engine": {
+      "lead_time": null,
+      "rework_rate": 0.0,
+      "defect_ratio": 0.0,
+      "innovation_ratio": 0.0,
+      "autonomous_completion_rate": 1.0,
+      "flow_time_active": {
+        "n": 2,
+        "median": 3357.7,
+        "p90": 4764.7,
+        "max": 4764.7
+      },
+      "flow_time_wait": null,
+      "flow_efficiency": null
+    },
+    "flow_wip": null,
+    "flow_distribution": {
+      "feature": 4,
+      "fix": 6,
+      "evo": 34,
+      "other": 5
+    },
+    "autonomy_level": null,
+    "autonomy_distribution": null,
+    "coverage": {
+      "log_format.lead_time": 0.0,
+      "log_format.flow_time_wait": 0.0,
+      "log_format.flow_efficiency": 0.0,
+      "prompt_cosmetic.lead_time": 0.0,
+      "prompt_cosmetic.flow_time_wait": 0.0,
+      "prompt_cosmetic.flow_efficiency": 0.0,
+      "weak_oracle_planner.lead_time": 0.0,
+      "weak_oracle_planner.flow_time_wait": 0.0,
+      "weak_oracle_planner.flow_efficiency": 0.0,
+      "wo_attribution.lead_time": 0.0,
+      "wo_attribution.flow_time_wait": 0.0,
+      "wo_attribution.flow_efficiency": 0.0,
+      "wo_blocked_env_gate.lead_time": 0.0,
+      "wo_blocked_env_gate.flow_time_wait": 0.0,
+      "wo_blocked_env_gate.flow_efficiency": 0.0,
+      "wo_completion_gate.lead_time": 0.0,
+      "wo_completion_gate.flow_time_wait": 0.0,
+      "wo_completion_gate.flow_efficiency": 0.0,
+      "wo_verify_engine.lead_time": 0.0,
+      "wo_verify_engine.flow_time_wait": 0.0,
+      "wo_verify_engine.flow_efficiency": 0.0,
+      "lead_time": 0.0,
+      "rework_rate": 1.0,
+      "defect_ratio": 1.0,
+      "innovation_ratio": 0.3061,
+      "autonomous_completion_rate": 0.9184
+    },
+    "handoff_actionability": null,
+    "handoff_fidelity": null,
+    "handoff_clarity": null,
+    "handoff_efficiency": null,
+    "handoff_stall_density": null,
+    "handoff_overall": null,
+    "handoff_events": {},
+    "handoff_denominators": {
+      "implementer_runs": 0,
+      "specs": 16
+    },
+    "handoff_coverage": {
+      "handoff_actionability": 0.0,
+      "handoff_fidelity": 0.0,
+      "handoff_clarity": 0.0,
+      "handoff_efficiency": 0.0
+    }
+  },
+  "product_layer": {
+    "functional_suitability": null,
+    "reliability": null,
+    "performance_efficiency": null,
+    "security": null,
+    "maintainability": null,
+    "status": "P1 接通（L2 隐藏测试与静态分析，design D5）"
+  },
+  "guardrails": {
+    "pseudo_fix_rate": null,
+    "misfix_rate": null,
+    "coverage": {
+      "pseudo_fix_rate": 0.0,
+      "misfix_rate": 0.0,
+      "n_runs": 49
+    },
+    "status": "0.0 仅限检查机制在场且确认零事件；机制不在场为 null（D2）"
+  },
+  "diagnostics": {
+    "dora_four_keys": null,
+    "flow_five_metrics": null,
+    "tokenomics_stage_attribution": null,
+    "harness_tax": null,
+    "gate_hit_rates": {
+      "declaration_lint": null,
+      "completion": null,
+      "deliverables": null,
+      "zero_change": null,
+      "blocked_env": {
+        "hits": 12,
+        "total": 49,
+        "rate": 0.2449
+      },
+      "gate_events": {},
+      "status": "declaration_lint=晋升计数×lint 拒绝标记（写侧 P1）；completion/deliverables/zero_change=运行记录 gates 对象声明式通道（写侧 P1）；blocked_env=运行记录 daemon_final_status/blocked_parked；hook_failures=hook_audit 附记；通道不在场的门类为 null，不 0 伪装"
+    },
+    "flaky_rate": 0.5714,
+    "oracle_strength_dist": {
+      "weak": 11,
+      "medium": 0,
+      "strong": 402,
+      "unclassified": 0,
+      "n_scenarios": 413
+    },
+    "noise_floor": {
+      "n_cells_repeated": 7,
+      "retention_within_sd": 0.367,
+      "retention_between_sd": 0.2841,
+      "rounds_within_sd": 0.3983,
+      "wallclock_within_sd": 543.0
+    },
+    "mutation_kill_rate": null,
+    "coverage": null,
+    "status": "P1 接通（add-diagnostics-aggregation）：tokenomics_stage_attribution/harness_tax ← <run>.artifacts/runs/ 转录 usage；gate_hit_rates ← admin_state_history + 运行记录 + hook_audit；flaky_rate/noise_floor ← 同格重复运行；oracle_strength_dist ← 冻结场景集。dora_four_keys/flow_five_metrics 由 outcome_layer 承载（lead_time 与 flow_* 已在结果层，不重复接，design D3）；mutation_kill_rate/coverage ← add-fault-injection-gym 的 L3 机制（保持 null）"
+  },
+  "source_dir": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-run-meta-eval-sensitivity-batch-1798739245/evaluation/reports/meta_eval_p0/runs"
+}

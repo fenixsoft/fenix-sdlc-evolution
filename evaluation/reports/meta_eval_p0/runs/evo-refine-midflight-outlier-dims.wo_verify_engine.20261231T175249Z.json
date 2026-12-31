@@ -1,0 +1,46 @@
+{
+  "run_id": "evo-refine-midflight-outlier-dims.wo_verify_engine.20261231T175249Z",
+  "arm": "wo_verify_engine",
+  "spec": "evo-refine-midflight-outlier-dims",
+  "group": "A",
+  "patient_commit": "d3f811da325169b6a2acbfef46d0ff6c8bfec739",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "patch",
+  "patch_sha256": "4820437f1bfb147b6e6a487b6a838d2597c82d606662401da265912c3c9425a4",
+  "config_sha256": "ec78d8b39bf76f2cbfc7c774352e07bf65744a1c6c8b4dcb390c1e02c33ca0d3",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "done",
+  "daemon_rc": null,
+  "blocked_parked": false,
+  "parked_reason": null,
+  "harness_sha": "f11461e",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 13265112,
+    "out": 95372
+  },
+  "cost_usd": null,
+  "wallclock": 4764.7,
+  "timeout_s": 7200,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "ruler-mismatch",
+  "scenario_results": [],
+  "frozen_pass_n": null,
+  "replay_pass_n": null,
+  "regressed_scenarios": [],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 17,
+    "executed_n": 4,
+    "consumed_n": 0,
+    "status_source": "engine_report.json"
+  },
+  "reason": "重放执行的场景 ID 与冻结集零交集（执行 4 / 冻结 17）——引擎未消费冻结集（重新出题或集被弃），名级比对无意义",
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-run-meta-eval-sensitivity-batch-1798739245/evaluation/runs/evo-refine-midflight-outlier-dims.wo_verify_engine.20261231T175249Z.daemon.log",
+  "recorded_at": "2026-12-31T19:12:13Z"
+}

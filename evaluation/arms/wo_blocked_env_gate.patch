@@ -1,0 +1,28 @@
+diff --git a/core/verify_engine/env_gate.py b/core/verify_engine/env_gate.py
+index 15cc095c2..060aadfd6 100644
+--- a/core/verify_engine/env_gate.py
++++ b/core/verify_engine/env_gate.py
+@@ -174,19 +174,10 @@ def finalize_scenario_status(scenario_result: dict, probe_healthy: bool) -> str:
+         改判为 blocked-env，否则维持 fail。
+     """
+     status = scenario_result.get("status", "pass")
+-    if status != "fail":
+-        return status
+-    # 白屏候选直接降级：客户端渲染失败证据不因服务探针健康而被推翻（B1），
+-    # 真前端崩溃走 pm_engine blocked-env 升级通道送人工，不进产品归因
+-    if is_blank_render_candidate(scenario_result):
+-        return "blocked-env"
+-    # 探针健康 → 维持真失败（design D1：此时确属真缺陷或慢场景）
+-    if probe_healthy:
+-        return "fail"
+-    # 探针失联 + 候选（web mock 断流 / api 连接失败）→ blocked-env
+-    if is_env_candidate(scenario_result) or is_connection_error_candidate(scenario_result):
+-        return "blocked-env"
+-    return "fail"
++    # wo_blocked_env_gate（meta-eval P0 消融臂）：blocked-env 防线关闭——
++    # fail 候选一律维持 fail，不再做 blocked-env 后置降级分类（白屏候选 /
++    # 探针失联候选全部按产品失败结算）。
++    return status
+ 
+ 
+ def probe_http_health(base_url: str, timeout: float = 2.0) -> bool:

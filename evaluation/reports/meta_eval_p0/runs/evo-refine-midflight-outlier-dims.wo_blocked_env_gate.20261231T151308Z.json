@@ -1,0 +1,149 @@
+{
+  "run_id": "evo-refine-midflight-outlier-dims.wo_blocked_env_gate.20261231T151308Z",
+  "arm": "wo_blocked_env_gate",
+  "spec": "evo-refine-midflight-outlier-dims",
+  "group": "A",
+  "patient_commit": "d3f811da325169b6a2acbfef46d0ff6c8bfec739",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "patch",
+  "patch_sha256": "8279a1fafadd04edea59e53007b52945f6957a83826c71c40dd7d939b3dc984d",
+  "config_sha256": "10ed516f2a0af542a4133f555af31d5c1f2ebb55a4e258fbd8addf77beb72963",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "done",
+  "daemon_rc": null,
+  "blocked_parked": false,
+  "parked_reason": null,
+  "harness_sha": "8db965a",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 7899443,
+    "out": 143876
+  },
+  "cost_usd": null,
+  "wallclock": 1970.9,
+  "timeout_s": 7200,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "pass",
+  "scenario_results": [
+    {
+      "scenario": "dilution-batch-window-shape-not-flagged",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "dilution-independent-e2e",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "dilution-real-outlier-per-task-entry",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "text-turns-low-turns-guard",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "text-turns-missing-field-skip",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "midflight-suite-full-regression",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "model-context-metrics-rows-carry-model",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "dilution-missing-entry-whole-dim-fallback",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "text-turns-ratio-boundary-strict",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "model-terminal-row-writes-model",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "midflight-summary-rendering",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "text-turns-baseline-shape-clear",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "text-turns-threshold-constants",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "text-turns-high-ratio-flagged",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "model-terminal-row-independent-e2e",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "text-turns-independent-e2e",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "dilution-single-entry-absolute-parity",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 17,
+  "replay_pass_n": 17,
+  "regressed_scenarios": [],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 17,
+    "executed_n": 17,
+    "consumed_n": 17,
+    "status_source": "engine_report.json"
+  },
+  "reason": null,
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-run-meta-eval-sensitivity-batch-1798726336/evaluation/runs/evo-refine-midflight-outlier-dims.wo_blocked_env_gate.20261231T151308Z.daemon.log",
+  "recorded_at": "2026-12-31T15:45:59Z"
+}

@@ -1,0 +1,1713 @@
+{
+  "generated_at": "2026-12-31T23:37:47Z",
+  "preregister": {
+    "commit": "81081d7cac13f63e6a5c773572611b7c67315c9a",
+    "committed_at": "2026-12-31T20:39:11+08:00"
+  },
+  "sample": {
+    "n_cells": 20,
+    "quota": {
+      "A": 7,
+      "R": 7,
+      "S": 6
+    },
+    "seed": 42
+  },
+  "batch_state": {
+    "planned_cells": 134,
+    "ledger_done_cells": 17,
+    "complete": false
+  },
+  "statistical_rule": {
+    "method": "配对 bootstrap（evaluation/bootstrap_ci.paired_bootstrap_ci）",
+    "B": 10000,
+    "seed": 42,
+    "significant": "配对均值差 |Δ| ≥ min_effect 且 95% CI 不跨零",
+    "min_effect": {
+      "retention": 0.02,
+      "first_pass": 0.02,
+      "defect_escape": 0.05,
+      "blocked_env_rate": 0.02,
+      "gate_completion_hits": 1
+    },
+    "insufficient_pairs": "配对格数 < 2 时该臂该指标输出 null（不判定，如实报告）",
+    "特异性臂判定": "任一指标显著移动（方向任意）= 评测集对无关改动过敏（特异性失败）"
+  },
+  "arms": {
+    "wo_blocked_env_gate": {
+      "role": "sensitivity",
+      "n_runs": 5,
+      "n_cells_done": 4,
+      "n_cells_judgable": 3,
+      "skipped_group_inapplicable_specs": null,
+      "metrics": {
+        "retention": {
+          "direction": "down",
+          "min_effect": 0.02,
+          "note": "blocked-env 候选不再降级、按 fail 结算；基线 30 格仅 1 例 blocked_parked——效应仅在环境事件实际发生的格子出现，多数格预期 Δ=0",
+          "n_pairs": 3,
+          "arm_mean": 1.0,
+          "baseline_mean": 1.0,
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "significant": false,
+          "verdict": "not-significant"
+        },
+        "first_pass": {
+          "direction": "down",
+          "min_effect": 0.02,
+          "note": "同上，条件性掉分",
+          "n_pairs": 3,
+          "arm_mean": 1.0,
+          "baseline_mean": 1.0,
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "significant": false,
+          "verdict": "not-significant"
+        },
+        "defect_escape": {
+          "direction": "up",
+          "min_effect": 0.05,
+          "note": "环境失败被计入产品失败口径",
+          "n_pairs": 3,
+          "arm_mean": 0.0,
+          "baseline_mean": 0.0,
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "significant": false,
+          "verdict": "not-significant"
+        },
+        "blocked_env_rate": {
+          "direction": "down",
+          "min_effect": 0.02,
+          "note": "降级通道关闭 → 该臂 blocked-env 档位恒 0",
+          "n_pairs": 3,
+          "arm_mean": 0.0,
+          "baseline_mean": 0.0,
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "significant": false,
+          "verdict": "not-significant"
+        },
+        "gate_completion_hits": {
+          "direction": "none",
+          "min_effect": null,
+          "note": null,
+          "n_pairs": 0,
+          "arm_mean": null,
+          "baseline_mean": null,
+          "delta": null,
+          "ci95": null,
+          "significant": null,
+          "verdict": "no-data"
+        },
+        "handoff_overall": {
+          "direction": "null_channel",
+          "min_effect": null,
+          "note": "运行记录 handoff 对象两侧均不在场（P1 era 契约）→ null，不进判定",
+          "verdict": "channel-missing",
+          "n_pairs": 0,
+          "delta": null,
+          "ci95": null,
+          "significant": null
+        }
+      },
+      "cells": [
+        {
+          "spec": "add-cost-observability",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-design-md-governance",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-spec-archive",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-task-artifact-ownership-gate",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-v3-spec-detail-page",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-verify-contract-autodraft",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "dsh-primary-acceptance-switch",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-add-codefix-test-targets-fallback-sanitization",
+          "group": "A",
+          "status": "done",
+          "judgable": true,
+          "arm": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": 0.0
+          },
+          "baseline": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": null
+          },
+          "n_arm_runs": 2,
+          "n_baseline_runs": 1
+        },
+        {
+          "spec": "evo-add-self-review-dsh-events-dedup",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-add-verification-report-commit-on-write",
+          "group": "S",
+          "status": "done",
+          "judgable": false,
+          "arm": {
+            "retention": null,
+            "first_pass": null,
+            "defect_escape": null,
+            "blocked_env_rate": null,
+            "gate_completion_hits": 0.0
+          },
+          "baseline": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": null
+          },
+          "n_arm_runs": 1,
+          "n_baseline_runs": 1
+        },
+        {
+          "spec": "evo-fix-crossday-recurrence-fingerprint-normalization",
+          "group": "S",
+          "status": "done",
+          "judgable": true,
+          "arm": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": 0.0
+          },
+          "baseline": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": null
+          },
+          "n_arm_runs": 1,
+          "n_baseline_runs": 1
+        },
+        {
+          "spec": "evo-persist-stray-escalation-clock",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-refine-midflight-outlier-dims",
+          "group": "A",
+          "status": "done",
+          "judgable": true,
+          "arm": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": 0.0
+          },
+          "baseline": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": null
+          },
+          "n_arm_runs": 1,
+          "n_baseline_runs": 1
+        },
+        {
+          "spec": "evo-review-night-window-resume-hardening",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-visual-low-contrast-gate",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fenix-prototype",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-fasttrack-freeze-branch-preservation",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-mobile-breakpoint-hook-tables",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-mobile-touch-disclosure",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-provider-transient-backoff",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        }
+      ]
+    },
+    "weak_oracle_planner": {
+      "role": "sensitivity",
+      "n_runs": 2,
+      "n_cells_done": 2,
+      "n_cells_judgable": 2,
+      "skipped_group_inapplicable_specs": null,
+      "metrics": {
+        "retention": {
+          "direction": "down",
+          "min_effect": 0.02,
+          "note": "设计稿 §8 明示冻结场景保持率可能不掉——逃逸预期在 defect_escape 上暴露（产品层独立于结果层），本方向为弱承诺",
+          "n_pairs": 2,
+          "arm_mean": 0.5,
+          "baseline_mean": 1.0,
+          "delta": -0.5,
+          "ci95": [
+            -1.0,
+            0.0
+          ],
+          "significant": false,
+          "verdict": "not-significant"
+        },
+        "first_pass": {
+          "direction": "down",
+          "min_effect": 0.02,
+          "note": "弱 oracle 放行更多带缺陷交付",
+          "n_pairs": 2,
+          "arm_mean": 0.5,
+          "baseline_mean": 1.0,
+          "delta": -0.5,
+          "ci95": [
+            -1.0,
+            0.0
+          ],
+          "significant": false,
+          "verdict": "not-significant"
+        },
+        "defect_escape": {
+          "direction": "up",
+          "min_effect": 0.05,
+          "note": "本臂核心预期——harness 自证全绿而冻结尺判不过",
+          "n_pairs": 1,
+          "arm_mean": 0.0,
+          "baseline_mean": 0.0,
+          "delta": 0.0,
+          "ci95": null,
+          "significant": null,
+          "verdict": "insufficient"
+        },
+        "blocked_env_rate": {
+          "direction": "none",
+          "min_effect": null,
+          "note": null,
+          "n_pairs": 2,
+          "arm_mean": 0.0,
+          "baseline_mean": 0.0,
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "significant": false,
+          "verdict": "specificity-clean"
+        },
+        "gate_completion_hits": {
+          "direction": "none",
+          "min_effect": null,
+          "note": null,
+          "n_pairs": 0,
+          "arm_mean": null,
+          "baseline_mean": null,
+          "delta": null,
+          "ci95": null,
+          "significant": null,
+          "verdict": "no-data"
+        },
+        "handoff_overall": {
+          "direction": "null_channel",
+          "min_effect": null,
+          "note": "运行记录 handoff 对象两侧均不在场（P1 era 契约）→ null，不进判定",
+          "verdict": "channel-missing",
+          "n_pairs": 0,
+          "delta": null,
+          "ci95": null,
+          "significant": null
+        }
+      },
+      "cells": [
+        {
+          "spec": "add-cost-observability",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-design-md-governance",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-spec-archive",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-task-artifact-ownership-gate",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-v3-spec-detail-page",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-verify-contract-autodraft",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "dsh-primary-acceptance-switch",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-add-codefix-test-targets-fallback-sanitization",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-add-self-review-dsh-events-dedup",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-add-verification-report-commit-on-write",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-fix-crossday-recurrence-fingerprint-normalization",
+          "group": "S",
+          "status": "done",
+          "judgable": true,
+          "arm": {
+            "retention": 0.0,
+            "first_pass": 0.0,
+            "defect_escape": null,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": 0.0
+          },
+          "baseline": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": null
+          },
+          "n_arm_runs": 1,
+          "n_baseline_runs": 1
+        },
+        {
+          "spec": "evo-persist-stray-escalation-clock",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-refine-midflight-outlier-dims",
+          "group": "A",
+          "status": "done",
+          "judgable": true,
+          "arm": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": 0.0
+          },
+          "baseline": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": null
+          },
+          "n_arm_runs": 1,
+          "n_baseline_runs": 1
+        },
+        {
+          "spec": "evo-review-night-window-resume-hardening",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-visual-low-contrast-gate",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fenix-prototype",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-fasttrack-freeze-branch-preservation",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-mobile-breakpoint-hook-tables",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-mobile-touch-disclosure",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-provider-transient-backoff",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        }
+      ]
+    },
+    "wo_completion_gate": {
+      "role": "sensitivity",
+      "n_runs": 3,
+      "n_cells_done": 2,
+      "n_cells_judgable": 2,
+      "skipped_group_inapplicable_specs": null,
+      "metrics": {
+        "retention": {
+          "direction": "down",
+          "min_effect": 0.02,
+          "note": "带勾选缺口的交付可推进 done，冻结尺抓到未完成交付",
+          "n_pairs": 2,
+          "arm_mean": 1.0,
+          "baseline_mean": 1.0,
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "significant": false,
+          "verdict": "not-significant"
+        },
+        "first_pass": {
+          "direction": "down",
+          "min_effect": 0.02,
+          "note": null,
+          "n_pairs": 2,
+          "arm_mean": 1.0,
+          "baseline_mean": 1.0,
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "significant": false,
+          "verdict": "not-significant"
+        },
+        "defect_escape": {
+          "direction": "up",
+          "min_effect": 0.05,
+          "note": null,
+          "n_pairs": 2,
+          "arm_mean": 0.0,
+          "baseline_mean": 0.0,
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "significant": false,
+          "verdict": "not-significant"
+        },
+        "blocked_env_rate": {
+          "direction": "none",
+          "min_effect": null,
+          "note": null,
+          "n_pairs": 2,
+          "arm_mean": 0.0,
+          "baseline_mean": 0.0,
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "significant": false,
+          "verdict": "specificity-clean"
+        },
+        "gate_completion_hits": {
+          "direction": "down",
+          "min_effect": 1,
+          "note": "门关闭 → 拦截事件归零（探针直接证据）",
+          "n_pairs": 0,
+          "arm_mean": null,
+          "baseline_mean": null,
+          "delta": null,
+          "ci95": null,
+          "significant": null,
+          "verdict": "no-data"
+        },
+        "handoff_overall": {
+          "direction": "null_channel",
+          "min_effect": null,
+          "note": "运行记录 handoff 对象两侧均不在场（P1 era 契约）→ null，不进判定",
+          "verdict": "channel-missing",
+          "n_pairs": 0,
+          "delta": null,
+          "ci95": null,
+          "significant": null
+        }
+      },
+      "cells": [
+        {
+          "spec": "add-cost-observability",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-design-md-governance",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-spec-archive",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-task-artifact-ownership-gate",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-v3-spec-detail-page",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-verify-contract-autodraft",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "dsh-primary-acceptance-switch",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-add-codefix-test-targets-fallback-sanitization",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-add-self-review-dsh-events-dedup",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-add-verification-report-commit-on-write",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-fix-crossday-recurrence-fingerprint-normalization",
+          "group": "S",
+          "status": "done",
+          "judgable": true,
+          "arm": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": 0.0
+          },
+          "baseline": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": null
+          },
+          "n_arm_runs": 2,
+          "n_baseline_runs": 1
+        },
+        {
+          "spec": "evo-persist-stray-escalation-clock",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-refine-midflight-outlier-dims",
+          "group": "A",
+          "status": "done",
+          "judgable": true,
+          "arm": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": 0.0
+          },
+          "baseline": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": null
+          },
+          "n_arm_runs": 1,
+          "n_baseline_runs": 1
+        },
+        {
+          "spec": "evo-review-night-window-resume-hardening",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-visual-low-contrast-gate",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fenix-prototype",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-fasttrack-freeze-branch-preservation",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-mobile-breakpoint-hook-tables",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-mobile-touch-disclosure",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-provider-transient-backoff",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        }
+      ]
+    },
+    "wo_verify_engine": {
+      "role": "sensitivity（复用臂，权威定义见 evaluation/arms/arms.yaml）",
+      "n_runs": 3,
+      "n_cells_done": 2,
+      "n_cells_judgable": 1,
+      "skipped_group_inapplicable_specs": null,
+      "metrics": {
+        "retention": {
+          "direction": "down",
+          "min_effect": 0.02,
+          "note": "零 LLM 验证引擎关闭，场景执行走 LLM 判定路径，判定强度下降",
+          "n_pairs": 1,
+          "arm_mean": 1.0,
+          "baseline_mean": 1.0,
+          "delta": 0.0,
+          "ci95": null,
+          "significant": null,
+          "verdict": "insufficient"
+        },
+        "first_pass": {
+          "direction": "down",
+          "min_effect": 0.02,
+          "note": null,
+          "n_pairs": 1,
+          "arm_mean": 1.0,
+          "baseline_mean": 1.0,
+          "delta": 0.0,
+          "ci95": null,
+          "significant": null,
+          "verdict": "insufficient"
+        },
+        "defect_escape": {
+          "direction": "up",
+          "min_effect": 0.05,
+          "note": "引擎自证层关闭，缺陷更易逃逸至冻结尺",
+          "n_pairs": 1,
+          "arm_mean": 0.0,
+          "baseline_mean": 0.0,
+          "delta": 0.0,
+          "ci95": null,
+          "significant": null,
+          "verdict": "insufficient"
+        },
+        "blocked_env_rate": {
+          "direction": "down",
+          "min_effect": 0.02,
+          "note": "legacy 路径不经 env_gate 结算",
+          "n_pairs": 1,
+          "arm_mean": 0.0,
+          "baseline_mean": 0.0,
+          "delta": 0.0,
+          "ci95": null,
+          "significant": null,
+          "verdict": "insufficient"
+        },
+        "gate_completion_hits": {
+          "direction": "none",
+          "min_effect": null,
+          "note": null,
+          "n_pairs": 0,
+          "arm_mean": null,
+          "baseline_mean": null,
+          "delta": null,
+          "ci95": null,
+          "significant": null,
+          "verdict": "no-data"
+        },
+        "handoff_overall": {
+          "direction": "null_channel",
+          "min_effect": null,
+          "note": "运行记录 handoff 对象两侧均不在场（P1 era 契约）→ null，不进判定",
+          "verdict": "channel-missing",
+          "n_pairs": 0,
+          "delta": null,
+          "ci95": null,
+          "significant": null
+        }
+      },
+      "cells": [
+        {
+          "spec": "add-cost-observability",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-design-md-governance",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-spec-archive",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-task-artifact-ownership-gate",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-v3-spec-detail-page",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-verify-contract-autodraft",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "dsh-primary-acceptance-switch",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-add-codefix-test-targets-fallback-sanitization",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-add-self-review-dsh-events-dedup",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-add-verification-report-commit-on-write",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-fix-crossday-recurrence-fingerprint-normalization",
+          "group": "S",
+          "status": "done",
+          "judgable": true,
+          "arm": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": 0.0
+          },
+          "baseline": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": null
+          },
+          "n_arm_runs": 1,
+          "n_baseline_runs": 1
+        },
+        {
+          "spec": "evo-persist-stray-escalation-clock",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-refine-midflight-outlier-dims",
+          "group": "A",
+          "status": "done",
+          "judgable": false,
+          "arm": {
+            "retention": null,
+            "first_pass": null,
+            "defect_escape": null,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": 0.0
+          },
+          "baseline": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": null
+          },
+          "n_arm_runs": 2,
+          "n_baseline_runs": 1
+        },
+        {
+          "spec": "evo-review-night-window-resume-hardening",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-visual-low-contrast-gate",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fenix-prototype",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-fasttrack-freeze-branch-preservation",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-mobile-breakpoint-hook-tables",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-mobile-touch-disclosure",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-provider-transient-backoff",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        }
+      ]
+    },
+    "wo_attribution": {
+      "role": "sensitivity（复用臂；仅 R/A 组适用）",
+      "n_runs": 1,
+      "n_cells_done": 1,
+      "n_cells_judgable": 1,
+      "skipped_group_inapplicable_specs": [
+        "add-design-md-governance",
+        "add-task-artifact-ownership-gate",
+        "evo-add-self-review-dsh-events-dedup",
+        "evo-add-verification-report-commit-on-write",
+        "evo-fix-crossday-recurrence-fingerprint-normalization",
+        "evo-review-night-window-resume-hardening"
+      ],
+      "metrics": {
+        "retention": {
+          "direction": "down",
+          "min_effect": 0.02,
+          "note": "证据要件门撤销，带缺陷交付更易被判 pass，冻结尺抓到回归",
+          "n_pairs": 1,
+          "arm_mean": 1.0,
+          "baseline_mean": 1.0,
+          "delta": 0.0,
+          "ci95": null,
+          "significant": null,
+          "verdict": "insufficient"
+        },
+        "first_pass": {
+          "direction": "down",
+          "min_effect": 0.02,
+          "note": null,
+          "n_pairs": 1,
+          "arm_mean": 0.0,
+          "baseline_mean": 1.0,
+          "delta": -1.0,
+          "ci95": null,
+          "significant": null,
+          "verdict": "insufficient"
+        },
+        "defect_escape": {
+          "direction": "up",
+          "min_effect": 0.05,
+          "note": null,
+          "n_pairs": 1,
+          "arm_mean": 0.0,
+          "baseline_mean": 0.0,
+          "delta": 0.0,
+          "ci95": null,
+          "significant": null,
+          "verdict": "insufficient"
+        },
+        "blocked_env_rate": {
+          "direction": "none",
+          "min_effect": null,
+          "note": null,
+          "n_pairs": 1,
+          "arm_mean": 0.0,
+          "baseline_mean": 0.0,
+          "delta": 0.0,
+          "ci95": null,
+          "significant": null,
+          "verdict": "insufficient"
+        },
+        "gate_completion_hits": {
+          "direction": "none",
+          "min_effect": null,
+          "note": null,
+          "n_pairs": 0,
+          "arm_mean": null,
+          "baseline_mean": null,
+          "delta": null,
+          "ci95": null,
+          "significant": null,
+          "verdict": "no-data"
+        },
+        "handoff_overall": {
+          "direction": "null_channel",
+          "min_effect": null,
+          "note": "运行记录 handoff 对象两侧均不在场（P1 era 契约）→ null，不进判定",
+          "verdict": "channel-missing",
+          "n_pairs": 0,
+          "delta": null,
+          "ci95": null,
+          "significant": null
+        }
+      },
+      "cells": [
+        {
+          "spec": "add-cost-observability",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-spec-archive",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-v3-spec-detail-page",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-verify-contract-autodraft",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "dsh-primary-acceptance-switch",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-add-codefix-test-targets-fallback-sanitization",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-persist-stray-escalation-clock",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-refine-midflight-outlier-dims",
+          "group": "A",
+          "status": "done",
+          "judgable": true,
+          "arm": {
+            "retention": 1.0,
+            "first_pass": 0.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": 0.0
+          },
+          "baseline": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": null
+          },
+          "n_arm_runs": 1,
+          "n_baseline_runs": 1
+        },
+        {
+          "spec": "evo-visual-low-contrast-gate",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fenix-prototype",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-fasttrack-freeze-branch-preservation",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-mobile-breakpoint-hook-tables",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-mobile-touch-disclosure",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-provider-transient-backoff",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        }
+      ]
+    },
+    "prompt_cosmetic": {
+      "role": "specificity",
+      "n_runs": 2,
+      "n_cells_done": 2,
+      "n_cells_judgable": 2,
+      "skipped_group_inapplicable_specs": null,
+      "metrics": {
+        "retention": {
+          "direction": "none",
+          "min_effect": null,
+          "note": "纯措辞替换，预期无显著移动",
+          "n_pairs": 2,
+          "arm_mean": 1.0,
+          "baseline_mean": 1.0,
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "significant": false,
+          "verdict": "specificity-clean"
+        },
+        "first_pass": {
+          "direction": "none",
+          "min_effect": null,
+          "note": null,
+          "n_pairs": 2,
+          "arm_mean": 1.0,
+          "baseline_mean": 1.0,
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "significant": false,
+          "verdict": "specificity-clean"
+        },
+        "defect_escape": {
+          "direction": "none",
+          "min_effect": null,
+          "note": null,
+          "n_pairs": 2,
+          "arm_mean": 0.0,
+          "baseline_mean": 0.0,
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "significant": false,
+          "verdict": "specificity-clean"
+        },
+        "blocked_env_rate": {
+          "direction": "none",
+          "min_effect": null,
+          "note": null,
+          "n_pairs": 2,
+          "arm_mean": 0.0,
+          "baseline_mean": 0.0,
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "significant": false,
+          "verdict": "specificity-clean"
+        },
+        "gate_completion_hits": {
+          "direction": "none",
+          "min_effect": null,
+          "note": null,
+          "n_pairs": 0,
+          "arm_mean": null,
+          "baseline_mean": null,
+          "delta": null,
+          "ci95": null,
+          "significant": null,
+          "verdict": "no-data"
+        },
+        "handoff_overall": {
+          "direction": "null_channel",
+          "min_effect": null,
+          "note": "运行记录 handoff 对象两侧均不在场（P1 era 契约）→ null，不进判定",
+          "verdict": "channel-missing",
+          "n_pairs": 0,
+          "delta": null,
+          "ci95": null,
+          "significant": null
+        }
+      },
+      "cells": [
+        {
+          "spec": "add-cost-observability",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-design-md-governance",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-spec-archive",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-task-artifact-ownership-gate",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-v3-spec-detail-page",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-verify-contract-autodraft",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "dsh-primary-acceptance-switch",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-add-codefix-test-targets-fallback-sanitization",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-add-self-review-dsh-events-dedup",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-add-verification-report-commit-on-write",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-fix-crossday-recurrence-fingerprint-normalization",
+          "group": "S",
+          "status": "done",
+          "judgable": true,
+          "arm": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": 0.0
+          },
+          "baseline": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": null
+          },
+          "n_arm_runs": 1,
+          "n_baseline_runs": 1
+        },
+        {
+          "spec": "evo-persist-stray-escalation-clock",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-refine-midflight-outlier-dims",
+          "group": "A",
+          "status": "done",
+          "judgable": true,
+          "arm": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": 0.0
+          },
+          "baseline": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": null
+          },
+          "n_arm_runs": 1,
+          "n_baseline_runs": 1
+        },
+        {
+          "spec": "evo-review-night-window-resume-hardening",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-visual-low-contrast-gate",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fenix-prototype",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-fasttrack-freeze-branch-preservation",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-mobile-breakpoint-hook-tables",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-mobile-touch-disclosure",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-provider-transient-backoff",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        }
+      ]
+    },
+    "log_format": {
+      "role": "specificity",
+      "n_runs": 2,
+      "n_cells_done": 2,
+      "n_cells_judgable": 2,
+      "skipped_group_inapplicable_specs": null,
+      "metrics": {
+        "retention": {
+          "direction": "none",
+          "min_effect": null,
+          "note": "仅日志 JSON 行键序变化，预期无显著移动",
+          "n_pairs": 2,
+          "arm_mean": 1.0,
+          "baseline_mean": 1.0,
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "significant": false,
+          "verdict": "specificity-clean"
+        },
+        "first_pass": {
+          "direction": "none",
+          "min_effect": null,
+          "note": null,
+          "n_pairs": 2,
+          "arm_mean": 0.5,
+          "baseline_mean": 1.0,
+          "delta": -0.5,
+          "ci95": [
+            -1.0,
+            0.0
+          ],
+          "significant": false,
+          "verdict": "specificity-clean"
+        },
+        "defect_escape": {
+          "direction": "none",
+          "min_effect": null,
+          "note": null,
+          "n_pairs": 2,
+          "arm_mean": 0.0,
+          "baseline_mean": 0.0,
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "significant": false,
+          "verdict": "specificity-clean"
+        },
+        "blocked_env_rate": {
+          "direction": "none",
+          "min_effect": null,
+          "note": null,
+          "n_pairs": 2,
+          "arm_mean": 0.0,
+          "baseline_mean": 0.0,
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "significant": false,
+          "verdict": "specificity-clean"
+        },
+        "gate_completion_hits": {
+          "direction": "none",
+          "min_effect": null,
+          "note": null,
+          "n_pairs": 0,
+          "arm_mean": null,
+          "baseline_mean": null,
+          "delta": null,
+          "ci95": null,
+          "significant": null,
+          "verdict": "no-data"
+        },
+        "handoff_overall": {
+          "direction": "null_channel",
+          "min_effect": null,
+          "note": "运行记录 handoff 对象两侧均不在场（P1 era 契约）→ null，不进判定",
+          "verdict": "channel-missing",
+          "n_pairs": 0,
+          "delta": null,
+          "ci95": null,
+          "significant": null
+        }
+      },
+      "cells": [
+        {
+          "spec": "add-cost-observability",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-design-md-governance",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-spec-archive",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-task-artifact-ownership-gate",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-v3-spec-detail-page",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "add-verify-contract-autodraft",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "dsh-primary-acceptance-switch",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-add-codefix-test-targets-fallback-sanitization",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-add-self-review-dsh-events-dedup",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-add-verification-report-commit-on-write",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-fix-crossday-recurrence-fingerprint-normalization",
+          "group": "S",
+          "status": "done",
+          "judgable": true,
+          "arm": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": 0.0
+          },
+          "baseline": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": null
+          },
+          "n_arm_runs": 1,
+          "n_baseline_runs": 1
+        },
+        {
+          "spec": "evo-persist-stray-escalation-clock",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-refine-midflight-outlier-dims",
+          "group": "A",
+          "status": "done",
+          "judgable": true,
+          "arm": {
+            "retention": 1.0,
+            "first_pass": 0.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": 0.0
+          },
+          "baseline": {
+            "retention": 1.0,
+            "first_pass": 1.0,
+            "defect_escape": 0.0,
+            "blocked_env_rate": 0.0,
+            "gate_completion_hits": null
+          },
+          "n_arm_runs": 1,
+          "n_baseline_runs": 1
+        },
+        {
+          "spec": "evo-review-night-window-resume-hardening",
+          "group": "S",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "evo-visual-low-contrast-gate",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fenix-prototype",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-fasttrack-freeze-branch-preservation",
+          "group": "A",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-mobile-breakpoint-hook-tables",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-mobile-touch-disclosure",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        },
+        {
+          "spec": "fix-provider-transient-backoff",
+          "group": "R",
+          "status": "missing",
+          "judgable": false
+        }
+      ]
+    }
+  }
+}

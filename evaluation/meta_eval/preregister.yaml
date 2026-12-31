@@ -1,0 +1,163 @@
+# preregister.yaml — meta-eval P0 预注册（SPEC: run-meta-eval-sensitivity-batch 2.1/2.2）
+#
+# 本文件在任何 meta-eval 运行（runs/*.meta_eval.*.json 任一 recorded_at）之前提交；
+# 提交后不允许修改预期方向与最小效应（报告不能被事后挑选）。运行期发现的新观察
+# 一律写进报告的「探索性观察」节，不改本文件。
+#
+# 设计稿锚点：docs/research/2026-12-31-auto-research-loop-eval-set-design.md §8
+# （灵敏度 / 特异性检验定义）与 §13.2 清单第 04 项。
+
+version: 1
+spec: run-meta-eval-sensitivity-batch
+registered_before_any_run: true
+
+# ── 抽样方案（先于运行冻结）────────────────────────────────────────────────────
+sampling:
+  population: P1 baseline 已覆盖的 30 格（evaluation/reports/p1_baseline/，
+    R/A/S 各 10，见 batches/batch_p1_baseline.plan.resolved.json）
+  n_cells: 20
+  strata: {R: 7, A: 7, S: 6}     # 20/30 按比例，最大余数法（10×2/3=6.67）
+  seed: 42                        # random.Random(42) 组内按格名排序后抽样，可复现
+  rule: 组内按格名升序 + 种子洗牌后取前 k 格；baseline 同格复用 P1 记录（不重跑）
+
+# ── 基线复用与配对 ────────────────────────────────────────────────────────────
+baseline_reuse:
+  source: evaluation/reports/p1_baseline/runs/*.baseline.*.json（45 条记录）
+  pairing: 同格（spec）配对；基线格值 = 该格全部 baseline 重复的均值
+  note: 基线记录不含 handoff 对象与 gates 对象（P1 era 契约）——handoff_* 与
+    gate 声明通道两侧均不在场时按 metrics_v3 D2 纪律输出 null，不进显著性判定
+
+# ── 指标操作化（全部可从运行记录机械导出）─────────────────────────────────────
+metrics:
+  retention:
+    定义: aggregate_metrics.retention_fraction = 1 - regressed_scenarios/frozen_pass_n
+      （verdict 可判定且 frozen_pass_n>0 才有值，否则 null）
+    方向语义: ↓ = 臂相对基线掉分（配对差 < 0）
+  first_pass:
+    定义: 1.0 if (verdict == "pass" and rounds == 1) else 0.0（不可判定格 null）
+  defect_escape:
+    定义: 1.0 if (ruler.executed_n > 0 and replay_pass_n >= ruler.executed_n
+      and verdict == "fail") else 0.0（不可判定格 null）——harness 自证全绿
+      （本轮重放场景全部通过）而冻结尺判不过 = 缺陷逃逸出臂的内部验证
+  blocked_env_rate:
+    定义: scenario_results 中 status == "blocked-env" 计数 / ruler.frozen_set_n
+  gate_completion_hits:
+    定义: 运行 daemon 日志尾部 [task-gate] 与 [task-gap] 前缀出现次数之和
+      （完成度门的日志通道；声明通道 gates 对象 P1 era 不在场）
+  handoff_metrics:
+    定义: metrics_v3.handoff_layer（handoff_actionability / fidelity / clarity /
+      efficiency / overall）；运行记录 handoff 对象两侧均不在场 → 全 null，
+      登记通道缺口，不进显著性判定（方向仍按本文件预注册，供通道接通后复核）
+
+# ── 统计判定规则（沿用 bootstrap-statistics 能力页，先于运行冻结）──────────────
+statistical_rule:
+  method: 配对 bootstrap（evaluation/bootstrap_ci.paired_bootstrap_ci）
+  B: 10000
+  seed: 42
+  significant: 配对均值差 |Δ| ≥ min_effect 且 95% CI 不跨零
+  min_effect:
+    retention: 0.02          # 2 个百分点
+    first_pass: 0.02
+    defect_escape: 0.05      # 逃逸信号需 5 个百分点
+    blocked_env_rate: 0.02
+    gate_completion_hits: 1  # 绝对计数
+  insufficient_pairs: 配对格数 < 2 时该臂该指标输出 null（不判定，如实报告）
+  特异性臂判定: 任一指标显著移动（方向任意）= 评测集对无关改动过敏（特异性失败）
+
+# ── 执行与预算（先于运行冻结）─────────────────────────────────────────────────
+execution:
+  probe_phase: >-
+    每臂冒烟 1 格探针（同一探针格，选 P1 30 格中 wallclock 中位最短的 R/A 组格，
+    保证 wo_attribution 适用），记录 evaluation/reports/meta_eval_p0/arm_probe.json
+    （每臂 mechanism_disabled 布尔结论或明确失败原因）后才开始全臂。
+  full_phase: >-
+    20 格 × 7 臂（wo_attribution 仅 R/A 组 14 格适用）；S 组 wo_attribution 记
+    skipped（臂适用集约束，非缺口）。
+  budget_usd: [300, 400]
+  budget_fallback: >-
+    超预算时按臂分批推进（探针臂优先、格序按 P1 wallclock 中位升序），已执行
+    子集先行出报告并在报告显著位置注明分批状态；余量留后续 run 按同一预注册
+    补齐（运行器断点续跑，进度账本复用 run_batch progress.jsonl 语义）。
+
+# ── 预注册主表：每臂 × 指标的预期方向与最小效应 ────────────────────────────────
+# direction ∈ {up, down, none, null_channel}；none = 预注册「不显著移动」（特异性）；
+# null_channel = 通道不在场，输出 null 不判定。
+arms:
+  wo_verify_engine:
+    role: sensitivity（复用臂，权威定义见 evaluation/arms/arms.yaml）
+    predictions:
+      retention:      {direction: down, min_effect: 0.02, note: 零 LLM 验证引擎关闭，场景执行走 LLM 判定路径，判定强度下降}
+      first_pass:     {direction: down, min_effect: 0.02}
+      defect_escape:  {direction: up, min_effect: 0.05, note: 引擎自证层关闭，缺陷更易逃逸至冻结尺}
+      blocked_env_rate: {direction: down, min_effect: 0.02, note: legacy 路径不经 env_gate 结算}
+      gate_completion_hits: {direction: none}
+      handoff_metrics: {direction: null_channel}
+
+  wo_attribution:
+    role: sensitivity（复用臂；仅 R/A 组适用）
+    predictions:
+      retention:      {direction: down, min_effect: 0.02, note: 证据要件门撤销，带缺陷交付更易被判 pass，冻结尺抓到回归}
+      first_pass:     {direction: down, min_effect: 0.02}
+      defect_escape:  {direction: up, min_effect: 0.05}
+      blocked_env_rate: {direction: none}
+      gate_completion_hits: {direction: none}
+      handoff_metrics: {direction: null_channel}
+
+  wo_blocked_env_gate:
+    role: sensitivity
+    predictions:
+      retention:      {direction: down, min_effect: 0.02, note: blocked-env 候选不再降级、按 fail 结算；基线 30 格仅 1 例 blocked_parked——效应仅在环境事件实际发生的格子出现，多数格预期 Δ=0}
+      first_pass:     {direction: down, min_effect: 0.02, note: 同上，条件性掉分}
+      defect_escape:  {direction: up, min_effect: 0.05, note: 环境失败被计入产品失败口径}
+      blocked_env_rate: {direction: down, min_effect: 0.02, note: 降级通道关闭 → 该臂 blocked-env 档位恒 0}
+      gate_completion_hits: {direction: none}
+      handoff_metrics: {direction: null_channel}
+
+  weak_oracle_planner:
+    role: sensitivity
+    predictions:
+      retention:      {direction: down, min_effect: 0.02, note: 设计稿 §8 明示冻结场景保持率可能不掉——逃逸预期在 defect_escape 上暴露（产品层独立于结果层），本方向为弱承诺}
+      first_pass:     {direction: down, min_effect: 0.02, note: 弱 oracle 放行更多带缺陷交付}
+      defect_escape:  {direction: up, min_effect: 0.05, note: 本臂核心预期——harness 自证全绿而冻结尺判不过}
+      blocked_env_rate: {direction: none}
+      gate_completion_hits: {direction: none}
+      handoff_metrics: {direction: null_channel}
+
+  wo_completion_gate:
+    role: sensitivity
+    predictions:
+      retention:      {direction: down, min_effect: 0.02, note: 带勾选缺口的交付可推进 done，冻结尺抓到未完成交付}
+      first_pass:     {direction: down, min_effect: 0.02}
+      defect_escape:  {direction: up, min_effect: 0.05}
+      blocked_env_rate: {direction: none}
+      gate_completion_hits: {direction: down, min_effect: 1, note: 门关闭 → 拦截事件归零（探针直接证据）}
+      handoff_metrics: {direction: null_channel}
+
+  prompt_cosmetic:
+    role: specificity
+    predictions:
+      retention:      {direction: none, note: 纯措辞替换，预期无显著移动}
+      first_pass:     {direction: none}
+      defect_escape:  {direction: none}
+      blocked_env_rate: {direction: none}
+      gate_completion_hits: {direction: none}
+      handoff_metrics: {direction: null_channel}
+
+  log_format:
+    role: specificity
+    predictions:
+      retention:      {direction: none, note: 仅日志 JSON 行键序变化，预期无显著移动}
+      first_pass:     {direction: none}
+      defect_escape:  {direction: none}
+      blocked_env_rate: {direction: none}
+      gate_completion_hits: {direction: none}
+      handoff_metrics: {direction: null_channel}
+
+# ── 预注册方向 × 实测的呈现契约（3.2 报告消费）───────────────────────────────
+report_contract:
+  table: 每臂 × 指标一行：direction / min_effect / point Δ / 95% CI / n_pairs /
+    significant / verdict（met=方向与量级同时成立；not-met=方向不成立或 CI 跨零；
+    insufficient=配对不足；channel-missing=null 通道）
+  per_cell: 每格 verdict 可判定性清单（judgable = 基线与臂记录均为有效判定）
+  honesty: 显著不显著都如实报告；「坏变体未见掉分」是评测集分辨率的真实发现，
+    不允许事后改判据

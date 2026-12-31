@@ -96,7 +96,29 @@ def load_arms():
     # 裸 AttributeError 击穿 0/1/2/3 退出码契约，故装载单源处统一收口。
     if not isinstance(arms, dict):
         raise KeyError(f"arms.yaml 的 arms 段缺失或非映射: {ARMS_YAML}")
+    meta_arms = _load_meta_eval_arms(arms)
+    arms.update(meta_arms)
     return data.get("surgeon_base_commit"), arms
+
+
+# meta-eval 批次臂视图（SPEC run-meta-eval-sensitivity-batch 1.3）：新增 5 patch
+# 的臂定义登记在 evaluation/meta_eval/meta_eval_arms.yaml（批次视图 + 幂等记录
+# 头注释），复用臂权威定义仍在 arms.yaml。装载时并入臂清单，与 arms.yaml 臂
+# 同 schema 消费；文件不存在（未部署 meta-eval 批次的项目）或解析失败时静默
+# 跳过——meta 臂缺席只影响 meta-eval 批次本身，不得阻断既有 6+2 臂装载。
+META_ARMS_YAML = EVAL_ROOT / "meta_eval" / "meta_eval_arms.yaml"
+
+
+def _load_meta_eval_arms(base_arms: dict) -> dict:
+    """装载 meta-eval 批次臂视图（不存在/形态异常 → 空表，静默跳过）。"""
+    if not META_ARMS_YAML.is_file():
+        return {}
+    data = yaml.safe_load(META_ARMS_YAML.read_text(encoding="utf-8"))
+    arms = data.get("arms") if isinstance(data, dict) else None
+    if not isinstance(arms, dict):
+        return {}
+    # 臂名冲突以 arms.yaml 为准（meta 视图不得覆盖唯一事实源的同名臂）
+    return {k: v for k, v in arms.items() if k not in base_arms}
 
 
 # load_arms 的受控失败面：文件不可读（OSError）、YAML 解析失败（YAMLError）、

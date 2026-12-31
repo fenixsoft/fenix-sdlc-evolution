@@ -1,0 +1,78 @@
+{
+  "name": "meta_eval_p0",
+  "protocol": "docs/help/guides/ablation-protocol.md v2.1 §8（meta-evaluation）",
+  "preregister": {
+    "path": "evaluation/meta_eval/preregister.yaml",
+    "commit": "81081d7cac13f63e6a5c773572611b7c67315c9a",
+    "committed_at": "2026-12-31T20:39:11+08:00"
+  },
+  "surgeon_base_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "sampling": {
+    "population": "P1 baseline 30 格",
+    "n_cells": 20,
+    "seed": 42,
+    "quota": {
+      "A": 7,
+      "R": 7,
+      "S": 6
+    }
+  },
+  "cells": [
+    {
+      "spec": "evo-refine-midflight-outlier-dims",
+      "arm": "wo_blocked_env_gate",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 冒烟探针 wo_blocked_env_gate"
+    },
+    {
+      "spec": "evo-refine-midflight-outlier-dims",
+      "arm": "weak_oracle_planner",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 冒烟探针 weak_oracle_planner"
+    },
+    {
+      "spec": "evo-refine-midflight-outlier-dims",
+      "arm": "wo_completion_gate",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 冒烟探针 wo_completion_gate"
+    },
+    {
+      "spec": "evo-refine-midflight-outlier-dims",
+      "arm": "wo_verify_engine",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 冒烟探针 wo_verify_engine"
+    },
+    {
+      "spec": "evo-refine-midflight-outlier-dims",
+      "arm": "wo_attribution",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 冒烟探针 wo_attribution"
+    },
+    {
+      "spec": "evo-refine-midflight-outlier-dims",
+      "arm": "prompt_cosmetic",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 冒烟探针 prompt_cosmetic"
+    },
+    {
+      "spec": "evo-refine-midflight-outlier-dims",
+      "arm": "log_format",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 冒烟探针 log_format"
+    }
+  ]
+}

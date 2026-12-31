@@ -232,6 +232,9 @@ def _archive_artifacts(sandbox: Path, spec: str, dest: Path) -> list:
         "sandbox-config.yaml": sandbox / ".fenix" / "config.yaml",
         # 判定器落盘的引擎报告（bare_agent 臂的 verdict 证据 / 重放的末轮引擎读数）
         "verify-report.json": sandbox / ".fenix" / "verify-progress" / spec / "report.json",
+        # 臂产出场景集（meta-eval P0：weak_oracle_planner 探针的 oracle 强度
+        # in-vivo 证据面——断言密度/类型分布按格留痕；纯增量，既有消费方零影响）
+        "test_scenarios.json": sandbox / ".fenix" / "verify-progress" / spec / "test_scenarios.json",
     }
     dest.mkdir(parents=True, exist_ok=True)
     for name, src in candidates.items():
@@ -426,23 +429,31 @@ def run_cell(cell: dict, repeat: int, args, env: dict, ledger: Ledger, log_dir: 
     return attempts[-1]
 
 
-def run_chain(cell: dict, args, env: dict, ledger: Ledger, log_dir: Path, progress: dict,
+def run_chain(cells: list, args, env: dict, ledger: Ledger, log_dir: Path, progress: dict,
               tracking_uri: str | None = None) -> list:
+    """同 spec 链：一组格（同 spec 的多臂 × 多重复）由同一 worker 顺序执行。
+
+    调度单元契约（模块头注释「同一沙箱永不并发」）：同一 spec 的全部格——
+    不论臂与重复——共享同一沙箱路径且 run_replay 要求新鲜沙箱，必须串行；
+    meta-eval 批次（20 格 × 7 臂，同格多臂）实测出旧实现「一格一 future」
+    让同 spec 多臂并发重建沙箱相撞（HEAD != 患者），故按 spec 分组串链。
+    """
     rows = []
-    for repeat in range(1, int(cell.get("repeats", 1)) + 1):
-        if ledger.has(cell_id(cell), repeat):
-            rows.append({"cell_id": cell_id(cell), "repeat": repeat, "skipped": True})
-            continue
-        if progress.get("stop"):
-            rows.append({"cell_id": cell_id(cell), "repeat": repeat, "skipped": True, "reason": "stop flag"})
-            continue
-        row = run_cell(cell, repeat, args, env, ledger, log_dir, tracking_uri=tracking_uri)
-        rows.append(row)
-        print(f"[{time.strftime('%H:%M:%S')}] {row['cell_id']} r{row['repeat']}"
-              f"{' rerun' if row.get('rerun') else ''} → rc={row['rc']} verdict={row.get('verdict')}"
-              f" status={row.get('daemon_final_status')} wall={row.get('wallclock')}s"
-              f" (done {progress['done'] + 1}/{progress['total']})", flush=True)
-        progress["done"] += 1
+    for cell in cells:
+        for repeat in range(1, int(cell.get("repeats", 1)) + 1):
+            if ledger.has(cell_id(cell), repeat):
+                rows.append({"cell_id": cell_id(cell), "repeat": repeat, "skipped": True})
+                continue
+            if progress.get("stop"):
+                rows.append({"cell_id": cell_id(cell), "repeat": repeat, "skipped": True, "reason": "stop flag"})
+                continue
+            row = run_cell(cell, repeat, args, env, ledger, log_dir, tracking_uri=tracking_uri)
+            rows.append(row)
+            print(f"[{time.strftime('%H:%M:%S')}] {row['cell_id']} r{row['repeat']}"
+                  f"{' rerun' if row.get('rerun') else ''} → rc={row['rc']} verdict={row.get('verdict')}"
+                  f" status={row.get('daemon_final_status')} wall={row.get('wallclock')}s"
+                  f" (done {progress['done'] + 1}/{progress['total']})", flush=True)
+            progress["done"] += 1
     return rows
 
 
@@ -654,8 +665,14 @@ def main(argv=None) -> int:
     signal.signal(signal.SIGINT, _stop)
 
     with ThreadPoolExecutor(max_workers=max(1, args.parallel)) as ex:
-        futs = [ex.submit(run_chain, c, args, env, ledger, log_dir, progress, args.tracking_uri)
-                for c in cells]
+        # 同 spec 格串成一条链（同一沙箱永不并发），不同 spec 链并行——
+        # 链内保持计划格序（分批推进时快格先行的次序可复现）
+        chains: dict = {}
+        for c in cells:
+            chains.setdefault(c.get("spec") or c.get("instance"), []).append(c)
+
+        futs = [ex.submit(run_chain, chain_cells, args, env, ledger, log_dir, progress, args.tracking_uri)
+                for chain_cells in chains.values()]
         for f in as_completed(futs):
             f.result()
 
