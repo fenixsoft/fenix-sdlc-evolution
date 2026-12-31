@@ -8,7 +8,8 @@
 | 文件 | 职责 |
 |---|---|
 | `build_sandboxes.py` | 患者沙箱构建器（Path 2：snapshot_manifest → worktree@父提交 + 四件套 + 知识快照） |
-| `run_replay.py` | 重放调度器（患者 × 消融臂 → 运行记录 + 冻结场景判定；`--rejudge` 判定器独立复跑） |
+| `run_replay.py` | 重放调度器（患者 × 消融臂 → 运行记录 + 冻结场景判定；`--rejudge` 判定器独立复跑，裸臂记录走注入+引擎直调分支） |
+| `run_bare.py` | 裸 agent 控制臂执行器（bare_agent：患者沙箱内单轮非交互裸 coding agent，对照「无 fenix」） |
 | `run_swebench.py` | SWE-bench Verified 执行器（Path 1：F2P/P2P 官方判定语义） |
 | `aggregate_metrics.py` | P0 度量聚合器（含 593 归档离线回填支持） |
 | `bootstrap_ci.py` | 配对 bootstrap CI 与预注册判定规则 |
@@ -25,7 +26,8 @@
   - `sandboxes/_surgeon/<arm>/<ts>/`：patch 臂的外科医生检出副本（git worktree + 臂补丁）；
   - `sandboxes/swe/_repos/`：上游仓裸仓缓存（partial clone，经本地代理）。
 - `runs/<spec|instance>.<arm>.<ts>.json`：运行记录（判定唯一消费源）；
-  `*.daemon.log`：沙箱 daemon 输出；`*.rejudge.json`：判定器复跑修正记录。
+  `*.daemon.log`：沙箱 daemon 输出；`*.agent.log`：裸 agent 输出（bare_agent 臂，
+  附 `*.claude-config/` 每 run 隔离配置目录）；`*.rejudge.json`：判定器复跑修正记录。
 - `reports/<批次>/`：批次报告包（`report.html` 静态观测报告、`metrics.json`、
   `repeatability.json`、`runs/` 归档），批末报告链自动产出并入库；
   `reports/index.html`：跨批索引（批次 / 日期 / 臂数 / 格数）。
@@ -46,6 +48,11 @@ python3 evaluation/run_replay.py --check-arm wo_attribution --sandbox <spec>
 python3 evaluation/run_replay.py --arm baseline --spec <spec> --timeout 3600
 python3 evaluation/run_replay.py --rejudge runs/<run_id>.json   # 判定器独立复跑
 
+# T2' 裸 agent 控制臂（bare_agent：无 fenix 对照；沙箱先 build_sandboxes 重建）
+python3 evaluation/run_bare.py --spec <spec> --timeout 5400 [--agent claude|dsh] \
+    --fenixd-root /mnt/docker-nvme/root/fenixd-eval-pinned
+python3 evaluation/run_replay.py --rejudge runs/<spec>.bare_agent.<ts>.json  # 裸臂独立重判
+
 # T3 SWE-bench 执行器（Path 1）
 python3 evaluation/run_swebench.py --instance <instance_id> --timeout 3600 [--keep-sandbox]
 
@@ -61,10 +68,10 @@ python3 evaluation/report_index.py
 python3 evaluation/run_batch.py --plan evaluation/batches/<plan>.json --finalize-only  # 只补批末报告链
 ```
 
-## 退出码约定（run_replay / run_swebench）
+## 退出码约定（run_replay / run_bare / run_swebench）
 
-- `0` 判定过 · `3` 判定不过（有效信号，非基架失败） · `1` 基架错误 · `2` infra 失败
-  （协议允许替换重跑一次，重跑记录带 rerun 标记）。
+- `0` 判定过 · `3` 判定不过（有效信号，非基架失败；bare 臂含 fake-fix 伪修复贬格） · `1` 基架错误 ·
+  `2` infra 失败（协议允许替换重跑一次，重跑记录带 rerun 标记）。
 
 ## 回归测试（tests/）
 
@@ -74,7 +81,7 @@ python3 evaluation/run_batch.py --plan evaluation/batches/<plan>.json --finalize
 运行输出一致）。
 
 ```bash
-# 本地全跑（11 用例，约 1s）
+# 本地全跑（59 用例，约 5s）
 python3 -m pytest tests/ -q
 
 # 一键带回归报告（verify.yaml regression 契约同款命令）
@@ -107,6 +114,7 @@ python3 -m pytest tests/ -q --junit-xml=.fenix/regression/junit.xml
 | wo_regression | `admin.regression.enabled=false` | cfg | 有下游触碰任务 |
 | wo_distill | 归档蒸馏停用（approve_push 派发点摘除） | patch（core/pm_engine/engine.py） | knowledge_n>0 的 18 条 Path 2 |
 | vanilla_fasttrack | 关闭并行出题（`verify.parallel_planning=false`）+ spec-review 车道（`gates.spec_review_mode=never`） | cfg | 全部 |
+| bare_agent | **对照臂**（无 fenix）：daemon 全流程 + 外科医生车道 + 派发-实现-验证-修复循环全关，裸 coding agent 单轮非交互（默认 Claude Code `-p`，可切 DSH）只拿 SPEC 四件套与仓库 | external（`run_bare.py`） | 全部 Path 2 |
 | agents_v2a | **非消融**（agent prompt 实验臂族）：17 个 `agents/*.md` 出处标签移出 + 模板内重复陈述删除，规则语义零改动（implementer.md 因字节快照锁保持 v1）；判定走非劣性框架 | patch（`agents/*.md`） | 全部 Path 2；门禁记录 `agent_prompt/v2a/GATES.md` |
 
 - patch 臂在 fenixd 外科医生检出（`surgeon_base_commit` 钉扎）上制作，`git apply --check`
@@ -120,6 +128,10 @@ python3 -m pytest tests/ -q --junit-xml=.fenix/regression/junit.xml
 - Path 2：归档 `verification-report.md` 场景表为冻结尺（外在于消融臂），与重放产出报告
   场景名级 pass/fail 比对；冻结 pass 集在重放全部保持才 verdict=pass（冻结 fail 转 pass
   视为改善不惩罚）。判定器只读产物与运行记录，不读外科医生内部状态。
+- bare_agent 臂：`--rejudge` 对裸臂记录在产物树上注入冻结尺（覆盖写 pristine）并由
+  验证引擎脱离 daemon 直调执行冻结场景（`ruler.status_source = engine`），不读取裸
+  agent 自述；伪修复检测纳入 tests/ 已跟踪文件 diff 与冻结目录漂移，篡改信号下的
+  pass 贬为 `fake-fix`（按不过计）。
 - Path 1：SWE-bench 官方判定语义——F2P 全过且 P2P 零回归才 verdict=pass；
   P2P 中官方数据杂项（如 `#15789`）标 `unmatched` 剔除不参与判定。
 
