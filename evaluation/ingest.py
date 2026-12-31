@@ -520,7 +520,7 @@ def main(argv=None) -> int:
     out_cfg = config["out"]
     out_path = Path(args.out) if args.out else REPO_ROOT / out_cfg["candidates"]
     report_path = Path(args.report) if args.report else REPO_ROOT / out_cfg["last_run"]
-    prev_report = REPO_ROOT / out_cfg["last_run"]
+    prev_report = report_path  # 上一次运行摘要即本次输出路径的既有内容
     cadence = int(config.get("refresh_cadence_days", 90))
 
     started_at = utc_now_iso()
