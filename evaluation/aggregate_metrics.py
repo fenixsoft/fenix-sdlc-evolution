@@ -46,6 +46,15 @@ stderr 提示排除数量，避免与原始记录双计同一格。
   快照，为 v3 段并入 STATE 事件源（交接代理 STATE 通道、flow_wip、rework
   与自主完成分母）；不传则 v3 段仅由运行记录得出。
 
+  自主级别并入（SPEC derive-autonomy-level-metric，task 1.2）：--fenixd-root
+  在场时装载 <root>/.fenix/admin_alerts.json（metrics_v3.load_admin_alerts，
+  fail-open：文件缺席 → None 通道缺席）传入 v3_sections，outcome_layer 并入
+  autonomy_level（单 SPEC 级别映射）与 autonomy_distribution（项目级分布：
+  按级别计数 + 缺证据类型计数；派生口径见 autonomy_level docstring——触点
+  含审批，与 autonomous_completion_rate 的 D4 口径差异并存）。裁决台账 /
+  approve_mode / reports 证据不在本聚合器输入面，全量派生走
+  autonomy_level.py CLI。
+
   diagnostics 段已接通（SPEC add-diagnostics-aggregation）：诊断六键由
   diagnostics.diagnostics_section 计算（阶段归因/harness_tax ← <run>.
   artifacts/runs/ 转录 usage，门命中率 ← --fenixd-root 的 admin_state_
@@ -68,10 +77,11 @@ import sys
 from pathlib import Path
 
 try:
-    from metrics_v3 import SCHEMA_VERSION, parse_state, v3_sections
+    from metrics_v3 import SCHEMA_VERSION, load_admin_alerts, parse_state, v3_sections
     import diagnostics as diagnostics_mod
 except ImportError:  # 脚本直跑（sys.path[0]=evaluation/）之外的包式导入回退
-    from evaluation.metrics_v3 import SCHEMA_VERSION, parse_state, v3_sections
+    from evaluation.metrics_v3 import (
+        SCHEMA_VERSION, load_admin_alerts, parse_state, v3_sections)
     from evaluation import diagnostics as diagnostics_mod
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -454,7 +464,8 @@ def main(argv=None) -> int:
     ap.add_argument("--fenixd-root", default=None,
                     help="可选检出路径（diagnostics 门命中率事件源：读 <root>/."
                          "fenix/admin_state_history.json 与 hook_audit.jsonl；"
-                         "不传则对应门类通道按缺席输出 null）")
+                         "v3 自主级别告警源：admin_alerts.json（load_admin_alerts"
+                         "，缺席按通道缺席）；不传则对应通道按缺席输出 null）")
     args = ap.parse_args(argv)
 
     records = load_runs(Path(args.runs))
@@ -477,7 +488,18 @@ def main(argv=None) -> int:
             "budget_aligned_comparison": budget_aligned_comparison(spec, tok_cells),
         })
     if args.schema in ("both", "v3"):
-        sections = v3_sections(records, state_specs=state_specs)
+        # admin_alerts 装载（derive-autonomy-level-metric task 1.2）：告警处置
+        # 触点/告警关联口径的告警源（自主完成率的关联告警 + 自主级别派生）；
+        # fail-open——fenixd-root 未传或文件缺席 → None（通道缺席，不 0 伪装）。
+        alerts = None
+        if args.fenixd_root:
+            alerts_path = Path(args.fenixd_root) / ".fenix" / "admin_alerts.json"
+            if alerts_path.is_file():
+                alerts = load_admin_alerts(alerts_path)
+            else:
+                print(f"提示: admin_alerts.json 缺席（告警通道按缺席）: "
+                      f"{alerts_path}", file=sys.stderr)
+        sections = v3_sections(records, state_specs=state_specs, alerts=alerts)
         # diagnostics 段接通（add-diagnostics-aggregation）：缺输入字段 null，
         # 不阻断聚合主链——转录/门事件源读取失败一律降级为对应通道缺席。
         state_history, hook_audit = _load_gate_sources(args.fenixd_root)

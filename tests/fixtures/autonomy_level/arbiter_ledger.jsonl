@@ -1,0 +1,2 @@
+{"id": "arb-fixture-1", "kind": "gap-noted", "spec": "a0-spec", "signal_type": "redispatch_loop_detected"}
+{"id": "arb-fixture-2", "kind": "upgrade", "spec": "wip-spec", "signal_type": "spec_review_gap"}

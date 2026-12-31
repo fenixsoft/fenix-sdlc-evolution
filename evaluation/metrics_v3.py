@@ -60,6 +60,16 @@ handoff_clarity（分母 = SPEC 数）、handoff_efficiency（Σ首次写文件�
 覆盖率（coverage）：每个 v3 段附 coverage 对象，登记该段各字段有数据来源的
 条目占比（有值条目数/候选条目数），供回填报告的覆盖率表渲染——归档记录字段
 不全时字段级 null 并以覆盖率标注（design Risks）。
+
+自主级别（autonomy_level / autonomy_distribution，SPEC
+derive-autonomy-level-metric）：评测器从 STATE / admin_alerts / 审批推定 /
+裁决台账只读派生的评测构念（不写入 fenix）。单 SPEC 级别 A0–A4 + 证据清单
+由 autonomy_level.classify 得出（触点四类各计 1、判定表与 A3/A4 证据门见
+autonomy_level docstring）；outcome_layer 以项目级字段并入：
+autonomy_level = {SPEC 名: 级别|null}（null = 非终态/非完成类终态不派生），
+autonomy_distribution = 按级别计数 + 缺证据类型计数。注意口径差异（D4）：
+本指标触点**含审批**，autonomous_completion_rate 触点**不含审批**（
+_is_autonomous），两口径并存不静默统一。
 """
 
 from __future__ import annotations
@@ -69,6 +79,11 @@ import math
 import re
 import statistics
 from pathlib import Path
+
+try:
+    import autonomy_level as autonomy_level_mod
+except ImportError:  # 脚本直跑（sys.path[0]=evaluation/）之外的包式导入回退
+    from evaluation import autonomy_level as autonomy_level_mod
 
 SCHEMA_VERSION = "3.0"
 
@@ -198,16 +213,34 @@ def _active_wait(samples):
     return [w for w in waits if w is not None], [e for e in effs if e is not None]
 
 
-def outcome_layer(records=(), state_specs=(), alerts=None) -> dict:
+def _autonomy_sections(state_specs, alerts) -> dict:
+    """STATE 条目的自主级别派生（autonomy_level.derive_all 的 v3 接入形态）。
+
+    alerts 为 load_admin_alerts 的 {spec: 计数} 简形——计数形态不含
+    signal_type，冻结类告警检测退化为不可见，解冻触点代理在该路径仅由
+    STATE frozen 存在性承担；裁决台账 / approve_mode / reports 证据不在
+    v3_sections 输入面（评测器全量派生走 autonomy_level CLI），对应触点类
+    按 0 计——部分输入下的派生已在 evidence.approve_basis 标注推定基础。
+    """
+    detail = {str(k): {"n": int(v), "freeze": False}
+              for k, v in (alerts or {}).items()}
+    return autonomy_level_mod.derive_all(state_specs, alerts_detail=detail)
+
+
+def outcome_layer(records=(), state_specs=(), alerts=None, autonomy=None) -> dict:
     """结果层字段（按臂分桶 + 项目级流字段），缺失即 null。
 
     输出形状：``{"<arm>": {lead_time, rework_rate, defect_ratio,
     innovation_ratio, autonomous_completion_rate, flow_time_active,
     flow_time_wait, flow_efficiency}, ..., "flow_wip": int|null,
-    "flow_distribution": {...}|null, "coverage": {...}}``。臂桶键与
+    "flow_distribution": {...}|null, "autonomy_level": {...}|null,
+    "autonomy_distribution": {...}|null, "coverage": {...}}``。臂桶键与
     aggregate_metrics 一致（记录 arm 字段；缺臂标签的记录按 instance_id
-    判 swe-baseline，否则 unknown）；flow_wip / flow_distribution 为
-    STATE 级项目字段（无 STATE 来源即 null）。
+    判 swe-baseline，否则 unknown）；flow_wip / flow_distribution /
+    autonomy_level / autonomy_distribution 为 STATE 级项目字段（无 STATE
+    来源即 null）。autonomy 缺省时由 state_specs + alerts 现算（
+    _autonomy_sections）；传入预计算结果（autonomy_level.derive_all 全量
+    输入面）时原样替换。
     """
     records = list(records)
     state_specs = list(state_specs)
@@ -338,6 +371,21 @@ def outcome_layer(records=(), state_specs=(), alerts=None) -> dict:
     flow_dist = {t: total_types.count(t)
                  for t in ("feature", "fix", "evo", "other") if t in total_types}
     out["flow_distribution"] = flow_dist or None
+
+    # 自主级别并入（SPEC derive-autonomy-level-metric，task 1.2）：单 SPEC
+    # 级别映射 + 项目级分布（按级别计数 + 缺证据类型计数）；无 STATE 来源
+    # 输出 null（D2 纪律——级别只从 STATE 资格态派生）。
+    if state_specs:
+        derived = autonomy if autonomy is not None else _autonomy_sections(
+            state_specs, alerts)
+        out["autonomy_level"] = {
+            name: d.get("autonomy_level") for name, d in derived.items()}
+        out["autonomy_distribution"] = autonomy_level_mod.distribution(derived)
+        cov("autonomy_level", out["autonomy_distribution"]["n_derived"],
+            max(len(derived), 1))
+    else:
+        out["autonomy_level"] = None
+        out["autonomy_distribution"] = None
     out["coverage"] = coverage
     return out
 
@@ -583,7 +631,8 @@ def guardrails(records=()) -> dict:
     }
 
 
-def v3_sections(records=(), state_specs=(), alerts=None, diagnostics=None) -> dict:
+def v3_sections(records=(), state_specs=(), alerts=None, diagnostics=None,
+                autonomy=None) -> dict:
     """组装 v3 输出四段：outcome_layer / product_layer / guardrails / diagnostics。
 
     product_layer 为 schema 占位、值恒 null（design D5：产品层 ← L2 隐藏测试
@@ -591,9 +640,12 @@ def v3_sections(records=(), state_specs=(), alerts=None, diagnostics=None) -> di
     （值恒 null，历史调用方零破坏——backfill_archive 等既有消费者不变）；
     传入计算段（diagnostics.diagnostics_section 产物，add-diagnostics-aggregation）
     时原样替换该键。handoff_* 四代理并入 outcome_layer（结果层「有效性」维，
-    设计稿 §2.4）。
+    设计稿 §2.4）。autonomy 缺省时由 state_specs + alerts 现算自主级别并入
+    outcome_layer（derive-autonomy-level-metric task 1.2）；传入
+    autonomy_level.derive_all 全量输出（评测器全量输入面：裁决台账 /
+    approve_mode / reports 证据）时原样透传。
     """
-    outcome = outcome_layer(records, state_specs, alerts)
+    outcome = outcome_layer(records, state_specs, alerts, autonomy=autonomy)
     outcome.update(handoff_layer(records, state_specs))
     if diagnostics is None:
         diagnostics = {
