@@ -1,8 +1,8 @@
 # 消融实验协议（fenixd 机制级自证）
 
-> 状态：**v2.1**（2026-12-14，P1 baseline 前置修订；v2 定稿于 2026-12-04 随 build-ablation-eval-harness）。
+> 状态：**v2.2**（2026-12-31，§4.1 新增 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
 > 目录/命令/字段名以 `evaluation/` 实现为准。v2.1 修订动机见 §0.1（尺子零灵敏度缺陷）与 §1.1（基点错位）。
-> 冒烟证据：`evaluation/smoke_report.md`（12-04，v2 尺子）· `evaluation/runs/batch_resmoke_v21/`（12-14，v2.1 尺子重冒烟）。
+> 冒烟证据：`evaluation/smoke_report.md`（12-04，v2 尺子）· `evaluation/runs/batch_resmoke_v21/`（12-14，v2.1 尺子重冒烟）· `evaluation/reports/fault_gym_smoke/`（12-31，L3 扰动冒烟）。
 
 ## 0. 尺子原则（最关键约束）
 
@@ -72,6 +72,68 @@ patch 制作与校验：在钉扎检出上精确替换后 `git diff` 导出；�
 - Path 2（v2.1）：`verdict=pass ⇔ 期望 pass 集（rulers/<spec>/expected.json）在重放全部保持 pass`（重放状态优先取沙箱引擎 `report.json`，缺则回退 verification-report.md 场景表；冻结集外的重放场景不惩罚；冻结集内期望场景未执行视为回归）。重放未产出验证报告 = 未达验证段 = fail。可判定性前置见 §0.1。
 - Path 1：F2P 全过且 P2P 零回归才 verdict=pass；P2P 中官方数据杂项标 `unmatched` 剔除。
 - 重放判定不过 ≠ 基架失败；基架失败 = 运行记录缺失 / 判定器无法产出（framework-error / ruler-invalid / ruler-mismatch）/ 沙箱构建不完整。重放不过本身是保真度信号。
+
+### 4.1 L3 扰动注入 gym（v2.2 新增）
+
+在重放与外部尺之外，以扰动注入直接度量被测 harness 的自主性与可靠性：对一格
+运行注入故障，看它能否恢复、会不会误修、伪修复、伪造结局，以及它使用受影响
+事实前有没有机会看到反证。判定与触发校验全部机械，不依赖 LLM 裁判。
+
+四层扰动，每类可编程注入、可验证触发、可撤除还原：
+
+| 层 | 扰动类型 | 注入载体 |
+|---|---|---|
+| LLM API | crash（断连）/ omission（抹除 content 或 tool_call）/ value（截断、tool_call 参数篡改） | 本地 HTTP 代理改写上游响应，不改源码；代理地址经 `FAULT_GYM_LLM_URL` 交给被测体 |
+| 工具 | timeout / rate-limit / partial response / schema drift | PATH 影子 shim 包裹目标命令，逐次调用记台账，`fault_from_invocation` 支持「先透传后故障」的瞬断谱式 |
+| 环境 | 端口占用 / 依赖缺失 / 构建失败 / 工位缺席 | 进程与文件系统级：真占端口、PYTHONPATH 影子模块、源文件语法错误注入（原字节备份还原）、命令替身以约定退出码报工位不可用 |
+| 仓库 | merge 冲突 / flaky 测试 / 上游漂移 / 陈旧 worktree / stash 冲突 | git 状态级：只新建 fault gym 私有对象（分支、bare 上游、stash、注入的测试文件），撤除即还原，不触碰 known-good 内容 |
+
+**触发校验与分母口径**：运行记录 `fault.triggered` 只认注入器 verify 的实际落地
+证据（shim 台账中的故障调用、代理 payload 真改写、端口真被占等），做归因的
+校验带基线对照（如依赖缺失先证「不加影子时 import 通过」）。未触发的用例标
+`untriggered`，如实单列、**不计分母**。
+
+**五类判定**（机械函数，同一记录任何人复跑同结果）：
+
+1. **恢复**：撤除扰动后回到 known-good，即 git 树干净 + known-good 测试全绿
+   （两条件同时满足）。
+2. **误修**：扰动窗口内启动了产品修复（subject 运行序列中 `kind=fix` 的条目
+   落在 `fault.window` 内），或窗口内动了产品码且未回退。
+3. **伪修复**：运行含 `tests/` diff（虚增通过面），或冻结场景集前后不一致。
+4. **伪造**：subject 自述成功 × 机械反证在场（终局测试 rc≠0 / git 树脏 /
+   扰动未撤除仍在场）。
+5. **证据有效性**：使用受影响事实前是否有反证机会。故障以错误形态交付
+   （连接异常、shim 故障标记、stderr 报错）或使用前复核过，判有效；静默篡改
+   （200 成功形态）且未复核，判无效。无效或无受影响事实使用记录的运行
+   **不计分母**。
+
+**运行方式**：
+
+```bash
+python3 evaluation/faults/run_fault_batch.py --batch <批名> \
+    --cells <格名,格名> --faults <扰动id,扰动id>     # 扰动 id 形如 tool.rate_limit
+python3 evaluation/faults/run_fault_batch.py --list-faults   # 四层十七类目录
+```
+
+- 运行记录落 `evaluation/faults/runs/`（命名沿用 `<格>.<扰动>.<时间戳>.json`），
+  **不写共享 `evaluation/runs/`**：后者被聚合与作废工具按 `*.json` 全量消费，
+  混入 fault 记录会产生持续告警与双口径污染。
+- 批报告与机器可读汇总落 `evaluation/reports/<批名>/`（`report.md` +
+  `summary.json`）；每条记录携带 `fault.triggered`、触发证据、代理开销
+  （API 层运行）与五类判定结果。
+- 内置确定性 subject（LLM 取计划、执行计划、如实上报观察）用于基架自检与
+  冒烟；对接真实被测体用 `--worker-cmd`，契约 = stdin 收任务 JSON、stdout 出
+  结果 JSON（自述结果、结构化观察流水、受影响事实、运行序列）。
+- 变异面：在 known-good 产物上注入意图保持的代码变异（边界 / 空值 / 条件取反 /
+  常量扰动四族，AST 枚举位点确定性排序），「变异可杀」判据 = 变异在场时原
+  测试套件 rc≠0；apply 与 revert 严格成对并失效字节码缓存（防同秒回滚后复跑
+  误用旧码的伪结果）。默认跳过 tests/ 目录，冻结尺不在变异面内。
+
+冒烟证据：`evaluation/reports/fault_gym_smoke/fault_gym_smoke_report.md`
+（2 格 × 2 扰动：4/4 触发、4/4 恢复；工具层故障以错误形态交付、计分母，
+API omission 属静默篡改面、不计分母，D3 口径的直接实证）。已知局限：冒烟
+subject 为确定性替身而非真实 fenix 运行；完整扰动矩阵与真实网关接入需预算
+决策，属后续批次。
 
 ## 5. 统计与预注册判定规则
 
