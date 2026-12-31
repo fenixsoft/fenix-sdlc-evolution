@@ -1,0 +1,65 @@
+# eval_config.yaml — 评测集集成运行器配置（SPEC add-evaluation-integration-runner）
+#
+# D1：本文件是「层 / 格清单 / 臂 / 预算 / 超时」的唯一事实源，解析结果落
+# evaluation/reports/<name>/eval_config_resolved.json。
+# 本份为集成冒烟配置：L1 2 格 + L2 2 卡 × 两臂 + L3 1 格 × 2 扰动 ≈ 8 run
+# （proposal 预算「冒烟 ≈10 run」内）。先 --dry-run 核对计划再执行。
+#
+# 字段说明：
+#   budget.cap_usd      cost_usd 累计硬护栏——超限跳过后续格并标 budget_capped
+#                       （缺 cost_usd 字段的记录按 0 计入并标 cost_unknown）。
+#                       冒烟取 50.0：护栏定位是失控保险丝而非目标（单格 fenix 臂
+#                       实测量级 ~1.6M tokens，全冒烟正常应远低于此值）。
+#   environment         run_batch / l2_card_exec(fenix 臂) 所需：钉扎检出路径与
+#                       生产 daemon 网关环境文件（值不打印、不入 resolved 明文）。
+#   layers[].tool       run_batch（L1）/ l2_card_exec（L2）/ run_fault_batch（L3），
+#                       三层执行器零改动复用，run_evaluation 只做分派与收集。
+name: eval_integration_smoke
+description: 集成冒烟：L1 归档重放 2 格 + L2 需求卡 2 卡 × 两臂 + L3 扰动 gym 1 格 × 2 扰动
+
+budget:
+  cap_usd: 50.0
+
+environment:
+  fenixd_root: /root/fenixd-eval-pinned
+  env_file: /root/fenixd/.fenix/systemd.env
+  parallel: 2
+
+layers:
+  # L1 归档重放：同一患者格 × 两臂对照（baseline 常规重放 + bare_agent 外部臂，
+  # bare_agent 由 run_batch 既有 external 臂分派接管）。格选 P1 批次最轻格
+  # （expected_pass=6，baseline wall≈633s），冒烟只验链路不追效应量。
+  - id: l1
+    tool: run_batch
+    timeout: 7200
+    cells:
+      - spec: evo-add-self-review-dsh-events-dedup
+        arm: baseline
+        repeats: 1
+        timeout: 7200
+        group: S
+      - spec: evo-add-self-review-dsh-events-dedup
+        arm: bare_agent
+        repeats: 1
+        timeout: 5400
+        agent: claude
+        group: S
+
+  # L2 需求卡：fixture 极小卡 × fenix / bare_agent 两臂（与 l2b_exec_smoke 同卡，
+  # 链路冒烟口径；判定走 l2b_validate 隐藏/NFR，不读自述）。
+  - id: l2
+    tool: l2_card_exec
+    cards: [l2b_card_mini, l2b_card_mini_b]
+    arms: [fenix, bare_agent]
+    timeout: 3600
+
+  # L3 扰动 gym：builtin worker 夹具格 × 2 扰动（零外部依赖）；fault 记录落
+  # evaluation/faults/runs/（ADR-006 目录隔离，不进共享 runs 与聚合输入面）。
+  - id: l3
+    tool: run_fault_batch
+    cells: [fixture-alpha]
+    faults: [tool.rate_limit, api.omission]
+    timeout: 120
+
+aggregate:
+  schema: both   # v2.1 + v3 四段一次产出（outcome/product/guardrails/diagnostics）
