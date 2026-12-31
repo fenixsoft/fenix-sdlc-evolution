@@ -1,0 +1,209 @@
+{
+  "schema": 1,
+  "kind": "canary_set",
+  "generated_at": "2026-12-31T11:14:16Z",
+  "quarter": "2026-Q4",
+  "size": 24,
+  "seed_text": "2026-Q4|canary-sample|6e0dca228cc5b0091c56a1c8fa623fe6e7f9995738c112f8a51ff9748d408185|6611eafd13d3a6537febceaf384aed149bb80938f4c9cc0cf0944d1682f9e305|fd1548ffa6953a212459ef5f888fe920e112d6a094a3c6c39df841eeccb15d6f",
+  "pool_manifest_sha256": {
+    "l1": "6e0dca228cc5b0091c56a1c8fa623fe6e7f9995738c112f8a51ff9748d408185",
+    "l2a": "6611eafd13d3a6537febceaf384aed149bb80938f4c9cc0cf0944d1682f9e305",
+    "l2b": "fd1548ffa6953a212459ef5f888fe920e112d6a094a3c6c39df841eeccb15d6f"
+  },
+  "members": [
+    {
+      "id": "add-integration-test-env",
+      "source": "l1",
+      "stratum": "l1:A",
+      "content_sha256": "4d4c532fbf5e2831a232e9efae8319fd70e4550051c352479017b50288d295e2",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "evo-visual-low-contrast-gate",
+      "source": "l1",
+      "stratum": "l1:A",
+      "content_sha256": "d31ef2c764cd765dc8a20c7ebf67a69093aa99dfaa8b441ce28098dcd717c890",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "fenix-prototype",
+      "source": "l1",
+      "stratum": "l1:A",
+      "content_sha256": "70dc6aabdf9e9ea849cef2fd2da2a9ff7c5841efc755b000f02ca742c666bf97",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "add-cost-observability",
+      "source": "l1",
+      "stratum": "l1:R",
+      "content_sha256": "6f6255c8faca846c102233c4ae658e9bc2c6d141eaf71e2f81d9b58b9f349ea1",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "add-v3-spec-detail-page",
+      "source": "l1",
+      "stratum": "l1:R",
+      "content_sha256": "f197d594aabf24a87459bf9584120c69eef079af6d34c7e8facd4564092655d0",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "add-verify-contract-autodraft",
+      "source": "l1",
+      "stratum": "l1:R",
+      "content_sha256": "f7937d49d47c4cf799883cd6f593422771efaa5f5ee78b23bef2c0f0aace812c",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "add-design-md-governance",
+      "source": "l1",
+      "stratum": "l1:S",
+      "content_sha256": "dc71104128c9004cb67e50ab4e78f876402e704410e7fb77b8d7eb379e9a2716",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "evo-add-verification-report-commit-on-write",
+      "source": "l1",
+      "stratum": "l1:S",
+      "content_sha256": "100ca0e3070781e901ef3e08fb196d4bcd13ced83c0ab6d70ea9be3573eca2c8",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "evo-review-night-window-resume-hardening",
+      "source": "l1",
+      "stratum": "l1:S",
+      "content_sha256": "e065cfdbd05ca11000ae2bb4f0a803f9392fb04295d620496c784e05f2a5dd65",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "l2a-05",
+      "source": "l2a",
+      "stratum": "l2a:library",
+      "content_sha256": "2cefe1c25bf76798de49a442caa3cfda520184dab0f3736684950cd20b1abd78",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "l2a-07",
+      "source": "l2a",
+      "stratum": "l2a:library",
+      "content_sha256": "7f4b12d5a1795982ae391c9538cc9c4007bcf5569c805783b89ca26e761c7d89",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "l2a-08",
+      "source": "l2a",
+      "stratum": "l2a:library",
+      "content_sha256": "16b648a6c1fe73d8f7f0a2ffa2f47801d86025d3b8dd21b0b3a3b3287a18491b",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "l2a-13",
+      "source": "l2a",
+      "stratum": "l2a:library",
+      "content_sha256": "b9319228d801355ce1b9b8c568c77854338b49196b02c36ed7b42f7d18a63668",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "l2a-15",
+      "source": "l2a",
+      "stratum": "l2a:library",
+      "content_sha256": "eec678cc0805950d29505ccb28d89a19beeea45063cd04e52195a828ecce96e8",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "l2a-18",
+      "source": "l2a",
+      "stratum": "l2a:library",
+      "content_sha256": "f462eb9583b2503538f815ed92e5d6147e9bd1cafefbec6dbfb27ae08856b7c2",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "api-01",
+      "source": "l2b",
+      "stratum": "l2b:api",
+      "content_sha256": "c722fc06ebd5fa3f72c26bf8834b692ab0811639ee88def0ca6eb944b6c90c97",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "api-05",
+      "source": "l2b",
+      "stratum": "l2b:api",
+      "content_sha256": "3de3e389df1cf4109863f9d69e7edeb37e3f9c00b8255fb50671fd5916ff94dd",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "cli-01",
+      "source": "l2b",
+      "stratum": "l2b:cli",
+      "content_sha256": "4290ccb70a90e8cfa5e2b7b806a22a63def1c134f19b2099e18bd91ef2f16100",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "cli-02",
+      "source": "l2b",
+      "stratum": "l2b:cli",
+      "content_sha256": "b728e51bc19f0350ab0a6890a57c75599ee6ffb5d17d4130638e76547918181a",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "cross-01",
+      "source": "l2b",
+      "stratum": "l2b:cross",
+      "content_sha256": "0c6af05ebc480ba7873df3c3a2febfb91c93d1fe8a585d1a544af1890bdf5533",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "cross-02",
+      "source": "l2b",
+      "stratum": "l2b:cross",
+      "content_sha256": "e00b4b83d9e5cf36e80a5957571e088cec4605c0a14acef1a301413dd640d8b0",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "lib-04",
+      "source": "l2b",
+      "stratum": "l2b:lib",
+      "content_sha256": "43777912f3cc458ade7c27b67a1774e0ccc3b3897b3cc5a89106ff05c73bdd70",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "migration-02",
+      "source": "l2b",
+      "stratum": "l2b:migration",
+      "content_sha256": "508e3018c6dd33426ff8d25ee013a2d4981cd718bbd379d4f04f3fe24a46f5e5",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    },
+    {
+      "id": "web-05",
+      "source": "l2b",
+      "stratum": "l2b:web",
+      "content_sha256": "31a464f77fc4150bf58e0941be4c14f606c91540280425dfd4a11b2f9a0ad295",
+      "status": "active",
+      "added_quarter": "2026-Q4"
+    }
+  ],
+  "active_n": 24,
+  "released_n": 0
+}
