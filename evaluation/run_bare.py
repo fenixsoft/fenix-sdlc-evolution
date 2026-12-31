@@ -426,6 +426,12 @@ def cmd_bare(spec: str, sandbox_path: str | None, timeout_s: int, agent: str,
             }
     model_used = model or (result.get("model_id")
                            if isinstance(result.get("model_id"), str) else None)
+    if not model_used:
+        # claude 结果 JSON 无顶层 model_id：从 modelUsage 键提取实际请求模型
+        #（网关映射后的真值，如 glm-5.3-flash；多模型时取字典序首个保守单值）
+        model_usage = result.get("modelUsage")
+        if isinstance(model_usage, dict) and model_usage:
+            model_used = sorted(model_usage)[0]
     model_routing = {"agent": agent, "model": model_used, "subagent_model": None}
     record = _build_record(
         run_id=run_id, spec=spec, entry=entry, config_sha256=config_sha256,
