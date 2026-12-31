@@ -56,6 +56,40 @@ class ConfigError(ValueError):
 
 
 # ---------------------------------------------------------------------------
+# 预算护栏（task 1.2）
+# ---------------------------------------------------------------------------
+
+def accumulate_cost(records: list) -> tuple:
+    """按运行记录 cost_usd 累计成本。返回 (total, unknown_n)。
+
+    口径（task 1.2）：记录缺 cost_usd 字段时按 0 计入并标 cost_unknown——
+    实测 L1 部分历史记录（基架早期版本）与 L3 fault 记录无该字段；数值
+    型才累加（bool/字符串/null/缺席都算 unknown，不猜测换算）。
+    """
+    total = 0.0
+    unknown = 0
+    for rec in records:
+        v = rec.get("cost_usd") if isinstance(rec, dict) else None
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            total += float(v)
+        else:
+            unknown += 1
+    return round(total, 6), unknown
+
+
+def budget_check(budget: dict) -> bool:
+    """True = 仍在预算内可继续派发；False = 超限（后续格 skipped，budget_capped）。
+
+    超限判据为严格大于：cost_total_usd > cap_usd（恰好等于上限不触发，
+    下一格的成本会把它推过线后再拦）。cap_usd 为 null = 不设护栏。
+    """
+    cap = budget.get("cap_usd")
+    if cap is None:
+        return True
+    return not (float(budget["cost_total_usd"]) > float(cap))
+
+
+# ---------------------------------------------------------------------------
 # 配置解析与计划
 # ---------------------------------------------------------------------------
 
@@ -356,6 +390,11 @@ def _dispatch_l2(layer: dict, ctx: dict) -> dict:
     record_paths, cell_rows = [], []
     layer_error = False
     for cell in layer["cells"]:
+        if not budget_check(ctx["budget"]):
+            cell_rows.append({"cell": f"l2b.{cell['card']}.{cell['arm']}", "status": "skipped",
+                              "reason": "budget_capped",
+                              "cost_total_usd": ctx["budget"]["cost_total_usd"]})
+            continue
         card, arm = cell["card"], cell["arm"]
         cmd = [sys.executable, str(EVAL_ROOT / "l2_card_exec.py"),
                "--card", card, "--arm", arm, "--timeout", str(layer["timeout"]),
@@ -393,9 +432,14 @@ def _dispatch_l2(layer: dict, ctx: dict) -> dict:
         print(f"[层 {layer['id']}] 格 l2b.{card}.{arm} 收口 rc={rc} "
               f"verdict={(summary or {}).get('verdict')}", flush=True)
     status = "layer_error" if layer_error else "ok"
+    capped = [c for c in cell_rows if c.get("reason") == "budget_capped"]
+    detail = {"cells": len(cell_rows), "records": len(record_paths)}
+    if capped:
+        detail["budget_capped"] = True
+        detail["skipped_cells"] = [c["cell"] for c in capped]
     return {"layer": layer["id"], "tool": layer["tool"], "status": status,
             "record_paths": record_paths, "cells": cell_rows,
-            "detail": {"cells": len(cell_rows), "records": len(record_paths)}}
+            "detail": detail}
 
 
 def _dispatch_l3(layer: dict, ctx: dict) -> dict:
@@ -453,6 +497,28 @@ _DISPATCHERS = {
     "l2_card_exec": _dispatch_l2,
     "run_fault_batch": _dispatch_l3,
 }
+
+
+def _refresh_budget(ctx: dict, record_paths: list) -> None:
+    """从已收集运行记录重算累计成本（幂等：全量重算而非增量）。"""
+    budget = ctx["budget"]
+    total, unknown = accumulate_cost(_load_records(record_paths))
+    budget["cost_total_usd"] = total
+    budget["cost_unknown"] = unknown
+
+
+def _budget_skip_layer(layer: dict, ctx: dict) -> dict:
+    """层入口预算超限：整层跳过，逐格标注 budget_capped（不改执行器）。"""
+    cells = []
+    for c in layer["cells"]:
+        cid = (f"{c['spec']}.{c['arm']}" if layer["tool"] == "run_batch"
+               else f"l2b.{c['card']}.{c['arm']}" if layer["tool"] == "l2_card_exec"
+               else f"{c['cell']}×{c['fault']}")
+        cells.append({"cell": cid, "status": "skipped", "reason": "budget_capped"})
+    return {"layer": layer["id"], "tool": layer["tool"], "status": "skipped",
+            "reason": "budget_capped", "record_paths": [], "cells": cells,
+            "detail": {"cost_total_usd": ctx["budget"]["cost_total_usd"],
+                       "cap_usd": ctx["budget"]["cap_usd"]}}
 
 
 # ---------------------------------------------------------------------------
@@ -569,7 +635,8 @@ def write_state(ctx: dict) -> None:
         "started_at": ctx["started_at"],
         "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "finished_at": ctx.get("finished_at"),
-        "budget_capped": bool(ctx.get("budget_capped")),
+        "budget_capped": bool((ctx.get("budget") or {}).get("budget_capped")),
+        "budget": ctx.get("budget"),
         "layers": ctx.get("layer_results", []),
         "reports": ctx.get("report_steps"),
         "tracking": ctx.get("tracking"),
@@ -617,21 +684,33 @@ def main(argv=None) -> int:
         "fault_runs_root": FAULT_RUNS_DIR, "tracking_uri": args.tracking_uri,
         "started_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "layer_results": [], "dry_run": False,
+        "budget": {"cap_usd": resolved["budget"]["cap_usd"], "cost_total_usd": 0.0,
+                   "cost_unknown": 0, "budget_capped": False},
     }
     write_state(ctx)
 
-    # 依序分派各层（D2：任何一层失败不阻断其他层）
+    # 依序分派各层（D2：任何一层失败不阻断其他层；task 1.2：超 cap 跳过后续格）
     record_paths: list = []
     for layer in resolved["layers"]:
-        try:
-            result = _DISPATCHERS[layer["tool"]](layer, ctx)
-        except Exception as e:  # noqa: BLE001 — D2：层分派异常不阻断其他层
-            print(f"警告: 层 {layer['id']} 分派异常（{type(e).__name__}: {e}）；标 layer_error 继续",
-                  file=sys.stderr)
-            result = {"layer": layer["id"], "tool": layer["tool"], "status": "layer_error",
-                      "record_paths": [], "detail": {"error": f"{type(e).__name__}: {e}"}}
+        if not budget_check(ctx["budget"]):
+            result = _budget_skip_layer(layer, ctx)
+            ctx["budget"]["budget_capped"] = True
+            print(f"[层 {layer['id']}] 预算超限（累计 ${result['detail']['cost_total_usd']} > "
+                  f"cap ${result['detail']['cap_usd']}）：整层 {len(result['cells'])} 格 skipped", flush=True)
+        else:
+            try:
+                result = _DISPATCHERS[layer["tool"]](layer, ctx)
+            except Exception as e:  # noqa: BLE001 — D2：层分派异常不阻断其他层
+                print(f"警告: 层 {layer['id']} 分派异常（{type(e).__name__}: {e}）；标 layer_error 继续",
+                      file=sys.stderr)
+                result = {"layer": layer["id"], "tool": layer["tool"], "status": "layer_error",
+                          "record_paths": [], "detail": {"error": f"{type(e).__name__}: {e}"}}
         ctx["layer_results"].append(result)
         record_paths.extend(result.get("record_paths") or [])
+        _refresh_budget(ctx, record_paths)
+        if any(c.get("reason") == "budget_capped" for r in ctx["layer_results"]
+               for c in (r.get("cells") or [])):
+            ctx["budget"]["budget_capped"] = True
         write_state(ctx)
 
     # 聚合 → 报告 → tracking（fail-open 报告链）
@@ -643,6 +722,9 @@ def main(argv=None) -> int:
     write_state(ctx)
     errors = [r for r in ctx["layer_results"] if r["status"] == "layer_error"]
     summary = {"eval": name, "layers": len(ctx["layer_results"]), "layer_errors": len(errors),
+               "budget_capped": ctx["budget"]["budget_capped"],
+               "cost_total_usd": ctx["budget"]["cost_total_usd"],
+               "cost_unknown": ctx["budget"]["cost_unknown"],
                "records": len(record_paths), "reports": ctx["report_steps"],
                "tracking": ctx["tracking"], "finished_at": ctx["finished_at"]}
     print(json.dumps(summary, ensure_ascii=False))
