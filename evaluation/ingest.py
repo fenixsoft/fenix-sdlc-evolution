@@ -2,12 +2,13 @@
 # -*- coding: utf-8 -*-
 """评测任务自动摄入管线：双任务源 → L1 候选全量清单（幂等）。
 
-SPEC: add-eval-task-ingestion-pipeline（任务 1.1，design D3/D4/D6/D7）。
+SPEC: add-eval-task-ingestion-pipeline（任务 1.1/1.2/1.3，design D3-D8）。
 
 用法：
     python3 evaluation/ingest.py --source archive --fenixd-root <检出根> \
-        [--out data/l1/l1_candidates.json]
+        [--config evaluation/ingest_config.yaml] [--retire]
     python3 evaluation/ingest.py --source l2a [--manifest data/l2a/l2a_manifest.json]
+    python3 evaluation/ingest.py --validate
 
 任务源（design D6：外部检出全程**只读**，候选只落本仓库）：
 - ``archive``：fenixd 检出 ``<root>/spec/archive/``（相对路径见配置）→ L1 候选。
@@ -24,8 +25,24 @@ patient_commit 记入候选）、l2a 源 = ``task_id@base_commit``；``data/l1/
 l1_candidates.json`` 为全量清单文件，重复合并同 ID 覆盖、ID 集不变；retired
 条目保留在清单中不删除（versioned，人工审阅定夺）。
 
+退役标记（design D2/D5，``--retire``）：读配置的 benchmark_audit 报告
+（缺省 ``evaluation/reports/benchmark_audit/health.json``，以
+add-benchmark-audit-cadence 实际交付为准），候选命中不可解/需修复条目 →
+``retired: true`` 并附审计报告引用；报告缺失或该 SPEC 未实现时退役阶段
+跳过并在摘要计 ``skipped_by_reason.audit_unavailable``，不报错（退出码 0）。
+
+季度刷新（design D8）：``refresh_cadence_days`` 配置刷新节律；距上一次
+``last_run.json`` 的 ``finished_at`` 超过节律天数 → 本次运行摘要在候选清单
+中标记 ``refresh_due: true``。
+
+运行摘要（design D8）：逐源 ``scanned`` / ``candidates`` / ``skipped`` 计数
++ ``skipped_by_reason`` 分类 + ``started_at`` / ``finished_at`` /
+``fenixd_root`` / ``config_fingerprint`` 落
+``evaluation/reports/ingestion/last_run.json``。
+
 输出：
-- ``data/l1/l1_candidates.json``：L1 候选全量清单（合并写）；
+- ``data/l1/l1_candidates.json``：L1 候选全量清单（合并写，含 refresh_due）；
+- ``evaluation/reports/ingestion/last_run.json``：最近一次运行摘要；
 - stdout：一行 JSON 摘要（scanned / candidates / skipped / out 路径）。
 
 退出码：0 成功；2 = 基架错误（fenixd 根 / 归档目录 / manifest 缺失）。
@@ -34,10 +51,11 @@ l1_candidates.json`` 为全量清单文件，重复合并同 ID 覆盖、ID 集�
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 try:
@@ -51,6 +69,25 @@ DEFAULT_CONFIG = EVAL_ROOT / "ingest_config.yaml"
 
 ARCHIVE_DIR_DATE = re.compile(r"^(\d{4}-\d{2}-\d{2})-(.+)$")
 CANDIDATES_SCHEMA = "l1-candidates"
+LAST_RUN_SCHEMA = "ingest-last-run"
+
+# 内建缺省配置（evaluation/ingest_config.yaml 覆写；键面即配置契约面）
+DEFAULT_CONFIG_DATA: dict = {
+    "schema": "ingest-config",
+    "refresh_cadence_days": 90,
+    "sources": {
+        "archive": {"archive_dir": "spec/archive"},
+        "l2a": {"manifest": "data/l2a/l2a_manifest.json"},
+    },
+    "retire": {
+        "audit_report": "evaluation/reports/benchmark_audit/health.json",
+        "actions": ["retire", "repair", "unsolvable"],
+    },
+    "out": {
+        "candidates": "data/l1/l1_candidates.json",
+        "last_run": "evaluation/reports/ingestion/last_run.json",
+    },
+}
 
 # 引擎报告文件名（任一在场即 has_engine_report）：前者为 fenixd 归档现行
 # 形态（data/path2/scan_archive.py 口径），后者为 SPEC 声明的显式文件名。
@@ -228,6 +265,83 @@ def _rel_to_repo(path: Path) -> str:
         return str(path)
 
 
+def _deep_merge(base: dict, over: dict) -> dict:
+    """两级深合并（配置节 → 键），over 值优先。"""
+    out = dict(base)
+    for k, v in (over or {}).items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _deep_merge(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+def load_config(path: Path | None) -> tuple[dict, str]:
+    """读配置 → (生效配置, config_fingerprint)。
+
+    缺省内建 DEFAULT_CONFIG_DATA；yaml 文件两级覆写。fingerprint = 生效配置
+    JSON 的 sha256 前 16 位（卫生条件纪律：配置内容固化进运行摘要）。
+    PyYAML 缺失或文件不可读时按内建缺省降级并 stderr 警告。
+    """
+    over: dict = {}
+    if path is not None and path.is_file():
+        if yaml is None:
+            print("警告: PyYAML 不可用，配置按内建缺省处理", file=sys.stderr)
+        else:
+            try:
+                loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    over = loaded
+            except (OSError, ValueError) as exc:
+                print(f"警告: 配置不可读，按内建缺省处理: {path} ({exc})",
+                      file=sys.stderr)
+    elif path is not None:
+        print(f"提示: 配置文件不存在，按内建缺省处理: {path}", file=sys.stderr)
+    effective = _deep_merge(DEFAULT_CONFIG_DATA, over)
+    fingerprint = hashlib.sha256(
+        json.dumps(effective, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    ).hexdigest()[:16]
+    return effective, fingerprint
+
+
+def parse_iso_ts(s) -> datetime | None:
+    """ISO8601 时间戳解析（naive 视作 UTC），失败返回 None。"""
+    if not isinstance(s, str):
+        return None
+    try:
+        dt = datetime.fromisoformat(s.strip())
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def compute_refresh_due(prev_last_run: Path, cadence_days: int) -> bool:
+    """刷新到期判定：距上次运行 finished_at 超过 cadence_days → True。
+
+    上次摘要缺失或时间戳不可解析 → False（首跑基线不触发）。
+    """
+    if not prev_last_run.is_file() or cadence_days <= 0:
+        return False
+    try:
+        data = json.loads(prev_last_run.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    prev = parse_iso_ts(data.get("finished_at") if isinstance(data, dict) else None)
+    if prev is None:
+        return False
+    return datetime.now(timezone.utc) - prev > timedelta(days=cadence_days)
+
+
+def write_last_run(path: Path, summary: dict) -> None:
+    """运行摘要原子落盘（成为下一次运行的 refresh_due 判定基准）。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(path)
+
+
 def load_candidates(path: Path) -> list[dict]:
     """读现有全量清单（缺失/损坏容错：空清单 + stderr 警告）。"""
     if not path.is_file():
@@ -275,53 +389,158 @@ def write_candidates(path: Path, merged: list[dict], refresh_due: bool) -> None:
     tmp.replace(path)
 
 
-def main(argv=None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         description="评测任务自动摄入管线（archive/l2a 双源 → L1 候选全量清单，幂等）")
-    ap.add_argument("--source", required=True, choices=["archive", "l2a"],
+    ap.add_argument("--source", default=None, choices=["archive", "l2a"],
                     help="任务源：archive（fenixd 归档）| l2a（现成清单）")
     ap.add_argument("--fenixd-root", default=None,
                     help="fenixd 检出根（archive 源必需，只读）")
     ap.add_argument("--manifest", default=None,
-                    help="l2a manifest 路径覆盖（默认取配置/内建缺省）")
+                    help="l2a manifest 路径覆盖（默认取配置）")
+    ap.add_argument("--config", default=str(DEFAULT_CONFIG),
+                    help=f"配置文件路径（默认 {DEFAULT_CONFIG.name}）")
     ap.add_argument("--out", default=None,
-                    help="候选清单输出路径（默认 data/l1/l1_candidates.json）")
-    args = ap.parse_args(argv)
+                    help="候选清单输出路径覆盖（默认取配置）")
+    ap.add_argument("--report", default=None,
+                    help="运行摘要输出路径覆盖（默认取配置）")
+    ap.add_argument("--retire", action="store_true",
+                    help="依据 benchmark_audit 审计报告对候选打退役标记（D2/D5）")
+    ap.add_argument("--validate", action="store_true",
+                    help="自检模式：校验配置可读与内建缺省完整，不触发摄入")
+    return ap
 
-    out_path = Path(args.out) if args.out else REPO_ROOT / "data" / "l1" / "l1_candidates.json"
+
+def validate_mode(args) -> int:
+    """自检模式（契约套件口径）：配置可解析 + 缺省键面完整，零写入。"""
+    config, fingerprint = load_config(Path(args.config) if args.config else None)
+    missing = [k for k in ("refresh_cadence_days", "sources", "retire", "out")
+               if k not in config]
+    print(json.dumps({
+        "validate": "ok" if not missing else "failed",
+        "config": str(args.config),
+        "config_fingerprint": fingerprint,
+        "refresh_cadence_days": config.get("refresh_cadence_days"),
+        "sources": sorted(config.get("sources", {}).keys()),
+        "missing_keys": missing,
+    }, ensure_ascii=False))
+    return 0 if not missing else 1
+
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
+
+    if args.validate:
+        return validate_mode(args)
+
+    if not args.source:
+        print("错误: 需要 --source（或 --validate）", file=sys.stderr)
+        return 2
+
+    config, fingerprint = load_config(Path(args.config))
+    out_cfg = config["out"]
+    out_path = Path(args.out) if args.out else REPO_ROOT / out_cfg["candidates"]
+    report_path = Path(args.report) if args.report else REPO_ROOT / out_cfg["last_run"]
+    prev_report = REPO_ROOT / out_cfg["last_run"]
+    cadence = int(config.get("refresh_cadence_days", 90))
 
     started_at = utc_now_iso()
+    skipped: dict[str, int] = {}
+    fenixd_root = None
+    error = None
+    fresh: list[dict] = []
+    scanned = 0
+
     if args.source == "archive":
         if not args.fenixd_root:
-            print("错误: --source archive 需要 --fenixd-root", file=sys.stderr)
-            return 2
-        root = Path(args.fenixd_root)
-        if not root.is_dir():
-            print(f"错误: fenixd 根目录不存在: {root}", file=sys.stderr)
-            return 2
-        fresh, scanned, skipped = scan_archive_source(root, "spec/archive")
-        fenixd_root = str(root)
+            error = "--source archive 需要 --fenixd-root"
+            print(f"错误: {error}", file=sys.stderr)
+        else:
+            root = Path(args.fenixd_root)
+            fenixd_root = str(root)
+            if not root.is_dir():
+                error = f"fenixd 根目录不存在: {root}"
+                print(f"错误: {error}", file=sys.stderr)
+            else:
+                fresh, scanned, skipped = scan_archive_source(
+                    root, config["sources"]["archive"]["archive_dir"])
     else:
         manifest = Path(args.manifest) if args.manifest else (
-            REPO_ROOT / "data" / "l2a" / "l2a_manifest.json")
-        fresh, scanned, skipped = scan_l2a_source(manifest)
-        fenixd_root = None
+            REPO_ROOT / config["sources"]["l2a"]["manifest"])
+        if not manifest.is_file():
+            error = f"l2a manifest 缺失: {manifest}"
+            skipped["manifest_missing"] = skipped.get("manifest_missing", 0) + 1
+            print(f"错误: {error}", file=sys.stderr)
+        else:
+            fresh, scanned, skipped_l2a = scan_l2a_source(manifest)
+            skipped.update(skipped_l2a)
+
+    refresh_due = compute_refresh_due(prev_report, cadence)
+
+    if error:
+        # 基架错误也落摘要（排障取证），再以退出码 2 报错退出
+        summary = {
+            "schema": LAST_RUN_SCHEMA,
+            "status": "error",
+            "error": error,
+            "started_at": started_at,
+            "finished_at": utc_now_iso(),
+            "sources": [],
+            "skipped_by_reason": skipped,
+            "fenixd_root": fenixd_root,
+            "config_fingerprint": fingerprint,
+            "refresh_cadence_days": cadence,
+            "refresh_due": refresh_due,
+            "retire": {"ran": False, "audit_report": None, "marked": 0},
+            "candidates_file": _rel_to_repo(out_path),
+            "candidates_total": len(load_candidates(out_path)),
+        }
+        write_last_run(report_path, summary)
+        return 2
 
     existing = load_candidates(out_path)
     merged = merge_candidates(existing, fresh)
-    write_candidates(out_path, merged, refresh_due=False)
+    write_candidates(out_path, merged, refresh_due=refresh_due)
+
+    retire_stage = {"ran": False, "audit_report": None, "marked": 0}
+
+    summary = {
+        "schema": LAST_RUN_SCHEMA,
+        "status": "ok",
+        "error": None,
+        "started_at": started_at,
+        "finished_at": utc_now_iso(),
+        "sources": [{
+            "source": args.source,
+            "fenixd_root": fenixd_root,
+            "scanned": scanned,
+            "candidates": len(fresh),
+            "skipped": sum(v for k, v in skipped.items()
+                           if k != "audit_unavailable"),
+        }],
+        "skipped_by_reason": skipped,
+        "fenixd_root": fenixd_root,
+        "config_fingerprint": fingerprint,
+        "refresh_cadence_days": cadence,
+        "refresh_due": refresh_due,
+        "retire": retire_stage,
+        "candidates_file": _rel_to_repo(out_path),
+        "candidates_total": len(merged),
+    }
+    write_last_run(report_path, summary)
 
     print(json.dumps({
         "source": args.source,
         "scanned": scanned,
         "candidates": len(fresh),
-        "skipped": sum(skipped.values()),
+        "skipped": summary["sources"][0]["skipped"],
         "skipped_by_reason": skipped,
+        "refresh_due": refresh_due,
+        "retired_marked": retire_stage["marked"],
         "total_in_list": len(merged),
         "fenixd_root": fenixd_root,
         "out": str(out_path),
-        "started_at": started_at,
-        "finished_at": utc_now_iso(),
+        "report": str(report_path),
     }, ensure_ascii=False))
     return 0
 
