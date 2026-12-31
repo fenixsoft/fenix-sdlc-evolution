@@ -1,8 +1,8 @@
 # 消融实验协议（fenixd 机制级自证）
 
-> 状态：**v2.2**（2026-12-31，§4.1 新增 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
+> 状态：**v2.3**（2026-12-31，§4.2 新增 L2 路 A 派生任务包；v2.2 同日新增 §4.1 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
 > 目录/命令/字段名以 `evaluation/` 实现为准。v2.1 修订动机见 §0.1（尺子零灵敏度缺陷）与 §1.1（基点错位）。
-> 冒烟证据：`evaluation/smoke_report.md`（12-04，v2 尺子）· `evaluation/runs/batch_resmoke_v21/`（12-14，v2.1 尺子重冒烟）· `evaluation/reports/fault_gym_smoke/`（12-31，L3 扰动冒烟）。
+> 冒烟证据：`evaluation/smoke_report.md`（12-04，v2 尺子）· `evaluation/runs/batch_resmoke_v21/`（12-14，v2.1 尺子重冒烟）· `evaluation/reports/fault_gym_smoke/`（12-31，L3 扰动冒烟）· `evaluation/reports/l2a_derivation/`（12-31，L2 路 A 派生）。
 
 ## 0. 尺子原则（最关键约束）
 
@@ -135,6 +135,22 @@ python3 evaluation/faults/run_fault_batch.py --list-faults   # 四层十七类�
 API omission 属静默篡改面、不计分母，D3 口径的直接实证）。已知局限：冒烟
 subject 为确定性替身而非真实 fenix 运行；完整扰动矩阵与真实网关接入需预算
 决策，属后续批次。
+
+### 4.2 L2 路 A 派生任务包（v2.3 新增）
+
+L2 路 A 的标尺材料是自动派生的特性任务包（`data/l2a/tasks/` 下 20 个）。派生器 `evaluation/l2_derive.py` 对带测试的开源仓库执行克隆钉扎、基线测试、单测反向依赖切片与跨 commit 特性识别，把候选段装配成任务包；每包含实现无关的 `task.md`（附 base/reference 提交锚点与运行说明）、`hidden_tests.py` 与 `p2p_tests.py`。两份测试均自上游仓库原样抽取，源码不入库：克隆留在 gitignored 的 `evaluation/sandboxes/l2/_repos/`，仓库只留任务包内的测试与描述。
+
+三端验证由 `evaluation/l2_validate.py` 执行，任一端不成立该任务即 invalid、不入 manifest：
+
+| 验证端 | 判定口径 |
+| --- | --- |
+| reference F2P | hidden 测试在 reference 提交上全部通过 |
+| base fail | hidden 测试在 base 提交上至少一个失败 |
+| P2P | 同模块兄弟测试在 base 与 reference 两端全部通过 |
+
+有效任务集登记在 `data/l2a/l2a_manifest.json`（`valid_count` 与每任务的族标签），来源仓库、分布与已知局限见 `evaluation/reports/l2a_derivation/l2a_derivation_report.md`。src-layout 仓验证时需 `--src-subdir src` 注入历史工作树优先路径，否则历史提交上的测试会误用已安装的新版包。
+
+人工抽检口径（与 §8 路 B 卡复核同属人工步骤）：机器验证只证明任务自洽，证明不了描述可读与行为可理解。抽检只看描述自洽：`task.md` 的目标行为描述与 hidden 测试断言一致、运行说明可照做、锚点提交真实存在，每任务约 2 分钟，无需实跑派生与验证链（三端验证已自动化兜底）。
 
 ## 5. 统计与预注册判定规则
 
