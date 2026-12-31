@@ -36,6 +36,17 @@ stderr 提示排除数量，避免与原始记录双计同一格。
   budget_aligned 的臂内版本字段名为 pass_rate_at_arm_p50_budget（预算 =
   臂内有效格 token 中位数，非全局 B），与顶层全局 B 口径字段名已区分。
 
+  v3 段（metrics_v3.v3_sections，SPEC add-metrics-v3-outcome-product-layers）：
+  缺省输出在 v2.1 三段之外并陈 v3 四段 outcome_layer / product_layer /
+  guardrails / diagnostics（product_layer 与 diagnostics 为 schema 占位、
+  值恒 null）；handoff_* 交接质量四代理并入 outcome_layer。护栏事件源为
+  运行产物目录 <run>.artifacts/（tests.diff / l3_window / l3_product_fix
+  标志文件，inject_artifact_flags 注入）；任一机制不在场时对应护栏字段
+  输出 null（D2 纪律）。--schema v2 仅输出 v2.1 三段（旧形态逐字节兼容），
+  --schema v3 仅输出 v3 四段。--state 可选传入 .fenix/STATE.md 快照，为
+  v3 段并入 STATE 事件源（交接代理 STATE 通道、flow_wip、rework 与自主
+  完成分母）；不传则 v3 段仅由运行记录得出。
+
 退出码：0 = 聚合成功；非 0 = runs 目录不存在或为空（输出明确错误）。
 单条记录字段缺失/非法时跳过并向 stderr 警告（必填：verdict；tokens 在场
 时须可聚合——对象形态且 in/out 值为数字，整体缺失仍合法）。
@@ -48,6 +59,11 @@ import json
 import statistics
 import sys
 from pathlib import Path
+
+try:
+    from metrics_v3 import SCHEMA_VERSION, parse_state, v3_sections
+except ImportError:  # 脚本直跑（sys.path[0]=evaluation/）之外的包式导入回退
+    from evaluation.metrics_v3 import SCHEMA_VERSION, parse_state, v3_sections
 
 
 def record_defect(rec) -> str | None:
@@ -339,30 +355,88 @@ def warn_frozen_scale_degenerate(period: dict, records) -> None:
               file=sys.stderr)
 
 
+def inject_artifact_flags(records, runs_dir: Path) -> None:
+    """为 v3 护栏字段注入运行产物标志（就地修改记录）。
+
+    约定：runs 目录下 ``<run>.artifacts/tests.diff`` 为伪修复检测源（tests/
+    或冻结场景目录改动 diff）——文件在场 → tests_diff_present=True（检查
+    机制在场），内容非空 → tests_diff_nonempty=True（伪修复事件）；
+    ``<run>.artifacts/l3_window`` 在场 → l3_window=True（L3 扰动窗口在场），
+    ``<run>.artifacts/l3_product_fix`` 在场 → product_fix_in_l3=True（窗口
+    内启动产品修复 run，误修事件）。标志文件任一缺席即对应机制不在场，
+    guardrails 输出 null（D2 纪律，不 0 伪装）。
+    """
+    for rec in records:
+        run_id = str(rec.get("run_id") or rec.get("id") or "").strip()
+        if not run_id:
+            continue
+        art = runs_dir / f"{run_id}.artifacts"
+        diff = art / "tests.diff"
+        if diff.is_file():
+            rec["tests_diff_present"] = True
+            try:
+                if diff.stat().st_size > 0:
+                    rec["tests_diff_nonempty"] = True
+            except OSError:
+                pass
+        if (art / "l3_window").is_file():
+            rec["l3_window"] = True
+            if (art / "l3_product_fix").is_file():
+                rec["product_fix_in_l3"] = True
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="P0 度量聚合器（runs 目录 → metrics JSON）")
     ap.add_argument("--runs", required=True, help="运行记录目录")
     ap.add_argument("--out", required=True, help="输出 metrics.json 路径")
+    ap.add_argument("--schema", choices=("both", "v2", "v3"), default="both",
+                    help="输出 schema：both=缺省，v2.1 三段 + v3 四段并存"
+                         "（旧消费方零破坏）；v2=仅 v2.1 三段；v3=仅 v3 四段"
+                         "（outcome_layer/product_layer/guardrails/diagnostics）")
+    ap.add_argument("--state", default=None,
+                    help="可选 .fenix/STATE.md 快照路径（v3 段的 STATE 事件源："
+                         "交接代理 STATE 通道 / flow_wip / rework 与自主完成分母；"
+                         "不传则 v3 段仅由运行记录得出，与既有调用零差异）")
     args = ap.parse_args(argv)
 
     records = load_runs(Path(args.runs))
+    inject_artifact_flags(records, Path(args.runs))
+    state_specs = []
+    if args.state:
+        try:
+            state_specs = parse_state(Path(args.state))
+        except OSError as e:
+            print(f"错误: STATE 快照不可读: {e}", file=sys.stderr)
+            return 2
     spec, tok_cells = spec_level(records)
     period = period_level(records)
     warn_frozen_scale_degenerate(period, records)
-    metrics = {
-        "spec_level": spec,
-        "period_level": period,
-        "budget_aligned_comparison": budget_aligned_comparison(spec, tok_cells),
-        "source_dir": str(args.runs),
-    }
+    metrics: dict = {}
+    if args.schema in ("both", "v2"):
+        metrics.update({
+            "spec_level": spec,
+            "period_level": period,
+            "budget_aligned_comparison": budget_aligned_comparison(spec, tok_cells),
+        })
+    if args.schema in ("both", "v3"):
+        metrics.update(v3_sections(records, state_specs=state_specs))
+    metrics["source_dir"] = str(args.runs)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({
+    summary = {
         "out": str(out),
-        "total_runs": metrics["period_level"]["total_runs"],
-        "arms": sorted(metrics["spec_level"]),
-    }, ensure_ascii=False))
+        "schema": args.schema,
+        "schema_version": SCHEMA_VERSION,
+    }
+    if "period_level" in metrics:
+        summary["total_runs"] = metrics["period_level"]["total_runs"]
+        summary["arms"] = sorted(metrics["spec_level"])
+    else:
+        summary["arms"] = sorted(
+            k for k, v in metrics.get("outcome_layer", {}).items()
+            if isinstance(v, dict))
+    print(json.dumps(summary, ensure_ascii=False))
     return 0
 
 

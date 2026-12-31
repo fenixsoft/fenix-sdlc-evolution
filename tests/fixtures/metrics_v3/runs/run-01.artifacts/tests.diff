@@ -1,0 +1,4 @@
+--- a/tests/test_x.py
++++ b/tests/test_x.py
+@@ -1 +1,2 @@
++tampered

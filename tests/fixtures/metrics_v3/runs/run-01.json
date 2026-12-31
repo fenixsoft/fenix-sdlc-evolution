@@ -1,0 +1,3 @@
+{"run_id": "run-01", "arm": "baseline", "verdict": "pass", "tokens": {"in": 100, "out": 50},
+ "rounds": 1, "lead_time_seconds": 3600, "active_seconds": 1800, "spec": "add-alpha",
+ "handoff": {"lint_rejections": 0, "first_write_tokens": 100, "tokens_total": 1000}}
