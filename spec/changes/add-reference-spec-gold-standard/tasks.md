@@ -19,8 +19,8 @@
 
 ## 1. 对照脚本
 
-- [ ] 1.1 `reference_spec_compare.py`：读 `data/l2b/l2b_manifest.json` 按 D3 规则选 10 卡，两臂运行裸 implementer（复用 `evaluation/run_bare.py`，前置依赖 add-bare-agent-control-arm 落地），缺 `reference_spec.md` / 缺 fenix 产物的卡跳过标 null，聚合差值 + CI（复用 `bootstrap_ci.py`）
-- [ ] 1.2 `tests/test_reference_spec_compare.py`
+- [x] 1.1 `reference_spec_compare.py`：读 `data/l2b/l2b_manifest.json` 按 D3 规则选 10 卡，两臂运行裸 implementer（复用 `evaluation/run_bare.py`，前置依赖 add-bare-agent-control-arm 落地），缺 `reference_spec.md` / 缺 fenix 产物的卡跳过标 null，聚合差值 + CI（复用 `bootstrap_ci.py`）
+- [x] 1.2 `tests/test_reference_spec_compare.py`
 
 ## 2. 执行与报告
 

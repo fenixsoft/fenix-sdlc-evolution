@@ -93,6 +93,14 @@ class ScaffoldError(Exception):
     """基架错误（退出码 1）：manifest / 参数 / 输出目录不可用，非卡级失败。"""
 
 
+def repo_rel(path: Path) -> str:
+    """仓库相对路径（报告与 metrics 是入库持久物，不携带运行环境绝对路径）。"""
+    try:
+        return str(path.resolve().relative_to(REPO_ROOT))
+    except ValueError:
+        return str(path)
+
+
 # ---------------------------------------------------------------------------
 # 选卡（design D3）
 # ---------------------------------------------------------------------------
@@ -159,24 +167,28 @@ def select_cards(manifest: dict, limit: int) -> tuple:
 
 
 def fenix_spec_status(fenix_specs_root: Path, card_id: str) -> tuple:
-    """fenix 产出 SPEC 四件套是否齐备；返回 (bool, 缺件说明|None)。"""
+    """fenix 产出 SPEC 四件套是否齐备；返回 (bool, 缺件说明|None, 种类|None)。"""
     spec_dir = fenix_specs_root / card_id
     missing = [f for f in FENIX_SPEC_FILES if not (spec_dir / f).is_file()]
     if not (spec_dir / "specs").is_dir():
         missing.append("specs/")
     if missing:
-        return False, f"缺 fenix 产出 SPEC 产物: {spec_dir}（缺 {' , '.join(missing)}）"
-    return True, None
+        return False, f"缺 fenix 产出 SPEC 产物: {repo_rel(spec_dir)}（缺 {' , '.join(missing)}）", \
+            "missing_fenix_artifacts"
+    return True, None, None
 
 
 def eligibility(card: dict, fenix_specs_root: Path) -> tuple:
-    """D2：缺 reference_spec.md 或缺 fenix 产物的卡不可入实验。"""
+    """D2：缺 reference_spec.md 或缺 fenix 产物的卡不可入实验。
+
+    返回 (ok, 原因说明, 机器可读种类)。
+    """
     if not (card["dir"] / "reference_spec.md").is_file():
-        return False, "缺 reference_spec.md（金标对照规格）"
-    ok, why = fenix_spec_status(fenix_specs_root, card["id"])
+        return False, "缺 reference_spec.md（金标对照规格）", "missing_reference_spec"
+    ok, why, _kind = fenix_spec_status(fenix_specs_root, card["id"])
     if not ok:
-        return False, why
-    return True, None
+        return False, why, "missing_fenix_artifacts"
+    return True, None, None
 
 
 # ---------------------------------------------------------------------------
@@ -285,9 +297,10 @@ def run_arm(opts, card: dict, arm: str, work_root: Path,
     record = {"arm": arm, "status": "error", "pass": None,
               "tokens": None, "tokens_total": None, "reason": ""}
     if arm == "fenix":
-        ok, why = fenix_spec_status(fenix_specs_root, card["id"])
+        ok, why, _ = fenix_spec_status(fenix_specs_root, card["id"])
         if not ok:  # 选卡阶段已拦，防御性兜底
             record["status"], record["reason"] = "skipped", why
+            record["kind"] = "missing_fenix_artifacts"
             return record
     if opts.runner_cmd == DEFAULT_RUNNER_CMD and not (
             REPO_ROOT / "evaluation" / "run_bare.py").is_file():
@@ -296,6 +309,7 @@ def run_arm(opts, card: dict, arm: str, work_root: Path,
             "runner_unavailable: evaluation/run_bare.py 不在本树"
             "（依赖 SPEC add-bare-agent-control-arm 未合入）"
         )
+        record["kind"] = "runner_unavailable"
         return record
     ws, arm_input, out_json = prepare_workspace(card, arm, work_root, fenix_specs_root)
     record["workspace"] = str(ws)
@@ -304,6 +318,7 @@ def run_arm(opts, card: dict, arm: str, work_root: Path,
     record["tokens"] = dispatched["tokens"]
     if dispatched["status"] != "dispatched":
         record["status"], record["reason"] = "error", dispatched["reason"]
+        record["kind"] = "dispatch_error"
         return record
     # 判定尺在派发之后注入（同 l2b_validate 盲解时序）：裸 agent 工作期间
     # 不可见隐藏测试，判定器注入后脱离 agent 直跑判定。
@@ -353,7 +368,10 @@ def deficit_ci(pairs: list, label: str) -> dict:
 
 def compare_batch(opts) -> dict:
     """整批：选卡 → 逐卡两臂 → 差值 → 聚合 CI。返回 metrics dict。"""
-    manifest = load_manifest(Path(opts.manifest))
+    manifest_path = Path(opts.manifest)
+    if not manifest_path.is_absolute():
+        manifest_path = (Path.cwd() / manifest_path).resolve()
+    manifest = load_manifest(manifest_path)
     selected, invalid = select_cards(manifest, opts.limit)
     fenix_specs_root = Path(opts.fenix_specs_root)
     if not fenix_specs_root.is_absolute():
@@ -365,19 +383,22 @@ def compare_batch(opts) -> dict:
 
     per_card, pairs_pass, pairs_tokens = [], [], []
     for card in selected:
-        ok, why = eligibility(card, fenix_specs_root)
+        ok, why, kind = eligibility(card, fenix_specs_root)
         record = {
             "card": card["id"], "title": card["title"],
             "family": card["family"], "tier": card["tier"],
-            "skipped": True, "skip_reason": None,
+            "skipped": True, "skip_reason": None, "skip_kinds": [],
             "arms": {"fenix": {"arm": "fenix", "status": "skipped", "pass": None,
-                               "tokens": None, "tokens_total": None, "reason": ""},
+                               "tokens": None, "tokens_total": None,
+                               "reason": "", "kind": None},
                      "reference": {"arm": "reference", "status": "skipped", "pass": None,
-                                   "tokens": None, "tokens_total": None, "reason": ""}},
+                                   "tokens": None, "tokens_total": None,
+                                   "reason": "", "kind": None}},
             "gap": None,
         }
         if not ok:
             record["skip_reason"] = why  # D2：缺参考 / 缺 fenix 产物
+            record["skip_kinds"] = [kind]
             per_card.append(record)
             continue
         for arm in ARMS:
@@ -396,6 +417,9 @@ def compare_batch(opts) -> dict:
             record["skip_reason"] = "; ".join(
                 f"{a} 臂未成跑（{record['arms'][a]['status']}）: "
                 f"{record['arms'][a]['reason']}" for a in skip_arms)
+            record["skip_kinds"] = sorted(
+                {record["arms"][a].get("kind") or record["arms"][a]["status"]
+                 for a in skip_arms})
         per_card.append(record)
 
     n_run = sum(1 for r in per_card if not r["skipped"])
@@ -403,9 +427,11 @@ def compare_batch(opts) -> dict:
         "schema": "reference-spec-gold/1",
         "generated_by": "evaluation/reference_spec_compare.py",
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "manifest": str(opts.manifest),
-        "fenix_specs_root": str(opts.fenix_specs_root),
-        "out_dir": str(opts.out_dir),
+        "manifest": repo_rel(manifest_path),
+        "fenix_specs_root": repo_rel(fenix_specs_root),
+        "out_dir": repo_rel(Path(opts.out_dir)
+                            if Path(opts.out_dir).is_absolute()
+                            else (Path.cwd() / opts.out_dir).resolve()),
         "limit": opts.limit,
         "timeout_per_arm_s": opts.timeout,
         "runner_cmd": opts.runner_cmd,
@@ -437,31 +463,46 @@ def compare_batch(opts) -> dict:
     return metrics
 
 
+SKIP_KIND_LABELS = {
+    "missing_reference_spec": "缺 reference_spec.md（金标对照规格）",
+    "missing_fenix_artifacts": "缺 fenix 产出 SPEC 产物",
+    "runner_unavailable": "runner 缺席（run_bare.py 不在本树）",
+    "dispatch_error": "runner 派发失败",
+}
+
+
 def _notes_of(metrics: dict) -> list:
     """诚实声明：n=0 / 功效缺口时写明原因与重跑指引（design Risks 条款）。"""
     notes = []
     c = metrics["counts"]
-    if c["run"] == 0:
-        reasons = sorted({r["skip_reason"] for r in metrics["per_card"] if r["skip_reason"]})
+    if c["run"] == 0 or c["run"] < c["selected"]:
+        # 按机器可读 skip_kinds 归类计数（同类原因逐卡重复，不逐卡罗列）
+        kinds: dict = {}
+        for r in metrics["per_card"]:
+            for k in r.get("skip_kinds") or []:
+                kinds[k] = kinds.get(k, 0) + 1
+        summary = "；".join(
+            f"{SKIP_KIND_LABELS.get(k, k)}（{v} 卡）" for k, v in sorted(kinds.items()))
         notes.append(
-            f"本批实际成跑 0 卡（selected={c['selected']}, skipped={c['skipped']}），"
-            "差值与 CI 均为 null；原因：" + "；".join(reasons)
+            f"实际成跑 {c['run']} 卡（selected={c['selected']}, skipped={c['skipped']}），"
+            "未成跑卡的差值为 null；原因归类：" + summary
         )
-        if any("runner_unavailable" in (r or "") for r in reasons):
+        if kinds.get("runner_unavailable"):
             notes.append(
                 "runner 缺席：依赖 SPEC add-bare-agent-control-arm 的"
                 " evaluation/run_bare.py 未合入本树；待其合入后重跑本脚本即可补齐"
                 "（模板契约见 --runner-cmd）。"
             )
-        if any("缺 fenix 产出 SPEC 产物" in (r or "") for r in reasons):
+        if kinds.get("missing_fenix_artifacts"):
             notes.append(
                 "fenix 臂前置产物缺席：各卡经 fenix 完整循环产出的 SPEC 四件套"
                 "尚未产出（--fenix-specs-root）；属评测集波次前置产物，不另计本实验预算。"
             )
-        notes.append(
-            "功效声明：目标 n=10，实际 n=0——本批结果不能支撑任何赤字结论，"
-            "仅验证实验基架与 null 口径。"
-        )
+        if c["run"] == 0:
+            notes.append(
+                "功效声明：目标 n=10，实际 n=0——本批结果不能支撑任何赤字结论，"
+                "仅验证实验基架与 null 口径。"
+            )
     return notes
 
 
