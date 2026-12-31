@@ -397,8 +397,8 @@
 
 ## 5. lib 族
 
-- [ ] 5.1 起草 lib-01..05 同上
-- [ ] 5.2 validate 全绿
+- [x] 5.1 起草 lib-01..05 同上
+- [x] 5.2 validate 全绿
 
 ## 6. migration 族
 
