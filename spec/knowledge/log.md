@@ -47,3 +47,4 @@
 ## [2026-12-31 19:59 UTC+8] distill | add-eval-task-ingestion-pipeline（第 1 轮，自动提交落库）
 ## [2026-12-31 20:11 UTC+8] distill | add-canary-release-gate（第 1 轮，自动提交落库）
 ## [2026-12-31 20:18 UTC+8] distill | add-benchmark-audit-cadence（第 1 轮，自动提交落库）
+## [2026-12-31 20:26 UTC+8] distill | add-eval-tracking-store（第 1 轮，自动提交落库）

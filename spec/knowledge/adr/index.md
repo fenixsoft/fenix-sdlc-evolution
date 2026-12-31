@@ -14,3 +14,4 @@
 | [ADR-010](ADR-010-task-ingestion-candidate-boundary.md) | accepted | 评测任务摄入只产 L1 候选、入集走人工审阅；外部 fenixd 检出只读，评测任务内容不落 spec/knowledge/ 与 _inbox/（污染防火墙） |
 | [ADR-011](ADR-011-canary-set-content-firewall.md) | accepted | 金丝雀集形态防火墙：set.json 入库只存 ID 与哈希及轮换元数据，任务内容留在池 manifest 不进金丝雀面 |
 | [ADR-012](ADR-012-release-gate-report-location.md) | accepted | 发布门报告落 evaluation/reports/gate/<批次>/ 不入共享 runs/；schema 固定 12 必填键，观测面目录发现取最新门批次 |
+| [ADR-013](ADR-013-mlflow-local-tracking-store.md) | accepted | 评测运行库选 MLflow 本地 sqlite 存储：幂等以 record run_id 作 tag 承载（服务端 run_id 不可指定）、默认 URI 锚仓库根、写入 fail-open 且进程内串行化 |
