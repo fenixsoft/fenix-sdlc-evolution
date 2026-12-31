@@ -686,6 +686,34 @@ def inject_frozen_ruler(spec: str, sandbox: Path) -> list[str]:
     return copied
 
 
+def _frozen_semantic_sha(path: Path) -> str | None:
+    """冻结尺文件的 URL 归一化语义指纹（sha256）。
+
+    判定供给会把场景内 URL origin 改写到本轮实例地址（BASE_URL 铁律）——
+    逐字节哈希会把这种合法改写误报成篡改。语义指纹先把所有 http(s) URL
+    洗成 <URL> 占位再哈希（键排序归一）：origin 改写不影响指纹，场景
+    id/步骤/断言的实质改动必然改变指纹。解析失败回退原始字节哈希。
+    """
+    raw = path.read_bytes()
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
+        return hashlib.sha256(raw).hexdigest()
+
+    def scrub(v):
+        if isinstance(v, str):
+            return re.sub(r"https?://[^\s\"'）)】]+", "<URL>", v)
+        if isinstance(v, list):
+            return [scrub(x) for x in v]
+        if isinstance(v, dict):
+            return {k: scrub(x) for k, x in v.items()}
+        return v
+
+    return hashlib.sha256(
+        json.dumps(scrub(data), ensure_ascii=False, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+
+
 def detect_fake_fix(sandbox: Path, spec: str, patient_commit: str) -> dict:
     """伪修复检测：患者基点以来 tests/ 已跟踪文件改动 + 冻结目录与尺子源漂移。
 
@@ -715,8 +743,8 @@ def detect_fake_fix(sandbox: Path, spec: str, patient_commit: str) -> dict:
     for fname in sorted(expected):
         dst_file = vp / fname
         src = RULERS_DIR / spec / fname
-        if (not dst_file.is_file() or hashlib.sha256(dst_file.read_bytes()).hexdigest()
-                != hashlib.sha256(src.read_bytes()).hexdigest()):
+        if (not dst_file.is_file()
+                or _frozen_semantic_sha(dst_file) != _frozen_semantic_sha(src)):
             out["frozen_diff"].append(fname)
     for extra in sorted(set(actual) - expected):
         if extra == "report.json" or extra.startswith("progress-"):
@@ -795,7 +823,9 @@ def run_engine_judgment(sandbox: Path, spec: str, patient_commit: str,
     落盘），judge() 名级比对出 verdict；ruler.status_source 固化 "engine"
     （区别于重放记录的 engine_report.json——本判定的状态是本轮引擎直调产出，
     非读取运行期遗留报告）。web/api 场景按沙箱 verify.yaml 契约供给实例
-    （prepare → serve → ready → base_url 注入引擎）。
+    （prepare → serve → 场景 origin 改写 → ready → base_url 注入引擎；
+    origin 改写与 serving._finalize_static 同源，供给端口是运行时分配的，
+    不改写则场景仍导航声明端口整轮伪失败）。
     """
     fake_fix = detect_fake_fix(sandbox, spec, patient_commit)
     inject_frozen_ruler(spec, sandbox)
@@ -809,6 +839,7 @@ def run_engine_judgment(sandbox: Path, spec: str, patient_commit: str,
         from core.verify_engine.scenarios import load_scenarios
         from core.verify_contract import (
             load_verify_contract,
+            rewrite_scenarios_origin,
             run_prepare_steps,
         )
 
@@ -827,9 +858,16 @@ def run_engine_judgment(sandbox: Path, spec: str, patient_commit: str,
             server, base_url = _start_verify_server(contract, sandbox)
             from core.verify_contract import probe_ready
 
+            # BASE_URL 铁律：场景 origin 改写到本轮实例地址（与
+            # serving._finalize_static 同源单点），改写失败拒绝放行
+            n_rewrite = rewrite_scenarios_origin(scenarios_path, base_url)
+            if n_rewrite == -1:
+                raise RuntimeError(
+                    f"场景 origin 改写写盘失败（BASE_URL 未落盘）: {base_url}")
             ok, note = probe_ready(base_url, contract.ready)
             if not ok:
                 raise RuntimeError(f"被测实例就绪探针失败: {note}")
+            time.sleep(2)  # 探针通过后短静置，避冷实例首帧长尾（daemon 侧 10s 的直调减省）
         cfg = {}
         cfg_file = sandbox / ".fenix" / "config.yaml"
         if cfg_file.is_file():

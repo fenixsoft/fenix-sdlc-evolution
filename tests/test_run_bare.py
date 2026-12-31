@@ -165,7 +165,9 @@ def _make_stub_fenixd(root_dir):
         "def load_verify_contract(project_root, logger=None):\n"
         "    return None\n"
         "def run_prepare_steps(contract, project_root, logger=None):\n"
-        "    return None\n",
+        "    return None\n"
+        "def rewrite_scenarios_origin(scenarios_path, base_url, logger=None):\n"
+        "    return 0\n",
         encoding="utf-8")
     return fd
 
