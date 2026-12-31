@@ -11,6 +11,7 @@
 | `run_replay.py` | 重放调度器（患者 × 消融臂 → 运行记录 + 冻结场景判定；`--rejudge` 判定器独立复跑，裸臂记录走注入+引擎直调分支） |
 | `run_bare.py` | 裸 agent 控制臂执行器（bare_agent：患者沙箱内单轮非交互裸 coding agent，对照「无 fenix」） |
 | `run_swebench.py` | SWE-bench Verified 执行器（Path 1：F2P/P2P 官方判定语义） |
+| `tracking.py` | MLflow 实验运行库适配器（run 记录 → params=行为元组 / metrics=全指标展平点路径键；按 run_id 幂等、fail-open、进程内写串行化；SPEC add-eval-tracking-store） |
 | `l2_derive.py` | L2 特性任务自动派生器（克隆钉扎 → 基线 → 单测反向切片 → 跨 commit 特性识别 → 任务包落 `data/l2a/tasks/<id>/`） |
 | `l2_validate.py` | L2 任务三端自洽验证器（reference F2P / base fail / P2P 两端；invalid 不入 manifest，`--update-manifest` 重建） |
 | `ingest.py` | 评测任务自动摄入管线（fenixd 归档 → L1 候选 + L2-A manifest 现成清单并入；幂等全量清单 `data/l1/l1_candidates.json`；benchmark_audit 报告驱动退役标记；季度刷新到期标记；摘要落 `reports/ingestion/`） |
@@ -36,6 +37,12 @@
 - `runs/<spec|instance>.<arm>.<ts>.json`：运行记录（判定唯一消费源）；
   `*.daemon.log`：沙箱 daemon 输出；`*.agent.log`：裸 agent 输出（bare_agent 臂，
   附 `*.claude-config/` 每 run 隔离配置目录）；`*.rejudge.json`：判定器复跑修正记录。
+- `tracking.db`：MLflow 实验运行库（本地 sqlite，零网络依赖；run=格 ·
+  params=行为元组 · metrics=全指标）。默认 URI 以仓库根为锚解析为绝对路径
+  （`sqlite:///<仓库根>/evaluation/tracking.db`，不随进程 CWD 漂移），
+  `run_batch.py --tracking-uri` 可改；`evaluation/tracking.db*` 不入 git。
+  run_batch 每格运行记录落盘后自动写入（幂等：run_id 以 tag `eval_run_id`
+  承载，重复 log 不产生第二条；fail-open：存储不可写只记 WARNING 不阻断批次）。
 - `reports/<批次>/`：批次报告包（`report.html` 静态观测报告、`metrics.json`、
   `repeatability.json`、`runs/` 归档），批末报告链自动产出并入库；
   `reports/index.html`：跨批索引（批次 / 日期 / 臂数 / 格数）。
@@ -124,7 +131,26 @@ python3 evaluation/report_html.py --metrics evaluation/reports/<批次>/metrics.
     --runs evaluation/reports/<批次>/runs --out evaluation/reports/<批次>/report.html --batch <批次>
 python3 evaluation/report_index.py
 python3 evaluation/run_batch.py --plan evaluation/batches/<plan>.json --finalize-only  # 只补批末报告链
+
+# 运行记录 → MLflow 实验运行库（run_batch 每格落盘后自动调用；
+#   默认 sqlite:///<仓库根>/evaluation/tracking.db，--tracking-uri 改任意 MLflow 地址）
+python3 evaluation/run_batch.py --plan evaluation/batches/<plan>.json \
+    --tracking-uri sqlite:///tmp/tracking.db
 ```
+
+## 依赖
+
+评测链路此前仅 PyYAML；SPEC add-eval-tracking-store 引入唯一第三方重依赖
+`mlflow`（实验运行库存储，跨批次比较用），一次性安装并固定版本：
+
+```bash
+pip3 install mlflow==3.18.2
+```
+
+- 固定 `mlflow==3.18.2`（tracking.py 适配器在其上验证；sqlite 后端即装即用）。
+- mlflow 3.x 对本地 FileStore 后端默认进入 maintenance mode：tmp file store
+  形态需显式 `MLFLOW_ALLOW_FILE_STORE=true` 启用（tests/test_tracking.py 按
+  此设置；生产默认走 sqlite 后端，不受影响）。
 
 ## 退出码约定（run_replay / run_bare / run_swebench / release_gate）
 
