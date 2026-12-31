@@ -1,6 +1,6 @@
 # 度量 v3 结果产品层指标
-<!-- knowledge: capability=metrics-v3 rev=2
-     sources=spec/changes/add-metrics-v3-outcome-product-layers,spec/changes/add-diagnostics-aggregation -->
+<!-- knowledge: capability=metrics-v3 rev=3
+     sources=spec/changes/add-metrics-v3-outcome-product-layers,spec/changes/add-diagnostics-aggregation,spec/changes/derive-autonomy-level-metric -->
 
 把运行记录、STATE 快照与告警机械算成业界三层口径（结果层 / 产品层 /
 诊断层 + 护栏）的研发质量指标，并支持对历史归档离线回填，是度量字典
@@ -19,6 +19,10 @@ v3 的计算底座。
   innovation_ratio、autonomous_completion_rate、flow_time_active、
   flow_time_wait、flow_efficiency、flow_wip、flow_distribution；handoff_*
   代理位于 outcome_layer 顶层。
+- 自主级别双字段：outcome_layer 并入 `autonomy_level`（{SPEC 名: 级别|
+  null}）与 `autonomy_distribution`（按级别计数 + 缺证据类型计数），为
+  STATE 级项目字段、不做臂分布，无 STATE 来源即 null；派生口径见
+  [自主级别派生指标](autonomy-level.md)。
 - 任一输入缺失时该字段为 null，且缺失记录不计入对应分布（缺 tokens 的
   运行不进 tokens 分布的 n）。
 - 交接质量代理：handoff_actionability / fidelity / clarity / efficiency
@@ -67,3 +71,4 @@ v3 的计算底座。
 
 - 2026-12-31 add-metrics-v3-outcome-product-layers（spec/changes/add-metrics-v3-outcome-product-layers/）：新建能力页——结果层字段与分布口径、交接质量四代理与几何平均、护栏字段 0.0/null 判据、schema 开关与 v2.1 共存、归档回填脚本、度量字典升 v3
 - 2026-12-31 add-diagnostics-aggregation（spec/changes/add-diagnostics-aggregation/）：diagnostics 段由占位接通为六键实值，占位规则收窄至 product_layer
+- 2026-12-31 derive-autonomy-level-metric（spec/changes/derive-autonomy-level-metric/）：outcome_layer 并入自主级别双字段（autonomy_level / autonomy_distribution），聚合器 --fenixd-root 装载 admin_alerts 接入派生

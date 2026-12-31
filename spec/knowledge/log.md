@@ -41,3 +41,4 @@
 ## [2026-12-31 17:58 UTC+8] distill | add-fault-injection-gym（第 1 轮，自动提交落库）
 ## [2026-12-31 18:06 UTC+8] distill | add-l2-featurebench-derivation（第 1 轮，自动提交落库）
 ## [2026-12-31 18:27 UTC+8] distill | add-diagnostics-aggregation（第 1 轮，自动提交落库）
+## [2026-12-31 18:44 UTC+8] distill | derive-autonomy-level-metric（第 1 轮，自动提交落库）

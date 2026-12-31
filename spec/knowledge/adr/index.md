@@ -8,3 +8,4 @@
 | [ADR-004](ADR-004-metrics-v3-output-discipline.md) | accepted | 度量 v3 输出纪律：结果层一律连续量分布、缺口输出 null 禁 0 伪装、产品层/诊断层 schema 占位由后续 SPEC 分期接通 |
 | [ADR-005](ADR-005-fault-injection-channel.md) | accepted | 扰动注入通道选型：API 层经本地 HTTP 代理、工具层经 PATH 影子 shim 注入，不改患者源码，每类扰动必须可验证触发 |
 | [ADR-006](ADR-006-fault-runs-isolation.md) | accepted | 扰动运行记录隔离落盘 evaluation/faults/runs/，不写入被聚合器与作废工具全量 glob 消费的共享 evaluation/runs/ |
+| [ADR-007](ADR-007-autonomy-touchpoint-dual-caliber.md) | accepted | 自主触点双口径并存：autonomy_level 触点含审批、autonomous_completion_rate 不含审批，实现不得静默统一 |
