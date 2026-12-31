@@ -38,14 +38,21 @@ stderr 提示排除数量，避免与原始记录双计同一格。
 
   v3 段（metrics_v3.v3_sections，SPEC add-metrics-v3-outcome-product-layers）：
   缺省输出在 v2.1 三段之外并陈 v3 四段 outcome_layer / product_layer /
-  guardrails / diagnostics（product_layer 与 diagnostics 为 schema 占位、
-  值恒 null）；handoff_* 交接质量四代理并入 outcome_layer。护栏事件源为
-  运行产物目录 <run>.artifacts/（tests.diff / l3_window / l3_product_fix
-  标志文件，inject_artifact_flags 注入）；任一机制不在场时对应护栏字段
-  输出 null（D2 纪律）。--schema v2 仅输出 v2.1 三段（旧形态逐字节兼容），
-  --schema v3 仅输出 v3 四段。--state 可选传入 .fenix/STATE.md 快照，为
-  v3 段并入 STATE 事件源（交接代理 STATE 通道、flow_wip、rework 与自主
-  完成分母）；不传则 v3 段仅由运行记录得出。
+  guardrails / diagnostics；handoff_* 交接质量四代理并入 outcome_layer。
+  护栏事件源为运行产物目录 <run>.artifacts/（tests.diff / l3_window /
+  l3_product_fix 标志文件，inject_artifact_flags 注入）；任一机制不在场时
+  对应护栏字段输出 null（D2 纪律）。--schema v2 仅输出 v2.1 三段（旧形态
+  逐字节兼容），--schema v3 仅输出 v3 四段。--state 可选传入 .fenix/STATE.md
+  快照，为 v3 段并入 STATE 事件源（交接代理 STATE 通道、flow_wip、rework
+  与自主完成分母）；不传则 v3 段仅由运行记录得出。
+
+  diagnostics 段已接通（SPEC add-diagnostics-aggregation）：诊断六键由
+  diagnostics.diagnostics_section 计算（阶段归因/harness_tax ← <run>.
+  artifacts/runs/ 转录 usage，门命中率 ← --fenixd-root 的 admin_state_
+  history.json + hook_audit.jsonl + 运行记录，flaky/noise_floor ← 同格
+  重复运行，oracle 分布 ← --rulers 冻结场景集，缺省 data/path2/rulers）；
+  任一输入缺席时对应字段 null（不 0 伪装）。product_layer 仍为占位
+  （L2 隐藏测试与静态分析，后续 SPEC 接通）。
 
 退出码：0 = 聚合成功；非 0 = runs 目录不存在或为空（输出明确错误）。
 单条记录字段缺失/非法时跳过并向 stderr 警告（必填：verdict；tokens 在场
@@ -62,8 +69,13 @@ from pathlib import Path
 
 try:
     from metrics_v3 import SCHEMA_VERSION, parse_state, v3_sections
+    import diagnostics as diagnostics_mod
 except ImportError:  # 脚本直跑（sys.path[0]=evaluation/）之外的包式导入回退
     from evaluation.metrics_v3 import SCHEMA_VERSION, parse_state, v3_sections
+    from evaluation import diagnostics as diagnostics_mod
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_RULERS = REPO_ROOT / "data" / "path2" / "rulers"
 
 
 def record_defect(rec) -> str | None:
@@ -385,6 +397,44 @@ def inject_artifact_flags(records, runs_dir: Path) -> None:
                 rec["product_fix_in_l3"] = True
 
 
+def _load_gate_sources(fenixd_root):
+    """读 diagnostics 门命中率事件源（fail-open：缺文件/坏行降级为通道缺席）。
+
+    返回 (state_history, hook_audit)：``<root>/.fenix/admin_state_history.json``
+    整对象（晋升计数 / lint 拒绝标记）与 ``<root>/.fenix/hook_audit.jsonl``
+    行对象列表（hook 失败附记）。fenixd_root 未传或文件缺席 → (None, [])。
+    """
+    if not fenixd_root:
+        return None, []
+    root = Path(fenixd_root) / ".fenix"
+    state_history = None
+    sh = root / "admin_state_history.json"
+    if sh.is_file():
+        try:
+            state_history = json.loads(sh.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as e:
+            print(f"警告: admin_state_history.json 不可读（lint 门通道按缺席）: {e}",
+                  file=sys.stderr)
+    hook_audit = []
+    ha = root / "hook_audit.jsonl"
+    if ha.is_file():
+        try:
+            for line in ha.read_text(encoding="utf-8", errors="ignore").splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(obj, dict):
+                    hook_audit.append(obj)
+        except OSError as e:
+            print(f"警告: hook_audit.jsonl 不可读（hook 附记按缺席）: {e}",
+                  file=sys.stderr)
+    return state_history, hook_audit
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="P0 度量聚合器（runs 目录 → metrics JSON）")
     ap.add_argument("--runs", required=True, help="运行记录目录")
@@ -397,6 +447,14 @@ def main(argv=None) -> int:
                     help="可选 .fenix/STATE.md 快照路径（v3 段的 STATE 事件源："
                          "交接代理 STATE 通道 / flow_wip / rework 与自主完成分母；"
                          "不传则 v3 段仅由运行记录得出，与既有调用零差异）")
+    ap.add_argument("--rulers", default=None,
+                    help="可选冻结场景集目录（diagnostics.oracle_strength_dist "
+                         "输入；不传则该字段 null——封闭性缺省，真实批次由 "
+                         "run_batch 报告链显式传入）")
+    ap.add_argument("--fenixd-root", default=None,
+                    help="可选检出路径（diagnostics 门命中率事件源：读 <root>/."
+                         "fenix/admin_state_history.json 与 hook_audit.jsonl；"
+                         "不传则对应门类通道按缺席输出 null）")
     args = ap.parse_args(argv)
 
     records = load_runs(Path(args.runs))
@@ -419,7 +477,16 @@ def main(argv=None) -> int:
             "budget_aligned_comparison": budget_aligned_comparison(spec, tok_cells),
         })
     if args.schema in ("both", "v3"):
-        metrics.update(v3_sections(records, state_specs=state_specs))
+        sections = v3_sections(records, state_specs=state_specs)
+        # diagnostics 段接通（add-diagnostics-aggregation）：缺输入字段 null，
+        # 不阻断聚合主链——转录/门事件源读取失败一律降级为对应通道缺席。
+        state_history, hook_audit = _load_gate_sources(args.fenixd_root)
+        # rulers 不自动探测仓内目录：CLI 缺省保持封闭性（契约测试不依赖
+        # data/ 实验残留）；真实批次由 run_batch 报告链显式传 --rulers。
+        sections["diagnostics"] = diagnostics_mod.diagnostics_section(
+            records, runs_dir=Path(args.runs), rulers_dir=args.rulers,
+            state_history=state_history, hook_audit=hook_audit)
+        metrics.update(sections)
     metrics["source_dir"] = str(args.runs)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)

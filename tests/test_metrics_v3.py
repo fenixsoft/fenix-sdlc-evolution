@@ -158,7 +158,13 @@ def test_handoff_null_when_no_event_channel(run_agg, iso_dir):
 
 
 def test_product_and_diagnostics_placeholder(run_agg, iso_dir):
-    """product_layer / diagnostics 为 schema 占位、值恒 null（design D5）。"""
+    """product_layer 为 schema 占位、值恒 null（design D5）。
+
+    diagnostics 段已由 add-diagnostics-aggregation 接通：本 fixture（5 条
+    互不重复格、无转录/门事件源）下四键仍为 null——dora/flow 恒 null
+    （outcome_layer 已承载 lead_time 与 flow_*），mutation 恒 null（L3 机制
+    未接），flaky 无重复格为 null（D2 null 纪律在接通后的延续断言）。
+    """
     m = _fixture_metrics(run_agg, iso_dir, with_state=True)
     for seg, keys in (
         ("product_layer", ("functional_suitability", "reliability",
