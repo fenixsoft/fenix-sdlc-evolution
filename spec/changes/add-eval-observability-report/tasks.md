@@ -1,0 +1,41 @@
+# Tasks: add-eval-observability-report — 评测静态观测报告
+
+## Deliverables
+
+```yaml
+- path: evaluation/report_html.py
+  kind: new
+- path: evaluation/report_index.py
+  kind: new
+- path: evaluation/run_batch.py
+  kind: modify
+- path: evaluation/reports/p1_baseline/report.html
+  kind: new
+- path: evaluation/reports/index.html
+  kind: new
+- path: tests/test_report_html.py
+  kind: new
+- path: evaluation/README.md
+  kind: modify
+- path: docs/help/guides/ablation-protocol.md
+  kind: modify
+```
+
+## 1. 报告生成器
+
+- [ ] 1.1 新建 `evaluation/report_html.py`：读取 metrics.json（v2.1/v3 容错）与 runs/*.json，渲染顶栏（项目/批次/臂/分辨率徽标/新鲜度）、护栏条、Core 4 + 自主五卡、产品层雷达占位、臂对照表 + `<details>` 抽屉、诊断折叠区
+- [ ] 1.2 null → 「—」；数值 tabular-nums；无 JS 动画
+
+## 2. 索引与批末接入
+
+- [ ] 2.1 新建 `evaluation/report_index.py` 生成 `evaluation/reports/index.html`
+- [ ] 2.2 `run_batch.py` 批末调用两者，异常只记日志
+
+## 3. P1 重生成
+
+- [ ] 3.1 对 `reports/p1_baseline/` 生成 report.html 作为 v0 证据
+
+## 4. 测试与文档
+
+- [ ] 4.1 `tests/test_report_html.py`：null 口径、行数、索引行数、文件 < 2MB
+- [ ] 4.2 README 模块表与协议 §报告 小节
