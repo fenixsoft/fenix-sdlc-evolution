@@ -36,3 +36,8 @@ evaluation/metrics.json
 # fault gym 运行记录（D4：fault 记录不进共享 evaluation/runs/，落包内 runs/，
 # 同为运行时产物不入库；spec add-fault-injection-gym）
 evaluation/faults/runs/
+
+# MLflow 实验运行库（SPEC add-eval-tracking-store：本地 sqlite 存储，运行时
+# 产物不入库；evaluation/runs/ 已整体排除，tracking.db 落 evaluation/ 顶层，
+# 此处显式点名。* 兼顾 -wal/-shm 等 sqlite 伴生文件）
+evaluation/tracking.db*

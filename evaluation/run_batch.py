@@ -227,6 +227,46 @@ def _tail(path: Path, n: int = 15) -> str:
         return ""
 
 
+def _log_tracking(row: dict, tracking_uri: str | None) -> None:
+    """运行记录写入 MLflow 实验运行库（SPEC add-eval-tracking-store，fail-open）。
+
+    run_record 为空的格子（rebuild 失败行，无运行记录可写）直接跳过；
+    mlflow 缺失 / tracking 模块不可用 / 写入异常 / 存储不可写一律只记
+    WARNING，不影响批次（design D2——log_run 自身已 fail-open，本函数再兜
+    一层防加载面异常）。幂等与并发串行化由 tracking.log_run 负责（D3）。
+    """
+    rec_path = row.get("run_record")
+    if not rec_path:
+        return
+    try:
+        record = json.loads(Path(rec_path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        print(f"警告: tracking 跳过（运行记录不可读 {rec_path}）: {e}", file=sys.stderr)
+        return
+    try:
+        try:
+            from tracking import log_run
+        except ImportError:  # 以 evaluation.run_batch 模块形态被导入时
+            from evaluation.tracking import log_run
+    except Exception as e:  # noqa: BLE001 — fail-open：加载面异常不阻断批次
+        print(f"警告: tracking 模块不可用（{e}）；跳过写入（不阻断批次）", file=sys.stderr)
+        return
+    try:
+        result = log_run(record, tracking_uri=tracking_uri)
+    except Exception as e:  # noqa: BLE001 — fail-open（D2）
+        print(f"警告: tracking.log_run 异常（{e}）；不阻断批次", file=sys.stderr)
+        return
+    if result is False:
+        print(f"警告: tracking 写入失败（run_id={record.get('run_id')}）；不阻断批次",
+              file=sys.stderr)
+    elif result.get("duplicate"):
+        print(f"tracking: {record.get('run_id')} 已存在（幂等跳过）", flush=True)
+    else:
+        print(f"tracking: {record.get('run_id')} 已写入"
+              f"（params={result.get('params', 0)} metrics={result.get('metrics', 0)}"
+              f" skipped={len(result.get('skipped', []))}）", flush=True)
+
+
 def run_cell(cell: dict, repeat: int, args, env: dict, ledger: Ledger, log_dir: Path) -> dict:
     """执行一格：重建沙箱（replay）→ 运行工具 → 归档产物 → 记账。infra 替换重跑一次。"""
     kind = cell.get("tool", "replay")
@@ -306,6 +346,8 @@ def run_cell(cell: dict, repeat: int, args, env: dict, ledger: Ledger, log_dir: 
                "load1_start": load1, "wallclock": round(time.monotonic() - started, 1),
                "artifacts": artifacts, "finished_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                "log": str(step_log)}
+        # 运行记录落盘后同步写入 MLflow 实验运行库（fail-open，不改变格子退出码）
+        _log_tracking(row, tracking_uri)
         attempts.append(row)
         if proc.returncode != 2 or rerun:
             ledger.append(row)
@@ -437,6 +479,9 @@ def main(argv=None) -> int:
                          "（断点续跑后单独补报告 / 黑盒契约测试入口）")
     ap.add_argument("--runs-root", help="运行账本根目录覆盖（缺省 evaluation/runs；测试隔离用）")
     ap.add_argument("--reports-root", help="报告包根目录覆盖（缺省 evaluation/reports；测试隔离用）")
+    ap.add_argument("--tracking-uri", default=None,
+                    help="MLflow tracking 存储地址（缺省 sqlite:///<仓库根>/evaluation/tracking.db；"
+                         "SPEC add-eval-tracking-store）")
     ap.add_argument("--allow-remote", action="store_true", help="放行带 remote 的 --fenixd-root（默认拒绝，见隔离联锁）")
     ap.add_argument("--cleanup-branches", action="store_true",
                     help="收口时删除本次批次运行期间新增的 fenix/* 分支（钉扎检出 refs）")
