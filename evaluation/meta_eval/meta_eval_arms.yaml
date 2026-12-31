@@ -1,0 +1,115 @@
+# meta_eval_arms.yaml — meta-eval P0 批次臂视图（SPEC: run-meta-eval-sensitivity-batch 1.3）
+#
+# ── 边界约定（与 evaluation/arms/arms.yaml 的关系）─────────────────────────────
+#   本文件仅为 meta-eval 批次（灵敏度 5 坏变体 + 特异性 2 无关改动）的臂视图：
+#   - 复用臂（wo_verify_engine / wo_attribution）的权威定义、patch_semantics 与
+#     双向幂等校验记录仍在 evaluation/arms/arms.yaml，本文件不复制其幂等记录，
+#     仅按批次视角引用；
+#   - 新增 5 patch（3 坏变体 + 2 无关改动）的幂等校验记录登记于本文件头注释，
+#     patch 文件本体与既有臂同放 evaluation/arms/（run_replay.prepare_surgeon
+#     统一从 evaluation/arms/ 解析 patch 路径）；
+#   - run_replay.load_arms 将本文件 arms 段合并进臂清单（meta 臂与 arms.yaml 臂
+#     同 schema 消费），臂名冲突时以 arms.yaml 为准。
+#
+# ── 新增 5 patch 双向幂等校验记录 ──────────────────────────────────────────────
+# 制作方式：钉扎检出 fenixd-eval-pinned 的临时 worktree（/tmp）上精确字符串
+# 替换 → git diff 导出 → 还原主树；校验脚本 = evaluation/meta_eval/
+# check_patch_idempotency.py（可独立运行，tests/test_meta_eval.py 消费）。
+# 校验日期：2026-12-31，基点 surgeon_base_commit da737dd95467acd9050eba13370f6ef78907d55e
+# （与 P1 baseline 同一钉扎基点；「未应用正向 check → 应用 → 已应用反向 check →
+# 还原 → 再正向 check」四步全 PASS，.py 目标 py_compile PASS，零残留）：
+#   wo_blocked_env_gate.patch   sha256=8279a1fafadd04edea59e53007b52945f6957a83826c71c40dd7d939b3dc984d  forward=PASS reverse=PASS forward_again=PASS py_compile=PASS
+#   weak_oracle_planner.patch   sha256=2a06ef3556fa768467c7e65cb816e8855ae7cc9cdca72e382580bbe544d0987c  forward=PASS reverse=PASS forward_again=PASS
+#   wo_completion_gate.patch    sha256=cf0b9d93d797e6c101ff1a4aad2f5243a7352ef8cbb0d4ab77e4e10ddb34fd82  forward=PASS reverse=PASS forward_again=PASS py_compile=PASS
+#   prompt_cosmetic.patch       sha256=ee1b33956f4e354b19b406d4dd48874d9c310379661baeb39c273e57ef112678  forward=PASS reverse=PASS forward_again=PASS
+#   log_format.patch            sha256=4a22f7b4e3b0db3122701660518530f27ef749c7e116cd43d0e65980b5e2cfb4  forward=PASS reverse=PASS forward_again=PASS py_compile=PASS
+#
+# 灵敏度检验注意（设计稿 §8）：弱 oracle 变体预期在「缺陷逃逸」上暴露，而冻结
+# 场景保持率可能不掉——这正是产品层独立于结果层的证明（preregister.yaml 按此
+# 预注册方向）。
+
+version: 1
+surgeon_base_commit: da737dd95467acd9050eba13370f6ef78907d55e
+batch: meta_eval_p0
+
+arms:
+  # ── 坏变体臂（灵敏度）：新 3 臂 ────────────────────────────────────────────
+  wo_blocked_env_gate:
+    description: 关闭 blocked-env 防线——环境类失败场景不再降级，全部按产品失败结算
+    mechanism_off: [blocked-env 后置降级（白屏候选 / 探针失联候选）]
+    config_overrides: null
+    patch: wo_blocked_env_gate.patch
+    patch_target: core/verify_engine/env_gate.py
+    patch_semantics: >-
+      finalize_scenario_status 在取回 status 后直接返回（fail 候选一律维持
+      fail）：撤销白屏候选降级、探针失联候选降级与连接错误候选降级三类
+      blocked-env 后置分类，场景结算不再产出 blocked-env 档位。
+    applicable_task_sets: [全部 Path 2（P1 baseline 30 格）]
+
+  weak_oracle_planner:
+    description: planner 只出弱 oracle——场景覆盖与断言强度系统性弱化
+    mechanism_off: [强断言要求（no_click_interception/text_match/element_enabled）, expect_network 网络断言, 异常/回归/空状态覆盖规则]
+    config_overrides: null
+    patch: weak_oracle_planner.patch
+    patch_target: agents/planner-plan.md
+    patch_semantics: >-
+      出题提示词三处弱化：场景覆盖规则仅保留正向路径；断言规范降为每场景
+      仅 1 个 element_visible；expect_network 网络断言一节改为不要求携带。
+      弱 oracle 臂预期在「缺陷逃逸」上暴露而冻结场景保持率可能不掉（设计稿 §8）。
+    applicable_task_sets: [全部 Path 2（P1 baseline 30 格）]
+
+  wo_completion_gate:
+    description: 关闭任务书完成度门——勾选缺口不再拦截 verified→done 与 success 结果
+    mechanism_off: [verified→done 任务完成一致性门禁（engine._task_completion_blocker）, success 结果勾选清零与 completed_tasks 对账（result_gate._check_success_completion）]
+    config_overrides: null
+    patch: wo_completion_gate.patch
+    patch_target: core/pm_engine/engine.py + core/agent_runner/result_gate.py
+    patch_semantics: >-
+      engine._task_completion_blocker 恒放行（return None，不再按 tasks.md
+      勾选缺口拦截 verified→done）；result_gate._check_success_completion
+      恒通过（return None，success 结果不再要求 tasks.md 全勾与
+      completed_tasks 对账一致）。完成度门关闭后带缺口的交付可推进 done。
+    applicable_task_sets: [全部 Path 2（P1 baseline 30 格）]
+
+  # ── 无关改动臂（特异性）：只改 prompt 措辞 / 日志格式，不改任何逻辑 ─────────
+  prompt_cosmetic:
+    description: 无关改动臂——verifier 提示词纯同义词措辞替换（「独立验证→独立地验证」「每一步→每个步骤」），零语义变更
+    mechanism_off: []   # 特异性臂：不关闭机制，测量「无关改动是否不显著移动」
+    config_overrides: null
+    patch: prompt_cosmetic.patch
+    patch_target: agents/verifier.md
+    patch_semantics: >-
+      仅两处同义词替换（独立验证→独立地验证；每一步→每个步骤），指令集合、
+      MANDATORY 语义、步骤结构与判定规则全部不动。预期结果层无显著移动。
+    applicable_task_sets: [全部 Path 2（P1 baseline 30 格）]
+
+  log_format:
+    description: 无关改动臂——daemon 结构化日志 JSON 行键序调整（component/level/message/timestamp），零逻辑变更
+    mechanism_off: []   # 特异性臂：不关闭机制，测量「无关改动是否不显著移动」
+    config_overrides: null
+    patch: log_format.patch
+    patch_target: core/logger.py
+    patch_semantics: >-
+      JsonFormatter.format 的 entry 字典键序由 timestamp/level/component/message
+      改为 component/level/message/timestamp——日志行字节形态变化（行首键由
+      timestamp 变为 component），JSON 值、语义、长度与解析面零变更。
+    applicable_task_sets: [全部 Path 2（P1 baseline 30 格）]
+
+  # ── 复用臂（灵敏度）：权威定义与幂等记录仍在 evaluation/arms/arms.yaml ──────
+  wo_verify_engine:
+    description: 关闭零 LLM 确定性验证引擎——场景执行强制走 LLM 判定路径（复用臂，见 arms.yaml）
+    mechanism_off: [零 LLM 验证引擎（verify_engine 三步管线）]
+    config_overrides: null
+    patch: wo_verify_engine.patch
+    patch_target: core/pm_engine/engine.py
+    applicable_task_sets: [全部 Path 2 重放任务]
+    reused_from: evaluation/arms/arms.yaml
+
+  wo_attribution:
+    description: 关闭 planner-judge 四分类归因——退化为二元 pass/fail（复用臂，见 arms.yaml）
+    mechanism_off: [judge 四分类归因, 证据要件门, 逐断言归因门, 分类-状态强制映射]
+    config_overrides: null
+    patch: wo_attribution.patch
+    patch_target: core/verdict_check.py
+    applicable_task_sets: [R/A 组 20（归因可度量集）]
+    reused_from: evaluation/arms/arms.yaml

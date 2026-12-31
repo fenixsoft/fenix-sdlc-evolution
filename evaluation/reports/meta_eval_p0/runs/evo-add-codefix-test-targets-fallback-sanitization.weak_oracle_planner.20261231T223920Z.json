@@ -1,0 +1,40 @@
+{
+  "run_id": "evo-add-codefix-test-targets-fallback-sanitization.weak_oracle_planner.20261231T223920Z",
+  "arm": "weak_oracle_planner",
+  "spec": "evo-add-codefix-test-targets-fallback-sanitization",
+  "group": "A",
+  "patient_commit": "703e3ffbe8343f14e04b3d21c2f180839aa752f9",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "patch",
+  "patch_sha256": "2a06ef3556fa768467c7e65cb816e8855ae7cc9cdca72e382580bbe544d0987c",
+  "config_sha256": "2d6073c29b095398d204755b48efe1279cbeace7f07a2710fdc80433f40817b5",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": null,
+  "daemon_rc": null,
+  "blocked_parked": null,
+  "parked_reason": null,
+  "harness_sha": "1bfbf7b",
+  "error": null,
+  "rounds": null,
+  "tokens": {
+    "in": null,
+    "out": null
+  },
+  "cost_usd": null,
+  "wallclock": 396.5,
+  "timeout_s": 7200,
+  "timed_out": null,
+  "rerun": false,
+  "verdict": "framework-error",
+  "scenario_results": [],
+  "frozen_pass_n": null,
+  "replay_pass_n": null,
+  "regressed_scenarios": [],
+  "ruler": null,
+  "reason": "重放收口异常（daemon 中断或判定/记录阶段失败）: ReplayInterrupted: 收到信号 SIGTERM，重放受控中断",
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-run-meta-eval-sensitivity-batch-1798739245/evaluation/runs/evo-add-codefix-test-targets-fallback-sanitization.weak_oracle_planner.20261231T223920Z.daemon.log",
+  "recorded_at": "2026-12-31T22:45:56Z"
+}

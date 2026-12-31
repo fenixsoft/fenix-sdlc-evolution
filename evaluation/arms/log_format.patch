@@ -1,0 +1,20 @@
+diff --git a/core/logger.py b/core/logger.py
+index 9cd67510f..7b9b19d08 100644
+--- a/core/logger.py
++++ b/core/logger.py
+@@ -99,11 +99,12 @@ class JsonFormatter(logging.Formatter):
+ 
+     def format(self, record: logging.LogRecord) -> str:
+         entry = {
+-            # 保持 Z 后缀格式不变（utcnow 的非弃用等价写法），展示层与既有 grep 依赖该格式
+-            "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+-            "level": record.levelname,
++            # log_format 臂（meta-eval P0 无关改动）：仅调整 JSON 行键序，零逻辑变更
+             "component": getattr(record, "component", "unknown"),
++            "level": record.levelname,
+             "message": record.getMessage(),
++            # 保持 Z 后缀格式不变（utcnow 的非弃用等价写法），展示层与既有 grep 依赖该格式
++            "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+         }
+         # Include extra context if available（写入前递归遮蔽敏感键值，
+         # item 35e958d94e67：日志通道自身的兜底脱敏，不依赖调用方自查）

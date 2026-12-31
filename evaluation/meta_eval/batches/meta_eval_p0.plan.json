@@ -1,0 +1,1094 @@
+{
+  "name": "meta_eval_p0",
+  "protocol": "docs/help/guides/ablation-protocol.md v2.1 §8（meta-evaluation）",
+  "preregister": {
+    "path": "evaluation/meta_eval/preregister.yaml",
+    "commit": "81081d7cac13f63e6a5c773572611b7c67315c9a",
+    "committed_at": "2026-12-31T20:39:11+08:00"
+  },
+  "surgeon_base_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "sampling": {
+    "population": "P1 baseline 30 格",
+    "n_cells": 20,
+    "seed": 42,
+    "quota": {
+      "A": 7,
+      "R": 7,
+      "S": 6
+    }
+  },
+  "cells": [
+    {
+      "spec": "evo-refine-midflight-outlier-dims",
+      "arm": "wo_blocked_env_gate",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_blocked_env_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-refine-midflight-outlier-dims",
+      "arm": "weak_oracle_planner",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 weak_oracle_planner @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-refine-midflight-outlier-dims",
+      "arm": "wo_completion_gate",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_completion_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-refine-midflight-outlier-dims",
+      "arm": "wo_verify_engine",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_verify_engine @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-refine-midflight-outlier-dims",
+      "arm": "wo_attribution",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_attribution @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-refine-midflight-outlier-dims",
+      "arm": "prompt_cosmetic",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 prompt_cosmetic @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-refine-midflight-outlier-dims",
+      "arm": "log_format",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 log_format @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-fix-crossday-recurrence-fingerprint-normalization",
+      "arm": "wo_blocked_env_gate",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_blocked_env_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-fix-crossday-recurrence-fingerprint-normalization",
+      "arm": "weak_oracle_planner",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 weak_oracle_planner @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-fix-crossday-recurrence-fingerprint-normalization",
+      "arm": "wo_completion_gate",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_completion_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-fix-crossday-recurrence-fingerprint-normalization",
+      "arm": "wo_verify_engine",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_verify_engine @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-fix-crossday-recurrence-fingerprint-normalization",
+      "arm": "prompt_cosmetic",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 prompt_cosmetic @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-fix-crossday-recurrence-fingerprint-normalization",
+      "arm": "log_format",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 log_format @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-add-codefix-test-targets-fallback-sanitization",
+      "arm": "wo_blocked_env_gate",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_blocked_env_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-add-codefix-test-targets-fallback-sanitization",
+      "arm": "weak_oracle_planner",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 weak_oracle_planner @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-add-codefix-test-targets-fallback-sanitization",
+      "arm": "wo_completion_gate",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_completion_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-add-codefix-test-targets-fallback-sanitization",
+      "arm": "wo_verify_engine",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_verify_engine @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-add-codefix-test-targets-fallback-sanitization",
+      "arm": "wo_attribution",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_attribution @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-add-codefix-test-targets-fallback-sanitization",
+      "arm": "prompt_cosmetic",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 prompt_cosmetic @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-add-codefix-test-targets-fallback-sanitization",
+      "arm": "log_format",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 log_format @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-add-verification-report-commit-on-write",
+      "arm": "wo_blocked_env_gate",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_blocked_env_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-add-verification-report-commit-on-write",
+      "arm": "weak_oracle_planner",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 weak_oracle_planner @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-add-verification-report-commit-on-write",
+      "arm": "wo_completion_gate",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_completion_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-add-verification-report-commit-on-write",
+      "arm": "wo_verify_engine",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_verify_engine @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-add-verification-report-commit-on-write",
+      "arm": "prompt_cosmetic",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 prompt_cosmetic @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-add-verification-report-commit-on-write",
+      "arm": "log_format",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 log_format @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fenix-prototype",
+      "arm": "wo_blocked_env_gate",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_blocked_env_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fenix-prototype",
+      "arm": "weak_oracle_planner",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 weak_oracle_planner @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fenix-prototype",
+      "arm": "wo_completion_gate",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_completion_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fenix-prototype",
+      "arm": "wo_verify_engine",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_verify_engine @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fenix-prototype",
+      "arm": "wo_attribution",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_attribution @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fenix-prototype",
+      "arm": "prompt_cosmetic",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 prompt_cosmetic @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fenix-prototype",
+      "arm": "log_format",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 log_format @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-visual-low-contrast-gate",
+      "arm": "wo_blocked_env_gate",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_blocked_env_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-visual-low-contrast-gate",
+      "arm": "weak_oracle_planner",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 weak_oracle_planner @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-visual-low-contrast-gate",
+      "arm": "wo_completion_gate",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_completion_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-visual-low-contrast-gate",
+      "arm": "wo_verify_engine",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_verify_engine @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-visual-low-contrast-gate",
+      "arm": "wo_attribution",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_attribution @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-visual-low-contrast-gate",
+      "arm": "prompt_cosmetic",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 prompt_cosmetic @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-visual-low-contrast-gate",
+      "arm": "log_format",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 log_format @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-fasttrack-freeze-branch-preservation",
+      "arm": "wo_blocked_env_gate",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_blocked_env_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-fasttrack-freeze-branch-preservation",
+      "arm": "weak_oracle_planner",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 weak_oracle_planner @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-fasttrack-freeze-branch-preservation",
+      "arm": "wo_completion_gate",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_completion_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-fasttrack-freeze-branch-preservation",
+      "arm": "wo_verify_engine",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_verify_engine @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-fasttrack-freeze-branch-preservation",
+      "arm": "wo_attribution",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_attribution @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-fasttrack-freeze-branch-preservation",
+      "arm": "prompt_cosmetic",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 prompt_cosmetic @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-fasttrack-freeze-branch-preservation",
+      "arm": "log_format",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 log_format @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-add-self-review-dsh-events-dedup",
+      "arm": "wo_blocked_env_gate",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_blocked_env_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-add-self-review-dsh-events-dedup",
+      "arm": "weak_oracle_planner",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 weak_oracle_planner @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-add-self-review-dsh-events-dedup",
+      "arm": "wo_completion_gate",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_completion_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-add-self-review-dsh-events-dedup",
+      "arm": "wo_verify_engine",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_verify_engine @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-add-self-review-dsh-events-dedup",
+      "arm": "prompt_cosmetic",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 prompt_cosmetic @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-add-self-review-dsh-events-dedup",
+      "arm": "log_format",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 log_format @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "dsh-primary-acceptance-switch",
+      "arm": "wo_blocked_env_gate",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_blocked_env_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "dsh-primary-acceptance-switch",
+      "arm": "weak_oracle_planner",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 weak_oracle_planner @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "dsh-primary-acceptance-switch",
+      "arm": "wo_completion_gate",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_completion_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "dsh-primary-acceptance-switch",
+      "arm": "wo_verify_engine",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_verify_engine @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "dsh-primary-acceptance-switch",
+      "arm": "wo_attribution",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_attribution @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "dsh-primary-acceptance-switch",
+      "arm": "prompt_cosmetic",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 prompt_cosmetic @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "dsh-primary-acceptance-switch",
+      "arm": "log_format",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 log_format @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-review-night-window-resume-hardening",
+      "arm": "wo_blocked_env_gate",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_blocked_env_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-review-night-window-resume-hardening",
+      "arm": "weak_oracle_planner",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 weak_oracle_planner @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-review-night-window-resume-hardening",
+      "arm": "wo_completion_gate",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_completion_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-review-night-window-resume-hardening",
+      "arm": "wo_verify_engine",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_verify_engine @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-review-night-window-resume-hardening",
+      "arm": "prompt_cosmetic",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 prompt_cosmetic @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-review-night-window-resume-hardening",
+      "arm": "log_format",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 log_format @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-design-md-governance",
+      "arm": "wo_blocked_env_gate",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_blocked_env_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-design-md-governance",
+      "arm": "weak_oracle_planner",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 weak_oracle_planner @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-design-md-governance",
+      "arm": "wo_completion_gate",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_completion_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-design-md-governance",
+      "arm": "wo_verify_engine",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_verify_engine @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-design-md-governance",
+      "arm": "prompt_cosmetic",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 prompt_cosmetic @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-design-md-governance",
+      "arm": "log_format",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 log_format @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-verify-contract-autodraft",
+      "arm": "wo_blocked_env_gate",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_blocked_env_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-verify-contract-autodraft",
+      "arm": "weak_oracle_planner",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 weak_oracle_planner @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-verify-contract-autodraft",
+      "arm": "wo_completion_gate",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_completion_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-verify-contract-autodraft",
+      "arm": "wo_verify_engine",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_verify_engine @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-verify-contract-autodraft",
+      "arm": "wo_attribution",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_attribution @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-verify-contract-autodraft",
+      "arm": "prompt_cosmetic",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 prompt_cosmetic @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-verify-contract-autodraft",
+      "arm": "log_format",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 log_format @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-mobile-breakpoint-hook-tables",
+      "arm": "wo_blocked_env_gate",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_blocked_env_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-mobile-breakpoint-hook-tables",
+      "arm": "weak_oracle_planner",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 weak_oracle_planner @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-mobile-breakpoint-hook-tables",
+      "arm": "wo_completion_gate",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_completion_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-mobile-breakpoint-hook-tables",
+      "arm": "wo_verify_engine",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_verify_engine @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-mobile-breakpoint-hook-tables",
+      "arm": "wo_attribution",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_attribution @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-mobile-breakpoint-hook-tables",
+      "arm": "prompt_cosmetic",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 prompt_cosmetic @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-mobile-breakpoint-hook-tables",
+      "arm": "log_format",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 log_format @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-v3-spec-detail-page",
+      "arm": "wo_blocked_env_gate",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_blocked_env_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-v3-spec-detail-page",
+      "arm": "weak_oracle_planner",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 weak_oracle_planner @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-v3-spec-detail-page",
+      "arm": "wo_completion_gate",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_completion_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-v3-spec-detail-page",
+      "arm": "wo_verify_engine",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_verify_engine @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-v3-spec-detail-page",
+      "arm": "wo_attribution",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_attribution @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-v3-spec-detail-page",
+      "arm": "prompt_cosmetic",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 prompt_cosmetic @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-v3-spec-detail-page",
+      "arm": "log_format",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 log_format @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-provider-transient-backoff",
+      "arm": "wo_blocked_env_gate",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_blocked_env_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-provider-transient-backoff",
+      "arm": "weak_oracle_planner",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 weak_oracle_planner @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-provider-transient-backoff",
+      "arm": "wo_completion_gate",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_completion_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-provider-transient-backoff",
+      "arm": "wo_verify_engine",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_verify_engine @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-provider-transient-backoff",
+      "arm": "wo_attribution",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_attribution @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-provider-transient-backoff",
+      "arm": "prompt_cosmetic",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 prompt_cosmetic @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-provider-transient-backoff",
+      "arm": "log_format",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 log_format @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-task-artifact-ownership-gate",
+      "arm": "wo_blocked_env_gate",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_blocked_env_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-task-artifact-ownership-gate",
+      "arm": "weak_oracle_planner",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 weak_oracle_planner @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-task-artifact-ownership-gate",
+      "arm": "wo_completion_gate",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_completion_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-task-artifact-ownership-gate",
+      "arm": "wo_verify_engine",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_verify_engine @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-task-artifact-ownership-gate",
+      "arm": "prompt_cosmetic",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 prompt_cosmetic @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-task-artifact-ownership-gate",
+      "arm": "log_format",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 log_format @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-spec-archive",
+      "arm": "wo_blocked_env_gate",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_blocked_env_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-spec-archive",
+      "arm": "weak_oracle_planner",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 weak_oracle_planner @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-spec-archive",
+      "arm": "wo_completion_gate",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_completion_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-spec-archive",
+      "arm": "wo_verify_engine",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_verify_engine @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-spec-archive",
+      "arm": "wo_attribution",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_attribution @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-spec-archive",
+      "arm": "prompt_cosmetic",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 prompt_cosmetic @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-spec-archive",
+      "arm": "log_format",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 log_format @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-mobile-touch-disclosure",
+      "arm": "wo_blocked_env_gate",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_blocked_env_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-mobile-touch-disclosure",
+      "arm": "weak_oracle_planner",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 weak_oracle_planner @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-mobile-touch-disclosure",
+      "arm": "wo_completion_gate",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_completion_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-mobile-touch-disclosure",
+      "arm": "wo_verify_engine",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_verify_engine @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-mobile-touch-disclosure",
+      "arm": "wo_attribution",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_attribution @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-mobile-touch-disclosure",
+      "arm": "prompt_cosmetic",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 prompt_cosmetic @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "fix-mobile-touch-disclosure",
+      "arm": "log_format",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 log_format @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-persist-stray-escalation-clock",
+      "arm": "wo_blocked_env_gate",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_blocked_env_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-persist-stray-escalation-clock",
+      "arm": "weak_oracle_planner",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 weak_oracle_planner @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-persist-stray-escalation-clock",
+      "arm": "wo_completion_gate",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_completion_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-persist-stray-escalation-clock",
+      "arm": "wo_verify_engine",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_verify_engine @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-persist-stray-escalation-clock",
+      "arm": "wo_attribution",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_attribution @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-persist-stray-escalation-clock",
+      "arm": "prompt_cosmetic",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 prompt_cosmetic @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "evo-persist-stray-escalation-clock",
+      "arm": "log_format",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 log_format @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-cost-observability",
+      "arm": "wo_blocked_env_gate",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_blocked_env_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-cost-observability",
+      "arm": "weak_oracle_planner",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 weak_oracle_planner @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-cost-observability",
+      "arm": "wo_completion_gate",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_completion_gate @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-cost-observability",
+      "arm": "wo_verify_engine",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_verify_engine @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-cost-observability",
+      "arm": "wo_attribution",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 wo_attribution @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-cost-observability",
+      "arm": "prompt_cosmetic",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 prompt_cosmetic @ P1 baseline 同格复用"
+    },
+    {
+      "spec": "add-cost-observability",
+      "arm": "log_format",
+      "group": "R",
+      "repeats": 1,
+      "timeout": 7200,
+      "note": "meta_eval_p0 log_format @ P1 baseline 同格复用"
+    }
+  ]
+}

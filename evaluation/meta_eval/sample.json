@@ -1,0 +1,144 @@
+{
+  "generated_at": "2026-12-31T12:40:10Z",
+  "seed": 42,
+  "n_cells": 20,
+  "quota": {
+    "A": 7,
+    "R": 7,
+    "S": 6
+  },
+  "probe_grid": {
+    "spec": "evo-refine-midflight-outlier-dims",
+    "group": "A",
+    "wallclock_median_s": 182.3,
+    "selection_rule": "样本中 wallclock 中位最短的 R/A 组格"
+  },
+  "sampled": [
+    {
+      "spec": "evo-visual-low-contrast-gate",
+      "group": "A",
+      "wallclock_median_s": 462.7,
+      "n_baseline_runs": 1
+    },
+    {
+      "spec": "evo-add-codefix-test-targets-fallback-sanitization",
+      "group": "A",
+      "wallclock_median_s": 272.4,
+      "n_baseline_runs": 1
+    },
+    {
+      "spec": "dsh-primary-acceptance-switch",
+      "group": "A",
+      "wallclock_median_s": 672.9,
+      "n_baseline_runs": 1
+    },
+    {
+      "spec": "fenix-prototype",
+      "group": "A",
+      "wallclock_median_s": 432.7,
+      "n_baseline_runs": 3
+    },
+    {
+      "spec": "evo-persist-stray-escalation-clock",
+      "group": "A",
+      "wallclock_median_s": 5407.8,
+      "n_baseline_runs": 2
+    },
+    {
+      "spec": "evo-refine-midflight-outlier-dims",
+      "group": "A",
+      "wallclock_median_s": 182.3,
+      "n_baseline_runs": 1
+    },
+    {
+      "spec": "fix-fasttrack-freeze-branch-preservation",
+      "group": "A",
+      "wallclock_median_s": 492.6,
+      "n_baseline_runs": 1
+    },
+    {
+      "spec": "add-v3-spec-detail-page",
+      "group": "R",
+      "wallclock_median_s": 2774.8,
+      "n_baseline_runs": 1
+    },
+    {
+      "spec": "fix-mobile-breakpoint-hook-tables",
+      "group": "R",
+      "wallclock_median_s": 2734.7,
+      "n_baseline_runs": 1
+    },
+    {
+      "spec": "add-spec-archive",
+      "group": "R",
+      "wallclock_median_s": 3835.8,
+      "n_baseline_runs": 1
+    },
+    {
+      "spec": "add-verify-contract-autodraft",
+      "group": "R",
+      "wallclock_median_s": 1834.0,
+      "n_baseline_runs": 1
+    },
+    {
+      "spec": "add-cost-observability",
+      "group": "R",
+      "wallclock_median_s": 6688.5,
+      "n_baseline_runs": 1
+    },
+    {
+      "spec": "fix-provider-transient-backoff",
+      "group": "R",
+      "wallclock_median_s": 2794.8,
+      "n_baseline_runs": 3
+    },
+    {
+      "spec": "fix-mobile-touch-disclosure",
+      "group": "R",
+      "wallclock_median_s": 4206.2,
+      "n_baseline_runs": 1
+    },
+    {
+      "spec": "evo-fix-crossday-recurrence-fingerprint-normalization",
+      "group": "S",
+      "wallclock_median_s": 222.4,
+      "n_baseline_runs": 1
+    },
+    {
+      "spec": "evo-add-verification-report-commit-on-write",
+      "group": "S",
+      "wallclock_median_s": 432.6,
+      "n_baseline_runs": 1
+    },
+    {
+      "spec": "add-design-md-governance",
+      "group": "S",
+      "wallclock_median_s": 1723.9,
+      "n_baseline_runs": 3
+    },
+    {
+      "spec": "add-task-artifact-ownership-gate",
+      "group": "S",
+      "wallclock_median_s": 3455.2,
+      "n_baseline_runs": 3
+    },
+    {
+      "spec": "evo-add-self-review-dsh-events-dedup",
+      "group": "S",
+      "wallclock_median_s": 632.7,
+      "n_baseline_runs": 1
+    },
+    {
+      "spec": "evo-review-night-window-resume-hardening",
+      "group": "S",
+      "wallclock_median_s": 1343.5,
+      "n_baseline_runs": 1
+    }
+  ],
+  "preregister": {
+    "commit": "81081d7cac13f63e6a5c773572611b7c67315c9a",
+    "committed_at": "2026-12-31T20:39:11+08:00"
+  },
+  "n_full_cells": 134,
+  "n_probe_cells": 7
+}

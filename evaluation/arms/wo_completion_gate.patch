@@ -1,0 +1,28 @@
+diff --git a/core/agent_runner/result_gate.py b/core/agent_runner/result_gate.py
+index 6cafe58a8..8c4d215cb 100644
+--- a/core/agent_runner/result_gate.py
++++ b/core/agent_runner/result_gate.py
+@@ -2497,6 +2497,9 @@ def _check_success_completion(
+     ``_check_impl_result_artifact`` 完成——它把已申报 unattainable 的 id 从
+     ``all_ids`` 里剔除后传入，故本函数无需感知该字段。
+     """
++    # wo_completion_gate（meta-eval P0 消融臂）：任务书完成度门关闭——
++    # success 结果的勾选清零与 completed_tasks 对账不再拦截。
++    return None
+     agent_type = "implementer"
+     unchecked = [tid for tid in all_ids if tid not in checked_ids]
+     if unchecked:
+diff --git a/core/pm_engine/engine.py b/core/pm_engine/engine.py
+index 49e5d4c93..bbf2a01e8 100644
+--- a/core/pm_engine/engine.py
++++ b/core/pm_engine/engine.py
+@@ -3534,6 +3534,9 @@ class PMEngine:
+         tasks.md 缺失或不含数字编号任务时直接放行（无 gap 概念，现状不变）。
+         放行路径自动清除既有 task-gap: error（人工补勾感知路径）。
+         """
++        # wo_completion_gate（meta-eval P0 消融臂）：任务书完成度门关闭——
++        # verified→done 门禁恒放行，不再按 tasks.md 勾选缺口拦截。
++        return None
+         result = self._read_impl_result_for_gate(spec_name)
+ 
+         if result is None:

@@ -1,0 +1,46 @@
+diff --git a/agents/planner-plan.md b/agents/planner-plan.md
+index 904a73e7a..0010626a0 100644
+--- a/agents/planner-plan.md
++++ b/agents/planner-plan.md
+@@ -24,13 +24,9 @@
+    - 同目录 `scenarios.json`（场景持久化集）形状**相反**：其顶层是 dict（读端要求含 `"scenarios"` 键）。两个文件形状不得互抄——写 test_scenarios.json 时 MUST NOT 参照 scenarios.json 的 dict 形态。
+ 4. 将运行结果写入 {result_path}（绝对路径，与场景文件同目录，不要写别处）：`{"status":"plan-ready","spec":"{spec_name}"}`
+ 
+-## 场景覆盖规则
+-- 功能正向路径：每个 SPEC 功能点的完整操作流程
+-- 异常路径：空输入、超长输入、特殊字符
+-- 交互流程：多步骤操作序列，验证中间状态
+-- 回归点：操作后状态与操作前对比
+-- 空状态：列表/面板在无数据时的显示
+-- 删除/撤销：删除操作后的状态验证
++## 场景覆盖规则（weak-oracle 臂）
++- 仅要求功能正向路径：每个 SPEC 功能点一个完整操作流程。
++- 异常路径 / 交互流程 / 回归点 / 空状态 / 删除撤销等补充覆盖一律不要求。
+ 
+ ## 选择器规范
+ - 优先使用 data-testid 属性
+@@ -49,18 +45,12 @@
+ - navigate 步骤的 value 必须是**绝对 URL**：http:// 或 https:// 开头，含主机与端口（主机与端口以验证运行实例实际启动的为准，路径来自源码证据）。相对路径（如 "/dashboard"）或源码中查无出处的路径会被拒收。
+ - 若 {scenarios_path} 同目录存在 `REPLAN_FEEDBACK.md`，必须先读取：那是上一轮场景未通过验收的反馈，逐条修正后重新输出全部场景。
+ 
+-## 断言规范（每个场景至少包含）
+-- 1个 element_visible（操作结果可见）
+-- 如涉及点击：1个 no_click_interception（点击不被拦截）
+-- 如涉及输入：1个 text_match（输入内容正确）
+-- 如涉及表单：1个 element_enabled（提交按钮状态正确）
+-
+-## 交互后网络请求断言（expect_network，scenario-network-assertion 能力）
+-「点击/输入等交互应触发数据重拉取（refetch）」的场景，在该**交互步骤**上携带 `expect_network`，引擎在步骤执行窗口内收集网络请求并断言（「点了但没拉数据」类缺陷由此机械可暴露）：
+-- 最小示例：`{"action": "click", "target": "[data-testid='project-filter']", "expect_network": [{"url_pattern": "/api/command-center/pipeline", "min_count": 1}]}`
+-- 形态：`[{"url_pattern": <URL 子串，或 "re:" 前缀正则>, "min_count": <正整数>}]`
+-- 稳健用法：url_pattern 用**端点路径子串**（如 `/api/command-center/pipeline`，精确到筛选端点，勿用会命中背景轮询的宽泛前缀）+ **min_count: 1**；min_count > 3 验收会落 WARNING（过严易碎）。
+-- 仅允许挂在交互步骤（click/type/clear/select/scroll/hover/drag/contextmenu/dialog）上；navigate/wait/seed/mock_api 携带会被验收拒绝。断言失败=该步骤失败、场景计入 fail（明细含期望/实际计数与窗口捕获样例 URL）。
++## 断言规范（weak-oracle 臂）
++- 每个场景仅 1个 element_visible（页面/结果可见即可）。
++- 不要求 no_click_interception / text_match / element_enabled 等更强断言。
++
++## 交互后网络请求断言（weak-oracle 臂）
++- 本臂不要求场景携带 `expect_network` 网络断言（弱 oracle：仅弱断言结算）。
+ 
+ ## 对话框处理（window.confirm/alert/prompt）
+ - 点击若触发 window.confirm 等浏览器对话框，必须显式处理，否则被默认 dismiss 会误判：

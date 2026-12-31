@@ -1,0 +1,4 @@
+# cmd: /usr/bin/python3 /mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-run-meta-eval-sensitivity-batch-1798726336/evaluation/run_replay.py --arm wo_completion_gate --spec evo-refine-midflight-outlier-dims --timeout 7200 --fenixd-root /mnt/docker-nvme/root/fenixd-eval-pinned
+# load1_start: 9.04443359375
+# started: 20261231T161247Z
+{"run_record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-run-meta-eval-sensitivity-batch-1798726336/evaluation/runs/evo-refine-midflight-outlier-dims.wo_completion_gate.20261231T161255Z.json", "verdict": "pass", "daemon_final_status": "done", "regressed": 0, "timed_out": false}
