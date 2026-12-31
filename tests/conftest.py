@@ -30,6 +30,12 @@ import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
+# fixture 目录存放「组装迷你仓用的测试文件种子」（SPEC
+# add-l2-featurebench-derivation T2.2），不是可执行用例：种子 import 的
+# l2_mini 等宿主模块只在组装出的 tmp 迷你仓里存在，直接收集必然 collection
+# error——整目录排除出收集面（种子仍以文件内容被用例读取）。
+collect_ignore_glob = ["fixtures/**"]
+
 # 单工具调用硬上界：契约用例的兜底保险丝（design D3 单用例 ≤10s 量级）
 SUBPROCESS_TIMEOUT_S = 60
 

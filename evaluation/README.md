@@ -10,6 +10,8 @@
 | `build_sandboxes.py` | 患者沙箱构建器（Path 2：snapshot_manifest → worktree@父提交 + 四件套 + 知识快照） |
 | `run_replay.py` | 重放调度器（患者 × 消融臂 → 运行记录 + 冻结场景判定；`--rejudge` 判定器独立复跑） |
 | `run_swebench.py` | SWE-bench Verified 执行器（Path 1：F2P/P2P 官方判定语义） |
+| `l2_derive.py` | L2 特性任务自动派生器（克隆钉扎 → 基线 → 单测反向切片 → 跨 commit 特性识别 → 任务包落 `data/l2a/tasks/<id>/`） |
+| `l2_validate.py` | L2 任务三端自洽验证器（reference F2P / base fail / P2P 两端；invalid 不入 manifest，`--update-manifest` 重建） |
 | `aggregate_metrics.py` | P0 度量聚合器（含 593 归档离线回填支持） |
 | `bootstrap_ci.py` | 配对 bootstrap CI 与预注册判定规则 |
 | `report_html.py` | 批次静态观测报告渲染器（纯 HTML+CSS 单文件；v2.1/v3 schema 容错；缺口显「—」；零 JS） |
@@ -29,7 +31,11 @@
 - `reports/<批次>/`：批次报告包（`report.html` 静态观测报告、`metrics.json`、
   `repeatability.json`、`runs/` 归档），批末报告链自动产出并入库；
   `reports/index.html`：跨批索引（批次 / 日期 / 臂数 / 格数）。
-- 种子数据在 `../data/path1/`（SWE-bench 池+30 选）与 `../data/path2/`（归档扫描+30 选+快照锚点）。
+- 种子数据在 `../data/path1/`（SWE-bench 池+30 选）、`../data/path2/`（归档扫描+30 选+快照锚点）与 `../data/l2a/`（L2 路 A 派生任务包）。
+  - `../data/l2a/tasks/<id>/`：任务包三件（实现无关 `task.md` 内嵌 meta 锚点块、`hidden_tests.py`、`p2p_tests.py`，测试自上游原样抽取）；
+  - `../data/l2a/l2a_manifest.json`：有效任务 manifest（`valid_count` + 族标签，仅三端验证 valid 任务入册）；
+  - `../data/l2b/cards/`：L2 路 B 绿地需求卡（见 `docs/help/guides/ablation-protocol.md` §4/§8）。
+- 派生报告：`reports/l2a_derivation/l2a_derivation_report.md`（来源仓库、分布、验证结果、人工抽检口径）。
 
 ## 用法
 
@@ -48,6 +54,12 @@ python3 evaluation/run_replay.py --rejudge runs/<run_id>.json   # 判定器独�
 
 # T3 SWE-bench 执行器（Path 1）
 python3 evaluation/run_swebench.py --instance <instance_id> --timeout 3600 [--keep-sandbox]
+
+# L2 路 A 任务派生与三端验证
+python3 evaluation/l2_derive.py --repo <上游仓 URL> --out data/l2a/tasks \
+    --manifest data/l2a/l2a_manifest.json --family library --limit 5
+python3 evaluation/l2_validate.py --src-subdir src \
+    --results evaluation/runs/l2a_final --update-manifest
 
 # T4 聚合与统计
 python3 evaluation/aggregate_metrics.py --runs evaluation/runs --out evaluation/metrics.json

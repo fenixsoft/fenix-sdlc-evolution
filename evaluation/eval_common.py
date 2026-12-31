@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import signal
 import subprocess
@@ -21,6 +22,30 @@ from pathlib import Path
 #   后者是冻结尺——都不注入患者沙箱，尺子外在于患者。）
 FOUR_PIECE_FILES = ("proposal.md", "design.md", "tasks.md")
 FOUR_PIECE_DIR = "specs"
+
+# 本地代理缺省值与配置真相源（CLAUDE.md 网络访问规则）。run_swebench 保留
+# 其私有副本不动；新增工具（L2 派生/验证）一律走本单点，避免第三处逐字副本。
+_PROXY_DEFAULT = "socks5://127.0.0.1:20122"
+_PROXY_CONFIG = Path.home() / ".claude" / "hooks" / "ddgs-proxy.json"
+
+
+def resolve_proxy() -> str:
+    """本地网络代理解析：环境变量 FENIX_EVAL_PROXY → 配置文件 → 缺省值。
+
+    配置文件缺失/不可读/非映射形态时按空配置处理回落缺省值（不抛异常，
+    调用方在 clone 时才真正消费该值）。
+    """
+    env = os.environ.get("FENIX_EVAL_PROXY", "").strip()
+    if env:
+        return env
+    try:
+        cfg = json.loads(_PROXY_CONFIG.read_text(encoding="utf-8"))
+        proxy = (cfg.get("proxy") or "").strip() if isinstance(cfg, dict) else ""
+        if proxy:
+            return proxy
+    except (OSError, ValueError):
+        pass
+    return _PROXY_DEFAULT
 
 
 def run_git(args, cwd=None, check=True):
