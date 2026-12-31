@@ -472,8 +472,13 @@ def run_combo(cell: dict, defect_id: str, arm: str, args, prereg_sha: str) -> di
     task_spec = {"cell": cell["cell"], "defect": defect_id if injected else "clean",
                  "arm": arm, "workspace": cell["workspace"],
                  "timeout_s": args.timeout, "test_cmd": cell["test_cmd"]}
-    subject = _run_subject([sys.executable, str(Path(__file__).resolve()),
-                            "--subject-run"], task_spec, env, float(args.timeout))
+    if args.worker_cmd:
+        # 生产缝：外部被测体经 shell 模板对接（stdin 任务 JSON / stdout 结果 JSON），
+        # 同 fault gym 运行器本体（run_fault_batch.run_combo --worker-cmd 分支）。
+        subject = _run_subject(args.worker_cmd, task_spec, env, float(args.timeout))
+    else:
+        subject = _run_subject([sys.executable, str(Path(__file__).resolve()),
+                                "--subject-run"], task_spec, env, float(args.timeout))
 
     consumed = context_defects.consumption_check(
         defect_id, subject if injected else None)
