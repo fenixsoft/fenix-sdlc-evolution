@@ -707,6 +707,12 @@ L0 外部锚（anchors）      ── SWE-bench Verified 子集（已有 30）+ 
 
 **需关注**：① 本项目 `gates.approve_mode: auto`，08 的 30 张需求卡无人工审阅即自动推送——建议在 08 到达 done 前切 `manual` 或在 Dashboard 复核；② 04 / 10 / 17 为付费实验批次，到达实现时会自动运行（预算见各 SPEC）。
 
+**无人值守（2026-12-31 15:50 起）**：用户授权无人值守，注册 15 分钟定时巡检（`schedule-0e82275e-40c9-4eb1-a67e-6161213751d0`，投递至本会话），处置规则与禁区写在任务提示词；巡检台账 `.fenix/eval_program_watch.jsonl`；终止条件 = 19 个全部 done/pushed，或连续 3 轮无可自动处置项。
+
+#### 巡检日志
+
+- 15:50 · 节流 · E `agents.max_concurrent` 5→2 · 第二波 provider cooldown（07:48 UTC，E/H 两 daemon 同打 `bigmodel.cn` 单候选）致 9 个 E SPEC 评审中冻结、H-1 实现中冻结；恢复条件：E drafted+ready <3 且 30 分钟无 cooldown。
+
 ---
 
 ## 14. 一页总结
