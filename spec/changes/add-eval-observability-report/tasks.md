@@ -29,13 +29,13 @@
 ## 2. 索引与批末接入
 
 - [ ] 2.1 新建 `evaluation/report_index.py` 生成 `evaluation/reports/index.html`
-- [ ] 2.2 `run_batch.py` 批末调用两者，异常只记日志
+- [ ] 2.2 `run_batch.py` 批末先调 `aggregate_metrics.py`（本批 runs → `evaluation/reports/<batch>/metrics.json`）与 `repeatability.py`（同批落 repeatability.json），再调 report_html / report_index 渲染；任一步异常只记日志，不阻断批次
 
 ## 3. P1 重生成
 
-- [ ] 3.1 对 `reports/p1_baseline/` 生成 report.html 作为 v0 证据
+- [ ] 3.1 对 `evaluation/reports/p1_baseline/` 生成 report.html 作为 v0 证据
 
 ## 4. 测试与文档
 
 - [ ] 4.1 `tests/test_report_html.py`：null 口径、行数、索引行数、文件 < 2MB
-- [ ] 4.2 README 模块表与协议 §报告 小节
+- [ ] 4.2 `evaluation/README.md` 模块表登记 report_html.py / report_index.py；`docs/help/guides/ablation-protocol.md` 新增 §报告 小节（经 `/fenix-docs` 修订）

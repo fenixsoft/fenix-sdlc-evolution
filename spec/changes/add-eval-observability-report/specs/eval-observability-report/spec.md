@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: 批次报告渲染
-`report_html.py` SHALL 渲染设计稿 §12.3 全部区块，缺口显「—」。
+`report_html.py` SHALL 渲染设计稿 §12.3 的 v0 区块集（顶栏含分辨率徽标与数据新鲜度、护栏条、Core 4 + 自主五卡、产品层雷达占位、臂对照表 + `<details>` 抽屉、诊断折叠区），缺口显「—」；v2/v3 区块（纵向趋势、发布门面板、基准健康）不在本 SPEC 范围，留待后续 SPEC。
 
 #### Scenario: null 口径
 - **WHEN** metrics.json 中 `rework_loop_tokens.sum = null`
