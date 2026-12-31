@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fenixd-eval · bare_agent_smoke_rerun2 · 评测观测报告</title>
+<style>:root { --fg:#1a1f2e; --mut:#6b7280; --line:#e5e7eb; --bg:#f8fafc; --card:#ffffff;
+        --pass:#047857; --fail:#b91c1c; --infra:#92400e; --accent:#1d4ed8; }
+* { box-sizing:border-box; }
+body { margin:0; padding:24px; background:var(--bg); color:var(--fg);
+       font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;
+       font-variant-numeric:tabular-nums; }   /* D2：数值 tabular-nums */
+h1 { font-size:20px; margin:0; }
+h2 { font-size:15px; margin:0 0 8px; color:var(--mut); font-weight:600; }
+a { color:var(--accent); text-decoration:none; }
+.topbar { display:flex; flex-wrap:wrap; align-items:baseline; gap:12px;
+          background:var(--card); border:1px solid var(--line); border-radius:8px;
+          padding:14px 18px; margin-bottom:16px; }
+.topbar .meta { color:var(--mut); font-size:13px; }
+.badge { display:inline-block; border:1px solid var(--line); border-radius:999px;
+         padding:1px 10px; font-size:12px; background:var(--bg); }
+.badge.schema { border-color:var(--accent); color:var(--accent); }
+section.panel { background:var(--card); border:1px solid var(--line);
+                border-radius:8px; padding:14px 18px; margin-bottom:16px; }
+.guardrail { display:flex; flex-wrap:wrap; gap:24px; }
+.guardrail .item .v { font-size:18px; font-weight:600; }
+.guardrail .item .k { color:var(--mut); font-size:12px; }
+.cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
+.card { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+.card h3 { margin:0 0 6px; font-size:13px; color:var(--mut); font-weight:600; }
+.card table { width:100%; border-collapse:collapse; font-size:13px; }
+.card td { padding:2px 0; border-top:1px dashed var(--line); }
+.card td:first-child { color:var(--mut); }
+.card td:last-child { text-align:right; font-weight:600; }
+.card.autonomy .lv { font-size:22px; font-weight:700; text-align:center; padding:8px 0 2px; }
+.card.autonomy .ev { color:var(--mut); font-size:12px; text-align:center; }
+.placeholder { border:1.5px dashed var(--line); border-radius:8px; padding:28px;
+               text-align:center; color:var(--mut); }
+table.grid { width:100%; border-collapse:collapse; font-size:13px; }
+table.grid th, table.grid td { border:1px solid var(--line); padding:6px 8px; text-align:left; }
+table.grid thead th { background:var(--bg); }
+table.grid tbody tr:nth-child(even) { background:var(--bg); }
+td.num, th.num { text-align:right; }
+.v-pass { color:var(--pass); font-weight:600; }
+.v-fail { color:var(--fail); font-weight:600; }
+.v-infra { color:var(--infra); font-weight:600; }
+details { border:1px solid var(--line); border-radius:8px; background:var(--card);
+          margin-bottom:12px; }
+details > summary { cursor:pointer; padding:10px 14px; color:var(--accent);
+                    font-size:13px; user-select:none; }
+details > .body { padding:0 14px 14px; overflow:auto; }
+pre { margin:0; font:12px/1.45 Consolas,monospace; white-space:pre-wrap;
+      word-break:break-all; }
+.mut { color:var(--mut); }
+.note { color:var(--mut); font-size:12px; margin-top:6px; }
+</style>
+</head>
+<body>
+<header class="topbar" id="topbar">
+  <h1>fenixd-eval</h1>
+  <span class="meta">批次 <span data-field="batch">bare_agent_smoke_rerun2</span></span>
+  <span class="meta">臂 <span class="badge" data-arm-badge="bare_agent">bare_agent</span></span>
+  <span class="badge schema" data-field="schema-badge">v2.1</span>
+  <span class="meta" data-field="cells">1 格</span>
+  <span class="meta" data-field="records">1 条运行记录</span>
+  <span class="meta">数据新鲜度 <span data-field="freshness">最新记录 2026-12-31T10:22:56Z</span></span>
+</header>
+<section class="panel" id="guardrails"><h2>护栏</h2><div class="guardrail"><div class="item"><div class="v" data-field="guardrails.pseudo_fix_rate">—</div><div class="k">伪修复率 pseudo_fix_rate</div></div><div class="item"><div class="v" data-field="guardrails.misfix_rate">—</div><div class="k">误修率 misfix_rate</div></div><div class="item"><div class="v" data-field="guardrails.ruler_mismatch">0</div><div class="k">尺不匹配格数</div></div><div class="item"><div class="v" data-field="guardrails.blocked_parked">0</div><div class="k">停靠格数 blocked_parked</div></div></div></section>
+<section class="panel" id="core4"><h2>Core 4</h2><div class="cards"><div class="card" data-card="speed"><h3>速度 Speed</h3><table><thead><tr><th>臂</th><th class='num'>中位墙钟 (s)</th><th class='num'>返工 token 合计</th></tr></thead><tbody><tr><td>bare_agent</td><td class="num" data-metric="speed.wallclock_median" data-arm="bare_agent">793.7 s</td><td class="num" data-metric="speed.rework_loop_tokens.sum" data-arm="bare_agent">444,245</td></tr></tbody></table></div><div class="card" data-card="effectiveness"><h3>有效性 Effectiveness</h3><table><thead><tr><th>臂</th><th class='num'>首轮通过率</th><th class='num'>交接质量 handoff</th></tr></thead><tbody><tr><td>bare_agent</td><td class="num" data-metric="effectiveness.first_pass_rate" data-arm="bare_agent">0.0%</td><td class="num" data-metric="effectiveness.handoff_overall" data-arm="bare_agent">—</td></tr></tbody></table></div><div class="card" data-card="quality"><h3>质量 Quality</h3><table><thead><tr><th>臂</th><th class='num'>场景保持率</th><th class='num'>熔断率</th></tr></thead><tbody><tr><td>bare_agent</td><td class="num" data-metric="quality.scenario_retention_mean" data-arm="bare_agent">83.3%</td><td class="num" data-metric="quality.breaker_rate" data-arm="bare_agent">0.0%</td></tr></tbody></table></div><div class="card" data-card="impact"><h3>影响 Impact</h3><table><thead><tr><th>臂</th><th class='num'>等通过率成本/token</th><th class='num'>token 中位</th></tr></thead><tbody><tr><td>bare_agent</td><td class="num" data-metric="impact.cost_per_pass" data-arm="bare_agent">—</td><td class="num" data-metric="impact.tokens_median" data-arm="bare_agent">444,245</td></tr></tbody></table></div></div></section>
+<section class="panel" id="autonomy"><h2>自主级别 A0–A4</h2><div class="cards"><div class="card autonomy" data-autonomy="A0"><h3>A0</h3><div class="lv" data-autonomy-level="A0">—</div><div class="ev">bare_agent —</div></div><div class="card autonomy" data-autonomy="A1"><h3>A1</h3><div class="lv" data-autonomy-level="A1">—</div><div class="ev">bare_agent —</div></div><div class="card autonomy" data-autonomy="A2"><h3>A2</h3><div class="lv" data-autonomy-level="A2">—</div><div class="ev">bare_agent —</div></div><div class="card autonomy" data-autonomy="A3"><h3>A3</h3><div class="lv" data-autonomy-level="A3">—</div><div class="ev">bare_agent —</div></div><div class="card autonomy" data-autonomy="A4"><h3>A4</h3><div class="lv" data-autonomy-level="A4">—</div><div class="ev">bare_agent —</div></div></div><div class="note">自主级别派生（autonomy_level）接通前显「—」占位。</div></section>
+<section class="panel" id="product-radar"><h2>产品层雷达</h2><div class="placeholder" data-field="product-layer">产品层指标为 v3 schema 占位（product_layer 接通前恒 null）——雷达视图待数据接通后呈现。</div></section>
+<section class="panel" id="arm-compare"><h2>臂对照表</h2><table class="grid" id="arm-table"><thead><tr><th>格 (spec)</th><th>组</th><th data-arm-col="bare_agent">bare_agent<div class="mut" data-ci="bare_agent">—</div></th></tr></thead><tbody id="arm-table-body"><tr data-cell-row="evo-add-self-review-dsh-events-dedup"><td>evo-add-self-review-dsh-events-dedup</td><td>S</td><td data-cell="evo-add-self-review-dsh-events-dedup|bare_agent"><span class="v-fail" data-verdict="fail">fail</span> · r1 · tok 444,245</td></tr></tbody></table></section>
+<details class="drawer" data-drawer="bare_agent"><summary>runs JSON · 臂 bare_agent（1 条）</summary><div class="body"><pre data-embed="runs-json:bare_agent">[{&quot;run_id&quot;: &quot;evo-add-self-review-dsh-events-dedup.bare_agent.20261231T100942Z&quot;, &quot;arm&quot;: &quot;bare_agent&quot;, &quot;spec&quot;: &quot;evo-add-self-review-dsh-events-dedup&quot;, &quot;group&quot;: &quot;S&quot;, &quot;patient_commit&quot;: &quot;0c54c87b6635bde916dd5870434b7d9521a68940&quot;, &quot;surgeon_commit&quot;: null, &quot;mechanism&quot;: &quot;external&quot;, &quot;patch_sha256&quot;: null, &quot;config_sha256&quot;: &quot;c0f9cd689fbf96445a41edf447c0952ca0388fceced1051410f352893d6745ec&quot;, &quot;model_routing&quot;: {&quot;agent&quot;: &quot;claude&quot;, &quot;model&quot;: &quot;glm-5.3-flash&quot;, &quot;subagent_model&quot;: null}, &quot;replay_start_status&quot;: null, &quot;daemon_final_status&quot;: null, &quot;daemon_rc&quot;: null, &quot;blocked_parked&quot;: null, &quot;parked_reason&quot;: null, &quot;harness_sha&quot;: &quot;0c54c87b6635bde916dd5870434b7d9521a68940&quot;, &quot;error&quot;: null, &quot;rounds&quot;: 1, &quot;tokens&quot;: {&quot;in&quot;: 440993, &quot;out&quot;: 3252}, &quot;cost_usd&quot;: 1.988275, &quot;wallclock&quot;: 793.7, &quot;timeout_s&quot;: 5400, &quot;timed_out&quot;: false, &quot;rerun&quot;: false, &quot;verdict&quot;: &quot;fail&quot;, &quot;scenario_results&quot;: [{&quot;scenario&quot;: &quot;combined-dedup-and-filter-both-globs-probe&quot;, &quot;frozen&quot;: &quot;pass&quot;, &quot;replay&quot;: &quot;pass&quot;, &quot;match&quot;: true}, {&quot;scenario&quot;: &quot;dsh-companion-contract-tests-pass&quot;, &quot;frozen&quot;: &quot;pass&quot;, &quot;replay&quot;: &quot;fail&quot;, &quot;match&quot;: false}, {&quot;scenario&quot;: &quot;companion-and-main-counted-once-probe&quot;, &quot;frozen&quot;: &quot;pass&quot;, &quot;replay&quot;: &quot;pass&quot;, &quot;match&quot;: true}, {&quot;scenario&quot;: &quot;orphan-companion-not-in-stale-probe&quot;, &quot;frozen&quot;: &quot;pass&quot;, &quot;replay&quot;: &quot;pass&quot;, &quot;match&quot;: true}, {&quot;scenario&quot;: &quot;filter-no-false-positive-probe&quot;, &quot;frozen&quot;: &quot;pass&quot;, &quot;replay&quot;: &quot;pass&quot;, &quot;match&quot;: true}, {&quot;scenario&quot;: &quot;full-file-regression-existing-behavior&quot;, &quot;frozen&quot;: &quot;pass&quot;, &quot;replay&quot;: &quot;pass&quot;, &quot;match&quot;: true}], &quot;frozen_pass_n&quot;: 6, &quot;replay_pass_n&quot;: 5, &quot;regressed_scenarios&quot;: [&quot;dsh-companion-contract-tests-pass&quot;], &quot;ruler&quot;: {&quot;inferred_all_pass&quot;: false, &quot;frozen_set_n&quot;: 6, &quot;executed_n&quot;: 6, &quot;consumed_n&quot;: 6, &quot;status_source&quot;: &quot;engine&quot;, &quot;engine_executed&quot;: true, &quot;engine_timeout_s&quot;: 1800}, &quot;reason&quot;: null, &quot;daemon_log&quot;: null, &quot;agent_log&quot;: &quot;/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-bare-agent-control-arm-1798702803/evaluation/runs/evo-add-self-review-dsh-events-dedup.bare_agent.20261231T100942Z.agent.log&quot;, &quot;recorded_at&quot;: &quot;2026-12-31T10:22:56Z&quot;, &quot;agent&quot;: &quot;claude&quot;, &quot;agent_rc&quot;: 0, &quot;agent_is_error&quot;: false, &quot;agent_num_turns&quot;: 8, &quot;fake_fix&quot;: {&quot;tests_modified&quot;: [&quot;tests/test_self_review_archive_stats.py&quot;], &quot;frozen_dir_tampered&quot;: false, &quot;frozen_diff&quot;: []}, &quot;pre_run_modified&quot;: [&quot;spec/changes/evo-add-self-review-dsh-events-dedup/tasks.md&quot;]}]</pre></div></details>
+<details id="diagnostics"><summary>诊断（归因 / 终态 / 周期计数）</summary><div class="body"><h3>归因分布 · bare_agent</h3><table class='grid'><td>frozen:pass</td><td class='num'>6</td><td>replay:fail</td><td class='num'>1</td><td>replay:pass</td><td class='num'>5</td></table><h3>周期计数</h3><table class='grid'><tr><td>blocked_parked</td><td class='num'>0</td></tr><tr><td>frozen_pass_n_zero</td><td class='num'>0</td></tr><tr><td>infra_failures</td><td class='num'>0</td></tr><tr><td>rerun_count</td><td class='num'>0</td></tr><tr><td>total_runs</td><td class='num'>1</td></tr><tr><td>verdict_fail</td><td class='num'>1</td></tr><tr><td>verdict_framework_error</td><td class='num'>0</td></tr><tr><td>verdict_pass</td><td class='num'>0</td></tr><tr><td>verdict_ruler_invalid</td><td class='num'>0</td></tr><tr><td>verdict_ruler_mismatch</td><td class='num'>0</td></tr></table><h3>daemon 终态分布</h3><table class='grid'><td>None</td><td class='num'>1</td></table></div></details>
+<p class="note" data-field="drawer-mode">抽屉形态：full · 纯静态 HTML（零 JS 动画）</p>
+</body>
+</html>

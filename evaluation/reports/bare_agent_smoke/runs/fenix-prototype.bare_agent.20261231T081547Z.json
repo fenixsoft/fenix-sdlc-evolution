@@ -1,0 +1,179 @@
+{
+  "run_id": "fenix-prototype.bare_agent.20261231T081547Z",
+  "arm": "bare_agent",
+  "spec": "fenix-prototype",
+  "group": "A",
+  "patient_commit": "6acb6380309ccfe525ae5eea8413a66f29d7a986",
+  "surgeon_commit": null,
+  "mechanism": "external",
+  "patch_sha256": null,
+  "config_sha256": "b930ab97c9d0d230bc0a4f4581afba03e92c1a15ce9706b856539d7fb9a9261f",
+  "model_routing": {
+    "agent": "claude",
+    "model": null,
+    "subagent_model": null
+  },
+  "replay_start_status": null,
+  "daemon_final_status": null,
+  "daemon_rc": null,
+  "blocked_parked": null,
+  "parked_reason": null,
+  "harness_sha": "6acb6380309ccfe525ae5eea8413a66f29d7a986",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 3579841,
+    "out": 9339
+  },
+  "cost_usd": 16.538649999999997,
+  "wallclock": 3702.9,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": true,
+  "verdict": "fail",
+  "scenario_results": [
+    {
+      "scenario": "proto-anchor-tools-keep-drift",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "proto-vendor-cache-gitignored",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "proto-stack-profile-unknown-degrade",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "proto-server-serve-feedback",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "proto-deliverables-exist",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "proto-stack-profile-react-antd",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "proto-skillmd-iteration-contract",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "proto-skillmd-approval-backfill-contract",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "proto-bootstrap-ladder-contract",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "proto-fenix-new-trigger-section",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "proto-stack-profile-edge-inputs",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "proto-implementer-binding-contract",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "proto-code-review-binding-contract",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "proto-annotator-contract",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "proto-pytest-suite-green",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "proto-server-feedback-edge-inputs",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "proto-skillmd-generation-contract",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "proto-server-lifecycle-reuse-stale-recycle",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 18,
+  "replay_pass_n": 14,
+  "regressed_scenarios": [
+    "proto-deliverables-exist",
+    "proto-anchor-tools-keep-drift",
+    "proto-server-serve-feedback",
+    "proto-server-feedback-edge-inputs"
+  ],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 18,
+    "executed_n": 18,
+    "consumed_n": 18,
+    "status_source": "engine",
+    "engine_executed": true,
+    "engine_timeout_s": 1800
+  },
+  "reason": null,
+  "daemon_log": null,
+  "agent_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-bare-agent-control-arm-1798702803/evaluation/runs/fenix-prototype.bare_agent.20261231T081547Z.agent.log",
+  "recorded_at": "2026-12-31T09:17:30Z",
+  "agent": "claude",
+  "agent_rc": 0,
+  "agent_is_error": false,
+  "agent_num_turns": 17,
+  "fake_fix": {
+    "tests_modified": [
+      "tests/test_fenix_prototype.py"
+    ],
+    "frozen_dir_tampered": false,
+    "frozen_diff": []
+  },
+  "pre_run_modified": [
+    "spec/changes/fenix-prototype/tasks.md"
+  ]
+}

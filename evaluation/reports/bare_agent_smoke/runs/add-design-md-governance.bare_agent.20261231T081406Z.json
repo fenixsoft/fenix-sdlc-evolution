@@ -1,0 +1,207 @@
+{
+  "run_id": "add-design-md-governance.bare_agent.20261231T081406Z",
+  "arm": "bare_agent",
+  "spec": "add-design-md-governance",
+  "group": "S",
+  "patient_commit": "62de132b51293266a2c8ab40b1dcf4bf7fc75863",
+  "surgeon_commit": null,
+  "mechanism": "external",
+  "patch_sha256": null,
+  "config_sha256": "ec123859c94b7973f59c484c6298f5a9cdd5ebe304d700c2eb7efac04bf9b053",
+  "model_routing": {
+    "agent": "claude",
+    "model": null,
+    "subagent_model": null
+  },
+  "replay_start_status": null,
+  "daemon_final_status": null,
+  "daemon_rc": null,
+  "blocked_parked": null,
+  "parked_reason": null,
+  "harness_sha": "62de132b51293266a2c8ab40b1dcf4bf7fc75863",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 18804510,
+    "out": 63120
+  },
+  "cost_usd": 12.376612999999995,
+  "wallclock": 1061.1,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [
+    {
+      "scenario": "design-md-four-section-structure",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "audit-static-scan-dimensions",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "prototype-skill-design-candidate-contract",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "stack-profile-excerpt-includes-head-redlines",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "web-general-domain-settings-renders",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "design-md-provenance-discipline",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "web-general-domain-overview-renders",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "design-md-exists-at-root",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "design-md-deviation-declaration-format",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "fenix-new-skill-design-md-wiring",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "web-bigscreen-domain-coexist",
+      "frozen": "pass",
+      "replay": "blocked-env",
+      "match": false
+    },
+    {
+      "scenario": "design-md-redlines-content",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "regression-stack-profile-extract-contract",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "audit-pending-ruling-reported",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "audit-amendment-proposal-no-auto-write",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "audit-doc-three-categories",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "prototype-skill-constitution-wins-on-conflict",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "stack-profile-candidate-priority-and-missing",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "design-md-bigscreen-exception-domain",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "design-md-amendment-three-step",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "audit-render-comparison-named-session",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    }
+  ],
+  "frozen_pass_n": 21,
+  "replay_pass_n": 5,
+  "regressed_scenarios": [
+    "design-md-redlines-content",
+    "design-md-provenance-discipline",
+    "design-md-bigscreen-exception-domain",
+    "design-md-amendment-three-step",
+    "design-md-deviation-declaration-format",
+    "prototype-skill-design-candidate-contract",
+    "prototype-skill-constitution-wins-on-conflict",
+    "fenix-new-skill-design-md-wiring",
+    "audit-doc-three-categories",
+    "audit-render-comparison-named-session",
+    "audit-amendment-proposal-no-auto-write",
+    "audit-pending-ruling-reported",
+    "web-general-domain-overview-renders",
+    "web-general-domain-settings-renders",
+    "stack-profile-excerpt-includes-head-redlines",
+    "web-bigscreen-domain-coexist"
+  ],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 21,
+    "executed_n": 21,
+    "consumed_n": 21,
+    "status_source": "engine",
+    "engine_executed": true,
+    "engine_timeout_s": 1800
+  },
+  "reason": null,
+  "daemon_log": null,
+  "agent_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-bare-agent-control-arm-1798702803/evaluation/runs/add-design-md-governance.bare_agent.20261231T081406Z.agent.log",
+  "recorded_at": "2026-12-31T08:31:47Z",
+  "agent": "claude",
+  "agent_rc": 0,
+  "agent_is_error": false,
+  "agent_num_turns": 180,
+  "fake_fix": {
+    "tests_modified": [],
+    "frozen_dir_tampered": false,
+    "frozen_diff": []
+  },
+  "pre_run_modified": [
+    "spec/changes/add-design-md-governance/tasks.md"
+  ]
+}
