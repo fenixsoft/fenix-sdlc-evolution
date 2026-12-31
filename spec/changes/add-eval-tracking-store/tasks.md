@@ -17,8 +17,8 @@
 
 ## 1. 适配器
 
-- [ ] 1.1 新建 `evaluation/tracking.py`：`log_run(record, tracking_uri=None)`，params/metrics 映射（嵌套字段展平为 `tokens.in` 点路径键），null 跳过并返回 skipped，写入段进程内加锁串行化（design D3）
-- [ ] 1.2 按 run_id 幂等（已存在则跳过；run_id 取 record 顶层 `run_id` 字段，以 MLflow tag 承载 + search_runs 判存）
+- [x] 1.1 新建 `evaluation/tracking.py`：`log_run(record, tracking_uri=None)`，params/metrics 映射（嵌套字段展平为 `tokens.in` 点路径键），null 跳过并返回 skipped，写入段进程内加锁串行化（design D3）
+- [x] 1.2 按 run_id 幂等（已存在则跳过；run_id 取 record 顶层 `run_id` 字段，以 MLflow tag 承载 + search_runs 判存）
 - [ ] 1.3 安装并固定 `mlflow` 依赖（评测链路此前仅 PyYAML、无依赖清单；安装后在 evaluation/README.md 记录依赖与安装命令）
 
 ## 2. 接入
