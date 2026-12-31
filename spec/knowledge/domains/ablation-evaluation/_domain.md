@@ -1,5 +1,5 @@
 # 消融评测
-> 最后更新：2026-12-05 01:57 UTC+8
+> 最后更新：2026-12-31 16:57 UTC+8
 
 把「fenixd 某机制是否真的有用」变成可复现测量的实验基架域：历史任务冻结为
 患者沙箱，消融臂对外科医生施加机制开关，重放/执行器产出带臂标签的运行记录，
@@ -16,3 +16,4 @@
 | [bootstrap 统计推断](bootstrap-statistics.md) | 配对 bootstrap 置信区间与消融显著性预注册判定规则 | 2026-12-04 22:52 |
 | [消融实验协议](ablation-protocol.md) | 尺子原则、卫生条件、失败语义与分期的横切纪律 | 2026-12-04 22:52 |
 | [评测工具回归防线](regression-suite.md) | tests/ 黑盒 CLI 契约套件锁定 evaluation 五工具对外契约，产出 JUnit 供 verify regression 段与 code-fix D5 门消费 | 2026-12-05 01:57 |
+| [评测静态观测报告](eval-observability-report.md) | 批末把 metrics 与 runs 渲染为纯静态 HTML 报告与跨批索引，缺口显「—」 | 2026-12-31 16:57 |
