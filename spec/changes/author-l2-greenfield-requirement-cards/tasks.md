@@ -402,8 +402,8 @@
 
 ## 6. migration 族
 
-- [ ] 6.1 起草 migration-01..05 同上
-- [ ] 6.2 validate 全绿
+- [x] 6.1 起草 migration-01..05 同上
+- [x] 6.2 validate 全绿
 
 ## 7. cross 族
 
