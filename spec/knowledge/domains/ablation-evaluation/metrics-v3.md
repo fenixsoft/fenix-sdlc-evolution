@@ -1,6 +1,6 @@
 # 度量 v3 结果产品层指标
-<!-- knowledge: capability=metrics-v3 rev=1
-     sources=spec/changes/add-metrics-v3-outcome-product-layers -->
+<!-- knowledge: capability=metrics-v3 rev=2
+     sources=spec/changes/add-metrics-v3-outcome-product-layers,spec/changes/add-diagnostics-aggregation -->
 
 把运行记录、STATE 快照与告警机械算成业界三层口径（结果层 / 产品层 /
 诊断层 + 护栏）的研发质量指标，并支持对历史归档离线回填，是度量字典
@@ -33,9 +33,10 @@ v3 的计算底座。
   无 L3 扰动窗口）时输出 null。
 - null 纪律：字段不可得输出 null，禁止 0 伪装；报告渲染为「—」由静态
   观测报告侧负责。
-- 占位段：product_layer 与 diagnostics 只有 schema（段存在、指标值恒
-  null，段内 status 为元数据注解键而非指标值），由后续 SPEC 接通——
-  产品层 ← L2 隐藏测试与静态分析，诊断层 ← add-diagnostics-aggregation。
+- 占位段：product_layer 只有 schema（段存在、指标值恒 null，段内
+  status 为元数据注解键而非指标值），接通来源为 L2 隐藏测试与静态分析；
+  diagnostics 段输出六个诊断键实值，计算口径见
+  [诊断层聚合与阶段成本归因](diagnostics-aggregation.md)。
 - 字段名与口径以 `docs/help/reference/metrics-dictionary.md`（v3）为唯一
   字典，字典与实现同步维护；产品层字段标注「P1 接通」。
 - 聚合器 `--state` 可选传入 `.fenix/STATE.md` 快照，作为结果层与交接
@@ -65,3 +66,4 @@ v3 的计算底座。
 ## 溯源
 
 - 2026-12-31 add-metrics-v3-outcome-product-layers（spec/changes/add-metrics-v3-outcome-product-layers/）：新建能力页——结果层字段与分布口径、交接质量四代理与几何平均、护栏字段 0.0/null 判据、schema 开关与 v2.1 共存、归档回填脚本、度量字典升 v3
+- 2026-12-31 add-diagnostics-aggregation（spec/changes/add-diagnostics-aggregation/）：diagnostics 段由占位接通为六键实值，占位规则收窄至 product_layer
