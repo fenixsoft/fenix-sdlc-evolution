@@ -41,3 +41,8 @@ evaluation/faults/runs/
 # 产物不入库；evaluation/runs/ 已整体排除，tracking.db 落 evaluation/ 顶层，
 # 此处显式点名。* 兼顾 -wal/-shm 等 sqlite 伴生文件）
 evaluation/tracking.db*
+
+# 评测尺快照（data/path2/rulers/：L2 卡执行器评测期按 spec 再生的评分尺与
+# 场景快照，运行时产物不入库；预防性 ignore 收口 17 天 untracked 散件首现
+# 提示，admin 处置 2026-12-31。需版本化个别文件时用 git add -f 例外放行）
+data/path2/rulers/
