@@ -13,7 +13,7 @@
 ## Capabilities
 
 ### New Capabilities
-- `context-disturbance: 上下文扰动层与代理验证
+- `context-disturbance`: 上下文扰动层与代理验证
 
 ### Modified Capabilities
 

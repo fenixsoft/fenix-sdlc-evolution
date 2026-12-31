@@ -34,3 +34,9 @@
 ## [2026-12-29 04:04 UTC+8] lint | audit 体检（修 0 / 转写 0 / 待人工 3 / 过 9）
 ## [2026-12-30 04:01 UTC+8] lint | audit 体检（修 0 / 转写 0 / 待人工 3 / 过 9）
 ## [2026-12-31 04:00 UTC+8] lint | audit 体检（修 0 / 转写 0 / 待人工 3 / 过 9）
+## [2026-12-31 16:59 UTC+8] distill | add-eval-observability-report（第 1 轮，自动提交落库）
+## [2026-12-31 17:06 UTC+8] distill | author-l2-greenfield-requirement-cards（第 1 轮，自动提交落库）
+## [2026-12-31 17:19 UTC+8] distill | add-metrics-v3-outcome-product-layers（第 1 轮，自动提交落库）
+## [2026-12-31 17:51 UTC+8] distill | add-reference-spec-gold-standard（第 1 轮，自动提交落库）
+## [2026-12-31 17:58 UTC+8] distill | add-fault-injection-gym（第 1 轮，自动提交落库）
+## [2026-12-31 18:06 UTC+8] distill | add-l2-featurebench-derivation（第 1 轮，自动提交落库）

@@ -1,0 +1,4 @@
+[
+  {"kind": "signal", "signal_type": "run_stall_budget_warning", "spec": "add-omega-inflight", "severity": "major", "description": "实现停滞预算告警"},
+  {"kind": "signal", "signal_type": "maintree_stray_wip_stale", "spec": null, "severity": "major", "description": "全局散件告警"}
+]

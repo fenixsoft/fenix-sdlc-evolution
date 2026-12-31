@@ -13,3 +13,7 @@
 #### Scenario: fail-closed
 - **WHEN** fixture 金丝雀结果回归 2 格
 - **THEN** 报告 `gate: fail` 并列回归格
+
+#### Scenario: 池不足
+- **WHEN** 可用金丝雀格数不足集合规模
+- **THEN** 报告 `gate: fail`，标注 `insufficient`

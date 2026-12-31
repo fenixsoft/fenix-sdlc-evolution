@@ -7,7 +7,7 @@
 ## What Changes
 
 - 新增 `evaluation/autonomy_level.py`：从 STATE.md / admin_alerts.json / 审批记录算每 SPEC 人工触点 → A0–A2；L3 报告存在时给 A3 证据；接受门记录存在时给 A4 证据；输出级别 + 证据清单。
-- `aggregate_metrics.py` outcome_layer 增 `autonomy_level` 与项目级分布。
+- `metrics_v3.py` outcome_layer 增 `autonomy_level` 与项目级分布，经 `aggregate_metrics.py` 接入（装载 admin_alerts 传入 v3_sections）。
 
 ## Capabilities
 
@@ -21,6 +21,7 @@
 ## Impact
 
 - evaluation/aggregate_metrics.py
+- evaluation/metrics_v3.py
 - docs/help/reference/metrics-dictionary.md
 - tests/
 

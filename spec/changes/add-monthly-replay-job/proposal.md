@@ -12,7 +12,7 @@
 ## Capabilities
 
 ### New Capabilities
-- `monthly-replay: 月度回放回归检测
+- `monthly-replay`: 月度回放回归检测
 
 ### Modified Capabilities
 

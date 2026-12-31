@@ -11,6 +11,12 @@
 # - prepare    交付物语法编译门（ast.parse，幂等、秒级、零副作用——不产生
 #              __pycache__ 散件）：验证前的唯一环境门，python3 可用性与
 #              交付脚本语法健康在此前移暴露。
+#              修正（Administrator，2026-12-31，spec add-eval-observability-report）：
+#              扫描范围排除 evaluation/sandboxes/（消融评测患者沙箱，运行时
+#              生成、gitignored、非交付物）与符号链接条目——沙箱内 .fenix/
+#              指向已清理的 _surgeon/baseline 轨道，悬空链接令 rglob 直扫
+#              版以 FileNotFoundError 退出码 1 阻塞全部验证（患者树按
+#              patient-sandbox.md 纪律不得手工改动，故修契约不修沙箱）。
 # - serve/ready 整段省略：本项目无可服务实例，验证场景集为纯 cli kind
 #              （契约形态按场景集反推，verify-runner-engine——纯 cli 场景集
 #              serve/ready 合法省略，不回退 commands.start）。
@@ -24,10 +30,11 @@
 
 prepare:
   - run: >
-      python3 -c "import ast, pathlib, sys; files =
-      sorted(pathlib.Path('evaluation').rglob('*.py')); sys.exit(0) if not
-      files else [ast.parse(p.read_text(encoding='utf-8'), filename=str(p))
-      for p in files]"
+      python3 -c "import ast, pathlib, sys; root = pathlib.Path('evaluation');
+      skip = root / 'sandboxes'; files = sorted(p for p in
+      root.rglob('*.py') if skip not in p.parents and not p.is_symlink());
+      sys.exit(0) if not files else [ast.parse(p.read_text(encoding='utf-8'),
+      filename=str(p)) for p in files]"
     cwd: .
 
 # =============================================================================

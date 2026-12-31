@@ -377,41 +377,41 @@
 
 ## 1. 验证器
 
-- [ ] 1.1 新建 `evaluation/l2b_validate.py`：解包 reference.tar → 跑 hidden_tests / nfr_tests → 覆盖对账 → 盲解模式（裸 agent 从 spec.md 实现）→ 输出每卡结果
-- [ ] 1.2 `tests/test_l2b_validate.py` 用 1 张 fixture 卡（测试内以 tmp_path 编程构造迷你卡，不新增交付清单文件）验证通过 / 失败 / 缺覆盖三种结局
+- [x] 1.1 新建 `evaluation/l2b_validate.py`：解包 reference.tar → 跑 hidden_tests / nfr_tests → 覆盖对账 → 盲解模式（裸 agent 从 spec.md 实现）→ 输出每卡结果
+- [x] 1.2 `tests/test_l2b_validate.py` 用 1 张 fixture 卡（测试内以 tmp_path 编程构造迷你卡，不新增交付清单文件）验证通过 / 失败 / 缺覆盖三种结局
 
 ## 2. web 族
 
-- [ ] 2.1 起草 web-01..05（三档分布：≤3 两张 / 4–8 两张 / >8 一张），每卡六件
-- [ ] 2.2 对本族运行 validate 并修正至全绿
+- [x] 2.1 起草 web-01..05（三档分布：≤3 两张 / 4–8 两张 / >8 一张），每卡六件
+- [x] 2.2 对本族运行 validate 并修正至全绿
 
 ## 3. api 族
 
-- [ ] 3.1 起草 api-01..05 同上
-- [ ] 3.2 validate 全绿
+- [x] 3.1 起草 api-01..05 同上
+- [x] 3.2 validate 全绿
 
 ## 4. cli 族
 
-- [ ] 4.1 起草 cli-01..05 同上
-- [ ] 4.2 validate 全绿
+- [x] 4.1 起草 cli-01..05 同上
+- [x] 4.2 validate 全绿
 
 ## 5. lib 族
 
-- [ ] 5.1 起草 lib-01..05 同上
-- [ ] 5.2 validate 全绿
+- [x] 5.1 起草 lib-01..05 同上
+- [x] 5.2 validate 全绿
 
 ## 6. migration 族
 
-- [ ] 6.1 起草 migration-01..05 同上
-- [ ] 6.2 validate 全绿
+- [x] 6.1 起草 migration-01..05 同上
+- [x] 6.2 validate 全绿
 
 ## 7. cross 族
 
-- [ ] 7.1 起草 cross-01..05 同上
-- [ ] 7.2 validate 全绿
+- [x] 7.1 起草 cross-01..05 同上
+- [x] 7.2 validate 全绿
 
 ## 8. 清单与报告
 
-- [ ] 8.1 写 `data/l2b/l2b_manifest.json`（30 卡，族 / 档位 / REQ 数 / 测试数）；每卡目录 `data/l2b/cards/<id>/` 六件：spec.md / hidden_tests.py / nfr_tests.py / reference.tar / card.yaml / reference_spec.md
-- [ ] 8.2 写 `evaluation/reports/l2b_authoring/l2b_authoring_report.md`（分布表 + 盲解结果 + 已知局限）
-- [ ] 8.3 经 `/fenix-docs` 修订 `docs/help/guides/ablation-protocol.md`：在 §4 判定增补 L2 路 B 卡验收口径；新增「人工步骤：卡质量复核」一节（approve 门人工复核 30 卡，proposal「见协议『人工步骤』」即指向本节，为本次新增而非既有章节）
+- [x] 8.1 写 `data/l2b/l2b_manifest.json`（30 卡，族 / 档位 / REQ 数 / 测试数）；每卡目录 `data/l2b/cards/<id>/` 六件：spec.md / hidden_tests.py / nfr_tests.py / reference.tar / card.yaml / reference_spec.md
+- [x] 8.2 写 `evaluation/reports/l2b_authoring/l2b_authoring_report.md`（分布表 + 盲解结果 + 已知局限）
+- [x] 8.3 经 `/fenix-docs` 修订 `docs/help/guides/ablation-protocol.md`：在 §4 判定增补 L2 路 B 卡验收口径；新增「人工步骤：卡质量复核」一节（approve 门人工复核 30 卡，proposal「见协议『人工步骤』」即指向本节，为本次新增而非既有章节）

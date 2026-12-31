@@ -20,3 +20,21 @@
 #### Scenario: null 口径
 - **WHEN** 锚定集全部 human_rated=false
 - **THEN** κ = null 且报告提示待人工评分
+
+### Requirement: judge 异族校验
+`judge.py` SHALL 校验 judge 模型族与被评车道模型族不同；配置显式允许降级时 SHALL 输出 `judge_same_family: true`。
+
+#### Scenario: 同族未允许降级
+- **WHEN** judge 模型族与被评车道模型族相同且未配置降级
+- **THEN** 不出分并以非 0 退出码提示异族要求
+
+#### Scenario: 显式降级
+- **WHEN** 配置允许同族降级
+- **THEN** 正常出分且输出带 `judge_same_family: true`
+
+### Requirement: 分层抽样
+`sample_audit.py` SHALL 按车道 × 任务族分层抽取转录；无既有转录的车道 SHALL 登记空层并标注。
+
+#### Scenario: 分层输出
+- **WHEN** 对既有 runs 运行分层抽样
+- **THEN** 输出车道 × 任务族的样本清单，无转录车道显式标 0

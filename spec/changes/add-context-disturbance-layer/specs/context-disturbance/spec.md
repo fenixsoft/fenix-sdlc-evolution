@@ -12,7 +12,7 @@
 
 #### Scenario: Δ 表
 - **WHEN** 批次完成
-- **THEN** `context_layer_p1_metrics.json` 含每类缺陷的 Δtokens / Δrounds / Δhandoff_* 与 CI
+- **THEN** `context_layer_p1/metrics.json` 含每类缺陷的 Δtokens / Δrounds / Δhandoff_* 与 CI
 
 ### Requirement: 验证结论
 报告 SHALL 按 §2.6.5 规则给出「代理有效 / 代理失效」结论。

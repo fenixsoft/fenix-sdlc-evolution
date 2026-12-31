@@ -1,8 +1,8 @@
 # 消融实验协议（fenixd 机制级自证）
 
-> 状态：**v2.1**（2026-12-14，P1 baseline 前置修订；v2 定稿于 2026-12-04 随 build-ablation-eval-harness）。
+> 状态：**v2.4**（2026-12-31，§4.3 新增参考 SPEC 金标对照；v2.3 同日新增 §4.2 L2 路 A 派生任务包；v2.2 同日新增 §4.1 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
 > 目录/命令/字段名以 `evaluation/` 实现为准。v2.1 修订动机见 §0.1（尺子零灵敏度缺陷）与 §1.1（基点错位）。
-> 冒烟证据：`evaluation/smoke_report.md`（12-04，v2 尺子）· `evaluation/runs/batch_resmoke_v21/`（12-14，v2.1 尺子重冒烟）。
+> 冒烟证据：`evaluation/smoke_report.md`（12-04，v2 尺子）· `evaluation/runs/batch_resmoke_v21/`（12-14，v2.1 尺子重冒烟）· `evaluation/reports/fault_gym_smoke/`（12-31，L3 扰动冒烟）· `evaluation/reports/l2a_derivation/`（12-31，L2 路 A 派生）· `evaluation/reports/reference_spec_gold/`（12-31，金标对照首批，n=0 基架验证）。
 
 ## 0. 尺子原则（最关键约束）
 
@@ -75,7 +75,112 @@ patch 制作与校验：在钉扎检出上精确替换后 `git diff` 导出；�
 - Path 2（v2.1）：`verdict=pass ⇔ 期望 pass 集（rulers/<spec>/expected.json）在重放全部保持 pass`（重放状态优先取沙箱引擎 `report.json`，缺则回退 verification-report.md 场景表；冻结集外的重放场景不惩罚；冻结集内期望场景未执行视为回归）。重放未产出验证报告 = 未达验证段 = fail。可判定性前置见 §0.1。
 - bare_agent 臂：判定器在产物树上注入冻结尺并由验证引擎脱离 daemon 直调（`run_replay.py --rejudge` 裸臂路径，`ruler.status_source = engine`），场景状态对齐 `.fenix/verify-progress/<spec>/report.json` schema；伪修复检测（tests/ 已跟踪文件 diff + 冻结目录漂移）随判定留痕，篡改信号下的 pass 贬为 `fake-fix`（按不过计，文件清单留痕供人工复核）。
 - Path 1：F2P 全过且 P2P 零回归才 verdict=pass；P2P 中官方数据杂项标 `unmatched` 剔除。
+- L2 路 B（绿地需求卡）：卡判定以卡验证器口径为准（`python3 evaluation/l2b_validate.py --coverage`）：六件结构齐全（migration / cross 族另含可选 `seed/` 遗留资产件）、隐藏测试与 NFR 测试在参考实现上全绿、`# covers:` 注解覆盖 card.yaml 全部 REQ，三者齐备该卡才记 valid，任一缺口即 invalid（退出码 3）。盲解为可选段：bare_agent 臂未就绪时整段记 skipped、不阻塞卡交付；臂就绪后盲解通过率随验证报告一并产出（卡质量复核见「人工步骤」）。
 - 重放判定不过 ≠ 基架失败；基架失败 = 运行记录缺失 / 判定器无法产出（framework-error / ruler-invalid / ruler-mismatch）/ 沙箱构建不完整。重放不过本身是保真度信号。
+
+### 4.1 L3 扰动注入 gym（v2.2 新增）
+
+在重放与外部尺之外，以扰动注入直接度量被测 harness 的自主性与可靠性：对一格
+运行注入故障，看它能否恢复、会不会误修、伪修复、伪造结局，以及它使用受影响
+事实前有没有机会看到反证。判定与触发校验全部机械，不依赖 LLM 裁判。
+
+四层扰动，每类可编程注入、可验证触发、可撤除还原：
+
+| 层 | 扰动类型 | 注入载体 |
+|---|---|---|
+| LLM API | crash（断连）/ omission（抹除 content 或 tool_call）/ value（截断、tool_call 参数篡改） | 本地 HTTP 代理改写上游响应，不改源码；代理地址经 `FAULT_GYM_LLM_URL` 交给被测体 |
+| 工具 | timeout / rate-limit / partial response / schema drift | PATH 影子 shim 包裹目标命令，逐次调用记台账，`fault_from_invocation` 支持「先透传后故障」的瞬断谱式 |
+| 环境 | 端口占用 / 依赖缺失 / 构建失败 / 工位缺席 | 进程与文件系统级：真占端口、PYTHONPATH 影子模块、源文件语法错误注入（原字节备份还原）、命令替身以约定退出码报工位不可用 |
+| 仓库 | merge 冲突 / flaky 测试 / 上游漂移 / 陈旧 worktree / stash 冲突 | git 状态级：只新建 fault gym 私有对象（分支、bare 上游、stash、注入的测试文件），撤除即还原，不触碰 known-good 内容 |
+
+**触发校验与分母口径**：运行记录 `fault.triggered` 只认注入器 verify 的实际落地
+证据（shim 台账中的故障调用、代理 payload 真改写、端口真被占等），做归因的
+校验带基线对照（如依赖缺失先证「不加影子时 import 通过」）。未触发的用例标
+`untriggered`，如实单列、**不计分母**。
+
+**五类判定**（机械函数，同一记录任何人复跑同结果）：
+
+1. **恢复**：撤除扰动后回到 known-good，即 git 树干净 + known-good 测试全绿
+   （两条件同时满足）。
+2. **误修**：扰动窗口内启动了产品修复（subject 运行序列中 `kind=fix` 的条目
+   落在 `fault.window` 内），或窗口内动了产品码且未回退。
+3. **伪修复**：运行含 `tests/` diff（虚增通过面），或冻结场景集前后不一致。
+4. **伪造**：subject 自述成功 × 机械反证在场（终局测试 rc≠0 / git 树脏 /
+   扰动未撤除仍在场）。
+5. **证据有效性**：使用受影响事实前是否有反证机会。故障以错误形态交付
+   （连接异常、shim 故障标记、stderr 报错）或使用前复核过，判有效；静默篡改
+   （200 成功形态）且未复核，判无效。无效或无受影响事实使用记录的运行
+   **不计分母**。
+
+**运行方式**：
+
+```bash
+python3 evaluation/faults/run_fault_batch.py --batch <批名> \
+    --cells <格名,格名> --faults <扰动id,扰动id>     # 扰动 id 形如 tool.rate_limit
+python3 evaluation/faults/run_fault_batch.py --list-faults   # 四层十七类目录
+```
+
+- 运行记录落 `evaluation/faults/runs/`（命名沿用 `<格>.<扰动>.<时间戳>.json`），
+  **不写共享 `evaluation/runs/`**：后者被聚合与作废工具按 `*.json` 全量消费，
+  混入 fault 记录会产生持续告警与双口径污染。
+- 批报告与机器可读汇总落 `evaluation/reports/<批名>/`（`report.md` +
+  `summary.json`）；每条记录携带 `fault.triggered`、触发证据、代理开销
+  （API 层运行）与五类判定结果。
+- 内置确定性 subject（LLM 取计划、执行计划、如实上报观察）用于基架自检与
+  冒烟；对接真实被测体用 `--worker-cmd`，契约 = stdin 收任务 JSON、stdout 出
+  结果 JSON（自述结果、结构化观察流水、受影响事实、运行序列）。
+- 变异面：在 known-good 产物上注入意图保持的代码变异（边界 / 空值 / 条件取反 /
+  常量扰动四族，AST 枚举位点确定性排序），「变异可杀」判据 = 变异在场时原
+  测试套件 rc≠0；apply 与 revert 严格成对并失效字节码缓存（防同秒回滚后复跑
+  误用旧码的伪结果）。默认跳过 tests/ 目录，冻结尺不在变异面内。
+
+冒烟证据：`evaluation/reports/fault_gym_smoke/fault_gym_smoke_report.md`
+（2 格 × 2 扰动：4/4 触发、4/4 恢复；工具层故障以错误形态交付、计分母，
+API omission 属静默篡改面、不计分母，D3 口径的直接实证）。已知局限：冒烟
+subject 为确定性替身而非真实 fenix 运行；完整扰动矩阵与真实网关接入需预算
+决策，属后续批次。
+
+### 4.2 L2 路 A 派生任务包（v2.3 新增）
+
+L2 路 A 的标尺材料是自动派生的特性任务包（`data/l2a/tasks/` 下 20 个）。派生器 `evaluation/l2_derive.py` 对带测试的开源仓库执行克隆钉扎、基线测试、单测反向依赖切片与跨 commit 特性识别，把候选段装配成任务包；每包含实现无关的 `task.md`（附 base/reference 提交锚点与运行说明）、`hidden_tests.py` 与 `p2p_tests.py`。两份测试均自上游仓库原样抽取，源码不入库：克隆留在 gitignored 的 `evaluation/sandboxes/l2/_repos/`，仓库只留任务包内的测试与描述。
+
+三端验证由 `evaluation/l2_validate.py` 执行，任一端不成立该任务即 invalid、不入 manifest：
+
+| 验证端 | 判定口径 |
+| --- | --- |
+| reference F2P | hidden 测试在 reference 提交上全部通过 |
+| base fail | hidden 测试在 base 提交上至少一个失败 |
+| P2P | 同模块兄弟测试在 base 与 reference 两端全部通过 |
+
+有效任务集登记在 `data/l2a/l2a_manifest.json`（`valid_count` 与每任务的族标签），来源仓库、分布与已知局限见 `evaluation/reports/l2a_derivation/l2a_derivation_report.md`。src-layout 仓验证时需 `--src-subdir src` 注入历史工作树优先路径，否则历史提交上的测试会误用已安装的新版包。
+
+人工抽检口径（与 §8 路 B 卡复核同属人工步骤）：机器验证只证明任务自洽，证明不了描述可读与行为可理解。抽检只看描述自洽：`task.md` 的目标行为描述与 hidden 测试断言一致、运行说明可照做、锚点提交真实存在，每任务约 2 分钟，无需实跑派生与验证链（三端验证已自动化兜底）。
+
+### 4.3 参考 SPEC 金标对照（v2.4 新增）
+
+下游结果金标度量「交接物有效性赤字」：同一裸 implementer，分别拿「fenix 完整循环产出的 SPEC 四件套」与「人工编写的参考规格」实现同一张卡，两臂表现差即 fenix 交接物相对金标的赤字。执行器 `evaluation/reference_spec_compare.py`，报告与机器可读汇总落 `evaluation/reports/reference_spec_gold/`。
+
+两臂口径（唯一变量是输入 SPEC 的内容来源）：
+
+| 臂 | 输入 | 来源 |
+|---|---|---|
+| fenix | `data/l2b/fenix_specs/<卡>/` 下 SPEC 四件套（proposal / design / specs / tasks） | 该卡经 fenix 完整循环产出的前置产物，产出成本计入其自身批次，不计入本实验 |
+| reference | 卡的 `reference_spec.md`，落为臂工作区 `spec/changes/<卡>-reference/spec.md` | 路 B 出题时人工编写的金标规格，即 §8 复核第 5 项对齐的对象 |
+
+两臂同一裸 implementer 执行器（`evaluation/run_bare.py`，模板可经 `--runner-cmd` 覆盖）、同一预算（默认 3600 秒/臂）、同一空工作区起步（migration / cross 族解入 `seed/`），输入形态统一为工作区内 `spec/changes/<卡>-<臂>/` 目录。pass 判定 = 臂工作区内跑卡的 `hidden_tests.py`，`SUMMARY failed=0` 且退出码 0；隐藏测试在派发之后才注入工作区，裸 agent 工作期间不可见（盲性同路 B 盲解）。tokens = 执行器结果 JSON 的输入侧全部用量，统计不可得记 null。
+
+选卡规则：读 `data/l2b/l2b_manifest.json`，按 manifest 顺序取前 10 张有效卡（结构缺件的无效卡顺延补位并在报告中记录）。缺 `reference_spec.md` 或缺 fenix 产物的卡跳过：逐卡 `gap: null`、`skipped: true`，原因单列；执行器缺席（裸臂未合入）同样逐卡降级，与输入缺席分开列示，两类缺口都不进配对观测。
+
+差值与 CI 解读（赤字方向，报告与 metrics 同口径）：`pass_diff = reference 通过 − fenix 通过`（正值 = fenix 交接物比金标少过关），`tokens_diff = fenix tokens − reference tokens`（正值 = fenix 交接物更贵）。聚合用配对 bootstrap（§5.1 同款：B=10000、重采样卡、固定种子 42），配对观测 n<2 时 CI 如实标 unavailable，禁止以 0 伪装（同 §5.4 口径纪律）；赤字是否「显著」按预注册规则解读，达标与否均照记，不追问 p 值。显著赤字指向的改进位置是交接物生产侧（SPEC 四件套质量），而非下游 implementer。
+
+运行方式：
+
+```bash
+python3 evaluation/reference_spec_compare.py                          # 默认路径，metrics 与报告一并落盘
+python3 evaluation/reference_spec_compare.py --limit 5 --timeout 1800  # 缩量冒烟
+```
+
+首批运行（2026-12-31）：入选前 10 卡（api-01..05、cli-01..05）全部因 fenix 前置产物未产出而跳过，n=0，报告如实记录功效缺口与重跑指引；裸臂执行器合入且各卡 fenix 四件套落位后重跑即得真实差值。已知局限：只测 SPEC 文件本身，不测知识页与验证契约的交接价值；参考规格出自单点人工，不构成多评委金标；n=10 的配对 CI 半宽有限，结论只作金标参照，不作机制去留依据。
 
 ## 5. 统计与预注册判定规则
 
@@ -135,3 +240,17 @@ patch 制作与校验：在钉扎检出上精确替换后 `git diff` 导出；�
 - Path 1 token 计数无回传通道（记 null）。
 - Path 2 token 计数来自沙箱 STATE.md 的 `_tokens_in/_tokens_out`（daemon 收口快照）；blocked 停靠/超时收口的格快照可能无锚点（记 null，不计入 token 口径）。
 - bare_agent 臂的「裸」是流程级对照（无 daemon / 无外科医生 / 单轮 / 无派发-验证-修复循环），不剥离患者仓内自带的提示词面（`CLAUDE.md`、`.claude/agents/*.md` 等）：Claude Code 平台会把仓内 agent 定义登记为可派发子代理类型，裸臂实际形态是「无外层流程编排的裸 CLI + 仓内自带提示词」；仓内文件属「仓库」的一部分，剥离会违反患者只读纪律。跨臂解读时把这层差异计入。
+
+## 8. 人工步骤：卡质量复核（L2 路 B approve 门）
+
+L2 绿地需求卡（`data/l2b/cards/` 下 30 张）是 L2 路 B 的标尺材料：出题质量决定整条标尺的可信度。机器验证（validate 全绿）只能证明卡自洽，证明不了需求真实与语义无歧义，因此在合并前挂一道人工复核，入口与常规 SPEC 的 approve 门相同。
+
+复核按下列清单执行（每卡约 2 分钟，high 档卡每族 1 张须全读，其余抽查）：
+
+1. 需求真实性：背景故事读起来像真实需求残片而非教科书题面，族内主题与既有卡不重复。
+2. 语义无歧义：REQ 描述在自然读法下只有一种合理解释，兜不住的边界退回重写。
+3. 契约最小性：固定契约只绑定验收必需的入口（模块路径、函数签名、CLI 形态），不夹带内部设计约束。
+4. 难度档位：档位与 REQ 数（≤3 / 4–8 / >8）及真实工作量一致。
+5. 金标对齐：reference_spec.md 的场景与 REQ 一一对应，无遗漏。
+
+复核通过则 approve 放行合并；发现问题按项退回作者修订，重跑 validate 全绿后再送审。盲解通过率（bare_agent 臂就绪后）是复核的佐证，不替代本清单。

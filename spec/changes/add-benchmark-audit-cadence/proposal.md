@@ -12,7 +12,7 @@ SWE-bench Pro V2：731 任务中 480 需修复/退役。评测集需季度审计
 ## Capabilities
 
 ### New Capabilities
-- `benchmark-audit: 基准腐化审计节律
+- `benchmark-audit`：基准腐化审计节律
 
 ### Modified Capabilities
 

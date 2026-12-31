@@ -55,6 +55,7 @@ EVAL_ROOT = Path(__file__).resolve().parent
 RUNS_DIR = EVAL_ROOT / "runs"
 REPORTS_DIR = EVAL_ROOT / "reports"
 LOG_TAIL_LINES = 4000  # daemon 日志归档尾部行数（全量日志留在沙箱重建前即丢弃）
+RUN_JSONL_TAIL_LINES = 4000  # per-run 转录归档尾部行数（诊断层 usage 事件输入面）
 
 
 def load_env_file(path: Path) -> dict:
@@ -167,7 +168,14 @@ def arm_kind(arm_name: str) -> str | None:
 
 
 def _archive_artifacts(sandbox: Path, spec: str, dest: Path) -> list:
-    """重放产物留痕（沙箱重建前）。只复制存在的文件，返回相对名列表。"""
+    """重放产物留痕（沙箱重建前）。只复制存在的文件，返回相对名列表。
+
+    转录归档（SPEC add-diagnostics-aggregation 1.3）：沙箱 ``.fenix/runs/*.jsonl``
+    尾部逐文件落 ``<dest>/runs/<原名>``——诊断层的 per-run usage 事件输入面
+    （车道→阶段 token 归因与 harness_tax 组件成本从转录 usage 事件差分）。
+    纯增量：只新增 ``runs/`` 子目录，既有候选文件与日志尾归档不动，既有消费
+    方（aggregate_metrics 的 tests.diff / l3_window 标志注入等）零影响。
+    """
     saved = []
     candidates = {
         "verification-report.md": sandbox / "spec" / "changes" / spec / "verification-report.md",
@@ -190,6 +198,23 @@ def _archive_artifacts(sandbox: Path, spec: str, dest: Path) -> list:
             lines = log.read_text(encoding="utf-8", errors="ignore").splitlines()
             (dest / "fenixd.tail.log").write_text("\n".join(lines[-LOG_TAIL_LINES:]), encoding="utf-8")
             saved.append("fenixd.tail.log")
+    except OSError:
+        pass
+    runs_dir = sandbox / ".fenix" / "runs"
+    try:
+        if runs_dir.is_dir():
+            transcripts_dir = dest / "runs"
+            transcripts_dir.mkdir(parents=True, exist_ok=True)
+            for src in sorted(runs_dir.glob("*.jsonl")):
+                if not src.is_file():
+                    continue
+                try:
+                    lines = src.read_text(encoding="utf-8", errors="ignore").splitlines()
+                    (transcripts_dir / src.name).write_text(
+                        "\n".join(lines[-RUN_JSONL_TAIL_LINES:]), encoding="utf-8")
+                    saved.append(f"runs/{src.name}")
+                except OSError:
+                    continue
     except OSError:
         pass
     return saved
@@ -370,10 +395,15 @@ def finalize_reports(plan: dict, plan_path: Path, batch_dir: Path,
         print(f"警告: 批末报告步骤 archive_runs 失败（{e}）；不阻断批次", file=sys.stderr)
         steps["archive_runs"] = f"failed: {e}"
     py = sys.executable
+    rulers_dir = EVAL_ROOT.parent / "data" / "path2" / "rulers"
+    agg_cmd = [py, str(EVAL_ROOT / "aggregate_metrics.py"), "--runs", str(runs_dest),
+               "--out", str(dest / "metrics.json")]
+    if rulers_dir.is_dir():
+        # 诊断层 oracle 分布输入面（add-diagnostics-aggregation）：仓内冻结
+        # 场景集在场即显式传入（CLI 缺省封闭，不自动探测）
+        agg_cmd += ["--rulers", str(rulers_dir)]
     steps["aggregate_metrics"] = _run_step(
-        "aggregate_metrics",
-        [py, str(EVAL_ROOT / "aggregate_metrics.py"), "--runs", str(runs_dest),
-         "--out", str(dest / "metrics.json")])
+        "aggregate_metrics", agg_cmd)
     steps["repeatability"] = _run_step(
         "repeatability",
         [py, str(EVAL_ROOT / "repeatability.py"), "--runs", str(runs_dest),

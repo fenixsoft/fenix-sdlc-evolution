@@ -6,13 +6,13 @@
 
 ## What Changes
 
-- `evaluation/reference_spec_compare.py`：10 张卡 × {fenix 产出 SPEC, reference_spec.md} 两臂裸 implementer → pass / tokens → 差值 + CI。
+- `evaluation/reference_spec_compare.py`：10 张卡 × {fenix 产出 SPEC, reference_spec.md} 两臂裸 implementer（fenix 臂输入为各卡经 fenix 循环产出的 SPEC 四件套前置产物）→ pass / tokens → 差值 + CI。
 - 报告。
 
 ## Capabilities
 
 ### New Capabilities
-- `reference-spec-gold: 参考 SPEC 金标对照实验
+- `reference-spec-gold`: 参考 SPEC 金标对照实验
 
 ### Modified Capabilities
 

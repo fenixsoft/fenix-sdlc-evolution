@@ -143,21 +143,21 @@
 
 ## 1. 派生器
 
-- [ ] 1.1 新建 `evaluation/l2_derive.py`：克隆钉扎 → 运行测试建立基线 → 单测反向依赖切片 → 跨 commit 特性识别 → 任务包落 `data/l2a/tasks/<id>/`（每包含 task.md、hidden_tests.py 与 p2p_tests.py，附 base/reference 提交）
-- [ ] 1.2 task.md 为实现无关描述（不引用具体函数名以外的实现细节），附 base/reference 提交与运行说明
+- [x] 1.1 新建 `evaluation/l2_derive.py`：克隆钉扎 → 运行测试建立基线 → 单测反向依赖切片 → 跨 commit 特性识别 → 任务包落 `data/l2a/tasks/<id>/`（每包含 task.md、hidden_tests.py 与 p2p_tests.py，附 base/reference 提交）
+- [x] 1.2 task.md 为实现无关描述（不引用具体函数名以外的实现细节），附 base/reference 提交与运行说明
 
 ## 2. 验证器
 
-- [ ] 2.1 新建 `evaluation/l2_validate.py`：三端验证（reference F2P / base fail / P2P），invalid 任务标 invalid 不入 manifest
-- [ ] 2.2 构造最小可派生仓库 fixture `tests/fixtures/l2_mini_repo/`（含 README 与测试）
+- [x] 2.1 新建 `evaluation/l2_validate.py`：三端验证（reference F2P / base fail / P2P），invalid 任务标 invalid 不入 manifest
+- [x] 2.2 构造最小可派生仓库 fixture `tests/fixtures/l2_mini_repo/`（含 README 与测试）
 
 ## 3. 产出 20 任务
 
-- [ ] 3.1 选 ≥3 个带测试开源仓库（经本地代理克隆）派生并验证，直至 20 个有效任务
-- [ ] 3.2 写 `data/l2a/l2a_manifest.json` 与 `evaluation/reports/l2a_derivation/l2a_derivation_report.md`（分布：族 / 难度 / 测试数）
+- [x] 3.1 选 ≥3 个带测试开源仓库（经本地代理克隆）派生并验证，直至 20 个有效任务
+- [x] 3.2 写 `data/l2a/l2a_manifest.json` 与 `evaluation/reports/l2a_derivation/l2a_derivation_report.md`（分布：族 / 难度 / 测试数）
 
 ## 4. 测试与文档
 
-- [ ] 4.1 `tests/test_l2_derive.py`：fixture 派生 1 任务且 validate 通过
-- [ ] 4.2 经 `/fenix-docs` 写作入口修订 `docs/help/guides/ablation-protocol.md`：新增「L2 路 A 派生」小节（派生/三端验证协议、任务包与 data/l2a/ 产物布局、人工抽检口径）
-- [ ] 4.3 `evaluation/README.md` 模块表登记 `l2_derive.py` / `l2_validate.py`，目录约定节登记 `data/l2a/` 布局
+- [x] 4.1 `tests/test_l2_derive.py`：fixture 派生 1 任务且 validate 通过
+- [x] 4.2 经 `/fenix-docs` 写作入口修订 `docs/help/guides/ablation-protocol.md`：新增「L2 路 A 派生」小节（派生/三端验证协议、任务包与 data/l2a/ 产物布局、人工抽检口径）
+- [x] 4.3 `evaluation/README.md` 模块表登记 `l2_derive.py` / `l2_validate.py`，目录约定节登记 `data/l2a/` 布局
