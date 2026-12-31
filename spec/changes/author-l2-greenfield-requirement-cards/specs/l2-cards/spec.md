@@ -1,11 +1,11 @@
 ## ADDED Requirements
 
 ### Requirement: 卡片结构
-每张卡 SHALL 含 spec.md（REQ-ID）/ hidden_tests.py / nfr_tests.py / reference.tar / card.yaml / reference_spec.md。
+每张卡 SHALL 含 spec.md（REQ-ID）/ hidden_tests.py / nfr_tests.py / reference.tar / card.yaml / reference_spec.md；migration / cross 族卡另含可选 `seed/` 遗留输入资产件（见 design D4）。
 
 #### Scenario: 结构完整
 - **WHEN** 遍历 manifest 列出的 30 卡
-- **THEN** 每卡六件齐全且 card.yaml 含 family / tier / req_ids / nfr 阈值
+- **THEN** 每卡六件齐全（migration / cross 族额外允许 seed/ 可选件）且 card.yaml 含 family / tier / req_ids / nfr 阈值 / ISO 5055 基线
 
 ### Requirement: 参考实现验证
 `l2b_validate.py` SHALL 对每卡在参考实现上运行隐藏测试与 NFR 测试并全部通过。
