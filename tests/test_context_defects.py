@@ -457,3 +457,51 @@ def test_untriggered_excluded_from_pairs(cb, iso_dir):
     assert pc["n_pairs"] == 1 and pc["untriggered_cells"] == ["c1"]
     assert agg["defect_consumed_summary"]["contract_missing"]["consumed"] == 1
     assert agg["defect_consumed_summary"]["contract_missing"]["injected_total"] == 2
+
+
+# ═══════════════════ --worker-cmd 生产缝（外部被测体接入面） ═══════════════════
+def test_batch_worker_cmd_seam(cb, run_cli, iso_dir):
+    """--worker-cmd 生产缝：外部 worker 经 stdin 收任务 JSON、stdout 出结果 JSON，
+    每次被调留 ledger 记录（同 fault gym run_fault_batch 缝契约，场景
+    ctx-batch-two-arm-delta 的 CTX_WORKER_SEAM 断言同面）。"""
+    worker = iso_dir / "fake_worker.py"
+    ledger = iso_dir / "worker_ledger.jsonl"
+    worker.write_text(
+        "import json, sys\n"
+        "ledger = sys.argv[1]\n"
+        "task = json.loads(sys.stdin.read() or '{}')\n"
+        "rec = {k: task.get(k) for k in ('cell', 'defect', 'arm', 'workspace',"
+        " 'timeout_s', 'test_cmd')}\n"
+        "with open(ledger, 'a', encoding='utf-8') as f:\n"
+        "    f.write(json.dumps(rec, ensure_ascii=False) + '\\n')\n"
+        "print(json.dumps({'claimed_success': True, 'status': 'pass', 'rounds': 4,\n"
+        "                  'tokens_in': None, 'tokens_out': None,\n"
+        "                  'events': [{'type': 'step', 'detail': 'fake-worker'}],\n"
+        "                  'observations': [], 'runs': []}, ensure_ascii=False))\n",
+        encoding="utf-8")
+    runs_root = iso_dir / "runs"
+    reports_root = iso_dir / "reports"
+    r = run_cli("faults/context_batch.py", "--batch", "ctx_seam",
+                "--cells", "ctx-cell-01,ctx-cell-02",
+                "--defects", "scenario_ambiguity",
+                "--worker-cmd", f"python3 {worker} {ledger}",
+                "--runs-root", str(runs_root), "--reports-root", str(reports_root))
+    assert r.returncode == 0, r.stderr[-500:]
+    # 生产缝真实被走：2 格 × 1 类 × 2 臂 = 4 次被调，ledger 逐条留痕
+    lines = [json.loads(l) for l in
+             ledger.read_text(encoding="utf-8").splitlines() if l.strip()]
+    assert len(lines) == 4
+    assert {l["arm"] for l in lines} == {"clean", "injected"}
+    assert {l["cell"] for l in lines} == {"ctx-cell-01", "ctx-cell-02"}
+    assert all(l["workspace"] and l["timeout_s"] and l["test_cmd"] for l in lines)
+    # stdout 结果 JSON 透传入记录（subject 字段来自 worker 输出而非内置 subject）
+    recs = [json.loads(p.read_text(encoding="utf-8"))
+            for p in sorted(runs_root.glob("ctx-cell-0*.ctx.*.json"))]
+    assert len(recs) == 4
+    assert all(rec["subject"]["status"] == "pass" and
+               rec["subject"]["rounds"] == 4 for rec in recs)
+    # subject_mode 标注随缝切换；worker 的 rounds 流入聚合（Δrounds 输入真实）
+    metrics = json.loads((reports_root / "metrics.json").read_text(encoding="utf-8"))
+    assert "fake_worker" in metrics["subject_mode"]
+    assert metrics["per_class"]["scenario_ambiguity"]["delta"]["rounds"][
+        "point_estimate"] is not None
