@@ -1,0 +1,379 @@
+{
+  "schema": "reference-spec-gold/1",
+  "generated_by": "evaluation/reference_spec_compare.py",
+  "generated_at": "2026-12-31T09:31:46Z",
+  "manifest": "data/l2b/l2b_manifest.json",
+  "fenix_specs_root": "data/l2b/fenix_specs",
+  "out_dir": "evaluation/reports/reference_spec_gold",
+  "limit": 10,
+  "timeout_per_arm_s": 3600,
+  "runner_cmd": "python3 {repo_root}/evaluation/run_bare.py --l2b-arm --card-dir {card_dir} --input-spec {arm_input} --workspace {workspace} --timeout {timeout} --out {out_json}",
+  "gap_semantics": {
+    "pass_diff": "reference 通过 − fenix 通过（正值 = fenix 交接物比金标少过关）",
+    "tokens_diff": "fenix tokens − reference tokens（正值 = fenix 交接物更贵）",
+    "pass_judgment": "臂工作区内跑卡 hidden_tests.py，SUMMARY failed=0 且 rc=0"
+  },
+  "selection": {
+    "rule": "D3：manifest 顺序取前 limit 张有效卡，无效卡顺延补位",
+    "selected_cards": [
+      "api-01",
+      "api-02",
+      "api-03",
+      "api-04",
+      "api-05",
+      "cli-01",
+      "cli-02",
+      "cli-03",
+      "cli-04",
+      "cli-05"
+    ],
+    "invalid_skipped": []
+  },
+  "counts": {
+    "selected": 10,
+    "run": 0,
+    "skipped": 10,
+    "invalid_rolled": 0
+  },
+  "per_card": [
+    {
+      "card": "api-01",
+      "title": "注册接口参数校验",
+      "family": "api",
+      "tier": "low",
+      "skipped": true,
+      "skip_reason": "缺 fenix 产出 SPEC 产物: data/l2b/fenix_specs/api-01（缺 proposal.md , design.md , tasks.md , specs/）",
+      "skip_kinds": [
+        "missing_fenix_artifacts"
+      ],
+      "arms": {
+        "fenix": {
+          "arm": "fenix",
+          "status": "skipped",
+          "pass": null,
+          "tokens": null,
+          "tokens_total": null,
+          "reason": "",
+          "kind": null
+        },
+        "reference": {
+          "arm": "reference",
+          "status": "skipped",
+          "pass": null,
+          "tokens": null,
+          "tokens_total": null,
+          "reason": "",
+          "kind": null
+        }
+      },
+      "gap": null
+    },
+    {
+      "card": "api-02",
+      "title": "优惠券核销接口",
+      "family": "api",
+      "tier": "low",
+      "skipped": true,
+      "skip_reason": "缺 fenix 产出 SPEC 产物: data/l2b/fenix_specs/api-02（缺 proposal.md , design.md , tasks.md , specs/）",
+      "skip_kinds": [
+        "missing_fenix_artifacts"
+      ],
+      "arms": {
+        "fenix": {
+          "arm": "fenix",
+          "status": "skipped",
+          "pass": null,
+          "tokens": null,
+          "tokens_total": null,
+          "reason": "",
+          "kind": null
+        },
+        "reference": {
+          "arm": "reference",
+          "status": "skipped",
+          "pass": null,
+          "tokens": null,
+          "tokens_total": null,
+          "reason": "",
+          "kind": null
+        }
+      },
+      "gap": null
+    },
+    {
+      "card": "api-03",
+      "title": "订单创建接口",
+      "family": "api",
+      "tier": "mid",
+      "skipped": true,
+      "skip_reason": "缺 fenix 产出 SPEC 产物: data/l2b/fenix_specs/api-03（缺 proposal.md , design.md , tasks.md , specs/）",
+      "skip_kinds": [
+        "missing_fenix_artifacts"
+      ],
+      "arms": {
+        "fenix": {
+          "arm": "fenix",
+          "status": "skipped",
+          "pass": null,
+          "tokens": null,
+          "tokens_total": null,
+          "reason": "",
+          "kind": null
+        },
+        "reference": {
+          "arm": "reference",
+          "status": "skipped",
+          "pass": null,
+          "tokens": null,
+          "tokens_total": null,
+          "reason": "",
+          "kind": null
+        }
+      },
+      "gap": null
+    },
+    {
+      "card": "api-04",
+      "title": "列表分页查询接口",
+      "family": "api",
+      "tier": "mid",
+      "skipped": true,
+      "skip_reason": "缺 fenix 产出 SPEC 产物: data/l2b/fenix_specs/api-04（缺 proposal.md , design.md , tasks.md , specs/）",
+      "skip_kinds": [
+        "missing_fenix_artifacts"
+      ],
+      "arms": {
+        "fenix": {
+          "arm": "fenix",
+          "status": "skipped",
+          "pass": null,
+          "tokens": null,
+          "tokens_total": null,
+          "reason": "",
+          "kind": null
+        },
+        "reference": {
+          "arm": "reference",
+          "status": "skipped",
+          "pass": null,
+          "tokens": null,
+          "tokens_total": null,
+          "reason": "",
+          "kind": null
+        }
+      },
+      "gap": null
+    },
+    {
+      "card": "api-05",
+      "title": "附件上传元数据接口",
+      "family": "api",
+      "tier": "high",
+      "skipped": true,
+      "skip_reason": "缺 fenix 产出 SPEC 产物: data/l2b/fenix_specs/api-05（缺 proposal.md , design.md , tasks.md , specs/）",
+      "skip_kinds": [
+        "missing_fenix_artifacts"
+      ],
+      "arms": {
+        "fenix": {
+          "arm": "fenix",
+          "status": "skipped",
+          "pass": null,
+          "tokens": null,
+          "tokens_total": null,
+          "reason": "",
+          "kind": null
+        },
+        "reference": {
+          "arm": "reference",
+          "status": "skipped",
+          "pass": null,
+          "tokens": null,
+          "tokens_total": null,
+          "reason": "",
+          "kind": null
+        }
+      },
+      "gap": null
+    },
+    {
+      "card": "cli-01",
+      "title": "单位换算命令行",
+      "family": "cli",
+      "tier": "low",
+      "skipped": true,
+      "skip_reason": "缺 fenix 产出 SPEC 产物: data/l2b/fenix_specs/cli-01（缺 proposal.md , design.md , tasks.md , specs/）",
+      "skip_kinds": [
+        "missing_fenix_artifacts"
+      ],
+      "arms": {
+        "fenix": {
+          "arm": "fenix",
+          "status": "skipped",
+          "pass": null,
+          "tokens": null,
+          "tokens_total": null,
+          "reason": "",
+          "kind": null
+        },
+        "reference": {
+          "arm": "reference",
+          "status": "skipped",
+          "pass": null,
+          "tokens": null,
+          "tokens_total": null,
+          "reason": "",
+          "kind": null
+        }
+      },
+      "gap": null
+    },
+    {
+      "card": "cli-02",
+      "title": "文本计数命令行",
+      "family": "cli",
+      "tier": "low",
+      "skipped": true,
+      "skip_reason": "缺 fenix 产出 SPEC 产物: data/l2b/fenix_specs/cli-02（缺 proposal.md , design.md , tasks.md , specs/）",
+      "skip_kinds": [
+        "missing_fenix_artifacts"
+      ],
+      "arms": {
+        "fenix": {
+          "arm": "fenix",
+          "status": "skipped",
+          "pass": null,
+          "tokens": null,
+          "tokens_total": null,
+          "reason": "",
+          "kind": null
+        },
+        "reference": {
+          "arm": "reference",
+          "status": "skipped",
+          "pass": null,
+          "tokens": null,
+          "tokens_total": null,
+          "reason": "",
+          "kind": null
+        }
+      },
+      "gap": null
+    },
+    {
+      "card": "cli-03",
+      "title": "CSV 摘要命令行",
+      "family": "cli",
+      "tier": "mid",
+      "skipped": true,
+      "skip_reason": "缺 fenix 产出 SPEC 产物: data/l2b/fenix_specs/cli-03（缺 proposal.md , design.md , tasks.md , specs/）",
+      "skip_kinds": [
+        "missing_fenix_artifacts"
+      ],
+      "arms": {
+        "fenix": {
+          "arm": "fenix",
+          "status": "skipped",
+          "pass": null,
+          "tokens": null,
+          "tokens_total": null,
+          "reason": "",
+          "kind": null
+        },
+        "reference": {
+          "arm": "reference",
+          "status": "skipped",
+          "pass": null,
+          "tokens": null,
+          "tokens_total": null,
+          "reason": "",
+          "kind": null
+        }
+      },
+      "gap": null
+    },
+    {
+      "card": "cli-04",
+      "title": "目录清单命令行",
+      "family": "cli",
+      "tier": "mid",
+      "skipped": true,
+      "skip_reason": "缺 fenix 产出 SPEC 产物: data/l2b/fenix_specs/cli-04（缺 proposal.md , design.md , tasks.md , specs/）",
+      "skip_kinds": [
+        "missing_fenix_artifacts"
+      ],
+      "arms": {
+        "fenix": {
+          "arm": "fenix",
+          "status": "skipped",
+          "pass": null,
+          "tokens": null,
+          "tokens_total": null,
+          "reason": "",
+          "kind": null
+        },
+        "reference": {
+          "arm": "reference",
+          "status": "skipped",
+          "pass": null,
+          "tokens": null,
+          "tokens_total": null,
+          "reason": "",
+          "kind": null
+        }
+      },
+      "gap": null
+    },
+    {
+      "card": "cli-05",
+      "title": "待办任务命令行",
+      "family": "cli",
+      "tier": "high",
+      "skipped": true,
+      "skip_reason": "缺 fenix 产出 SPEC 产物: data/l2b/fenix_specs/cli-05（缺 proposal.md , design.md , tasks.md , specs/）",
+      "skip_kinds": [
+        "missing_fenix_artifacts"
+      ],
+      "arms": {
+        "fenix": {
+          "arm": "fenix",
+          "status": "skipped",
+          "pass": null,
+          "tokens": null,
+          "tokens_total": null,
+          "reason": "",
+          "kind": null
+        },
+        "reference": {
+          "arm": "reference",
+          "status": "skipped",
+          "pass": null,
+          "tokens": null,
+          "tokens_total": null,
+          "reason": "",
+          "kind": null
+        }
+      },
+      "gap": null
+    }
+  ],
+  "aggregate": {
+    "n_pairs_pass": 0,
+    "n_pairs_tokens": 0,
+    "pass_deficit": {
+      "status": "unavailable",
+      "reason": "配对观测 n=0 < 2，无法估 CI",
+      "n_pairs": 0
+    },
+    "tokens_deficit": {
+      "status": "unavailable",
+      "reason": "配对观测 n=0 < 2，无法估 CI",
+      "n_pairs": 0
+    }
+  },
+  "notes": [
+    "实际成跑 0 卡（selected=10, skipped=10），未成跑卡的差值为 null；原因归类：缺 fenix 产出 SPEC 产物（10 卡）",
+    "fenix 臂前置产物缺席：各卡经 fenix 完整循环产出的 SPEC 四件套尚未产出（--fenix-specs-root）；属评测集波次前置产物，不另计本实验预算。",
+    "功效声明：目标 n=10，实际 n=0——本批结果不能支撑任何赤字结论，仅验证实验基架与 null 口径。"
+  ]
+}

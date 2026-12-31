@@ -12,6 +12,7 @@
 | `run_swebench.py` | SWE-bench Verified 执行器（Path 1：F2P/P2P 官方判定语义） |
 | `l2_derive.py` | L2 特性任务自动派生器（克隆钉扎 → 基线 → 单测反向切片 → 跨 commit 特性识别 → 任务包落 `data/l2a/tasks/<id>/`） |
 | `l2_validate.py` | L2 任务三端自洽验证器（reference F2P / base fail / P2P 两端；invalid 不入 manifest，`--update-manifest` 重建） |
+| `reference_spec_compare.py` | 参考 SPEC 金标对照实验器（L2 卡 × {fenix 产出 SPEC, `reference_spec.md`} 两臂裸 implementer → 逐卡差值 + 配对 CI；缺参考/缺产物/执行器缺席的卡标 null 单列） |
 | `aggregate_metrics.py` | P0 度量聚合器（含 593 归档离线回填支持） |
 | `bootstrap_ci.py` | 配对 bootstrap CI 与预注册判定规则 |
 | `report_html.py` | 批次静态观测报告渲染器（纯 HTML+CSS 单文件；v2.1/v3 schema 容错；缺口显「—」；零 JS） |
@@ -31,6 +32,9 @@
 - `reports/<批次>/`：批次报告包（`report.html` 静态观测报告、`metrics.json`、
   `repeatability.json`、`runs/` 归档），批末报告链自动产出并入库；
   `reports/index.html`：跨批索引（批次 / 日期 / 臂数 / 格数）。
+- `reports/reference_spec_gold/`：金标对照批报告（`reference_spec_gold_metrics.json`
+  机器可读汇总 + `reference_spec_gold_report.md` 中文报告；臂工作区落
+  `runs/reference_spec_gold/`，运行时生成不入 git）。
 - 种子数据在 `../data/path1/`（SWE-bench 池+30 选）、`../data/path2/`（归档扫描+30 选+快照锚点）与 `../data/l2a/`（L2 路 A 派生任务包）。
   - `../data/l2a/tasks/<id>/`：任务包三件（实现无关 `task.md` 内嵌 meta 锚点块、`hidden_tests.py`、`p2p_tests.py`，测试自上游原样抽取）；
   - `../data/l2a/l2a_manifest.json`：有效任务 manifest（`valid_count` + 族标签，仅三端验证 valid 任务入册）；
@@ -60,6 +64,10 @@ python3 evaluation/l2_derive.py --repo <上游仓 URL> --out data/l2a/tasks \
     --manifest data/l2a/l2a_manifest.json --family library --limit 5
 python3 evaluation/l2_validate.py --src-subdir src \
     --results evaluation/runs/l2a_final --update-manifest
+
+# 参考 SPEC 金标对照（L2 路 B 10 卡 × 两臂裸 implementer；协议见 ablation-protocol.md §4.3）
+python3 evaluation/reference_spec_compare.py                          # metrics + 报告落 reports/reference_spec_gold/
+python3 evaluation/reference_spec_compare.py --limit 5 --timeout 1800  # 缩量冒烟
 
 # T4 聚合与统计
 python3 evaluation/aggregate_metrics.py --runs evaluation/runs --out evaluation/metrics.json

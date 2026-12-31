@@ -1,8 +1,8 @@
 # 消融实验协议（fenixd 机制级自证）
 
-> 状态：**v2.3**（2026-12-31，§4.2 新增 L2 路 A 派生任务包；v2.2 同日新增 §4.1 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
+> 状态：**v2.4**（2026-12-31，§4.3 新增参考 SPEC 金标对照；v2.3 同日新增 §4.2 L2 路 A 派生任务包；v2.2 同日新增 §4.1 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
 > 目录/命令/字段名以 `evaluation/` 实现为准。v2.1 修订动机见 §0.1（尺子零灵敏度缺陷）与 §1.1（基点错位）。
-> 冒烟证据：`evaluation/smoke_report.md`（12-04，v2 尺子）· `evaluation/runs/batch_resmoke_v21/`（12-14，v2.1 尺子重冒烟）· `evaluation/reports/fault_gym_smoke/`（12-31，L3 扰动冒烟）· `evaluation/reports/l2a_derivation/`（12-31，L2 路 A 派生）。
+> 冒烟证据：`evaluation/smoke_report.md`（12-04，v2 尺子）· `evaluation/runs/batch_resmoke_v21/`（12-14，v2.1 尺子重冒烟）· `evaluation/reports/fault_gym_smoke/`（12-31，L3 扰动冒烟）· `evaluation/reports/l2a_derivation/`（12-31，L2 路 A 派生）· `evaluation/reports/reference_spec_gold/`（12-31，金标对照首批，n=0 基架验证）。
 
 ## 0. 尺子原则（最关键约束）
 
@@ -151,6 +151,32 @@ L2 路 A 的标尺材料是自动派生的特性任务包（`data/l2a/tasks/` �
 有效任务集登记在 `data/l2a/l2a_manifest.json`（`valid_count` 与每任务的族标签），来源仓库、分布与已知局限见 `evaluation/reports/l2a_derivation/l2a_derivation_report.md`。src-layout 仓验证时需 `--src-subdir src` 注入历史工作树优先路径，否则历史提交上的测试会误用已安装的新版包。
 
 人工抽检口径（与 §8 路 B 卡复核同属人工步骤）：机器验证只证明任务自洽，证明不了描述可读与行为可理解。抽检只看描述自洽：`task.md` 的目标行为描述与 hidden 测试断言一致、运行说明可照做、锚点提交真实存在，每任务约 2 分钟，无需实跑派生与验证链（三端验证已自动化兜底）。
+
+### 4.3 参考 SPEC 金标对照（v2.4 新增）
+
+下游结果金标度量「交接物有效性赤字」：同一裸 implementer，分别拿「fenix 完整循环产出的 SPEC 四件套」与「人工编写的参考规格」实现同一张卡，两臂表现差即 fenix 交接物相对金标的赤字。执行器 `evaluation/reference_spec_compare.py`，报告与机器可读汇总落 `evaluation/reports/reference_spec_gold/`。
+
+两臂口径（唯一变量是输入 SPEC 的内容来源）：
+
+| 臂 | 输入 | 来源 |
+|---|---|---|
+| fenix | `data/l2b/fenix_specs/<卡>/` 下 SPEC 四件套（proposal / design / specs / tasks） | 该卡经 fenix 完整循环产出的前置产物，产出成本计入其自身批次，不计入本实验 |
+| reference | 卡的 `reference_spec.md`，落为臂工作区 `spec/changes/<卡>-reference/spec.md` | 路 B 出题时人工编写的金标规格，即 §8 复核第 5 项对齐的对象 |
+
+两臂同一裸 implementer 执行器（`evaluation/run_bare.py`，模板可经 `--runner-cmd` 覆盖）、同一预算（默认 3600 秒/臂）、同一空工作区起步（migration / cross 族解入 `seed/`），输入形态统一为工作区内 `spec/changes/<卡>-<臂>/` 目录。pass 判定 = 臂工作区内跑卡的 `hidden_tests.py`，`SUMMARY failed=0` 且退出码 0；隐藏测试在派发之后才注入工作区，裸 agent 工作期间不可见（盲性同路 B 盲解）。tokens = 执行器结果 JSON 的输入侧全部用量，统计不可得记 null。
+
+选卡规则：读 `data/l2b/l2b_manifest.json`，按 manifest 顺序取前 10 张有效卡（结构缺件的无效卡顺延补位并在报告中记录）。缺 `reference_spec.md` 或缺 fenix 产物的卡跳过：逐卡 `gap: null`、`skipped: true`，原因单列；执行器缺席（裸臂未合入）同样逐卡降级，与输入缺席分开列示，两类缺口都不进配对观测。
+
+差值与 CI 解读（赤字方向，报告与 metrics 同口径）：`pass_diff = reference 通过 − fenix 通过`（正值 = fenix 交接物比金标少过关），`tokens_diff = fenix tokens − reference tokens`（正值 = fenix 交接物更贵）。聚合用配对 bootstrap（§5.1 同款：B=10000、重采样卡、固定种子 42），配对观测 n<2 时 CI 如实标 unavailable，禁止以 0 伪装（同 §5.4 口径纪律）；赤字是否「显著」按预注册规则解读，达标与否均照记，不追问 p 值。显著赤字指向的改进位置是交接物生产侧（SPEC 四件套质量），而非下游 implementer。
+
+运行方式：
+
+```bash
+python3 evaluation/reference_spec_compare.py                          # 默认路径，metrics 与报告一并落盘
+python3 evaluation/reference_spec_compare.py --limit 5 --timeout 1800  # 缩量冒烟
+```
+
+首批运行（2026-12-31）：入选前 10 卡（api-01..05、cli-01..05）全部因 fenix 前置产物未产出而跳过，n=0，报告如实记录功效缺口与重跑指引；裸臂执行器合入且各卡 fenix 四件套落位后重跑即得真实差值。已知局限：只测 SPEC 文件本身，不测知识页与验证契约的交接价值；参考规格出自单点人工，不构成多评委金标；n=10 的配对 CI 半宽有限，结论只作金标参照，不作机制去留依据。
 
 ## 5. 统计与预注册判定规则
 
