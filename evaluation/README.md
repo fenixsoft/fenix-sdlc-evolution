@@ -14,6 +14,7 @@
 | `l2_derive.py` | L2 特性任务自动派生器（克隆钉扎 → 基线 → 单测反向切片 → 跨 commit 特性识别 → 任务包落 `data/l2a/tasks/<id>/`） |
 | `l2_validate.py` | L2 任务三端自洽验证器（reference F2P / base fail / P2P 两端；invalid 不入 manifest，`--update-manifest` 重建） |
 | `ingest.py` | 评测任务自动摄入管线（fenixd 归档 → L1 候选 + L2-A manifest 现成清单并入；幂等全量清单 `data/l1/l1_candidates.json`；benchmark_audit 报告驱动退役标记；季度刷新到期标记；摘要落 `reports/ingestion/`） |
+| `benchmark_audit.py` | 基准腐化审计器（季度四类检查：可解性复验抽样 / 隐藏测试绿 / 镜像可构建 / 尺子有效 → 健康报告；退役/修复比例 > 10% 告警；报告落 `reports/benchmark_audit/`，退役标记经 `ingest.py --retire` 按同词表消费） |
 | `reference_spec_compare.py` | 参考 SPEC 金标对照实验器（L2 卡 × {fenix 产出 SPEC, `reference_spec.md`} 两臂裸 implementer → 逐卡差值 + 配对 CI；缺参考/缺产物/执行器缺席的卡标 null 单列） |
 | `faults/context_defects.py` | 上下文扰动层五类缺陷注入器（L3 第五层：需求歧义 / 路径失真 / 知识陈旧 / 契约缺失 / 任务不可执行；带基线对照的机械触发校验 + stateless 检出 + defect_consumed 消费签名） |
 | `faults/context_batch.py` | 上下文扰动层批运行器（5 类 × 10 格 × {clean, injected} 两臂，复用 fault gym 运行器约定；聚合 Δrounds / Δtokens / Δ门命中 / Δhandoff 代理 + 配对 CI，逐方向对预注册比对） |
@@ -50,6 +51,9 @@
   中文验证报告；`metrics.json` 在场使 `report_index.py` 跨批索引自动收录）。
   运行记录落 `faults/runs/`（`<格>.ctx.<类>.<臂>.<时间戳>.json`，与 L3 扰动
   gym 同款隔离纪律，不入 git）。
+- `reports/benchmark_audit/`：基准腐化审计报告（`health.json` 机器可读，schema 见
+  `reports/benchmark_audit_schema.json`，同时是 `ingest.py --retire` 退役阶段的
+  缺省消费路径；`report.md` 按 `reports/benchmark_audit_template.md` 模板渲染）。
 - 种子数据在 `../data/path1/`（SWE-bench 池+30 选）、`../data/path2/`（归档扫描+30 选+快照锚点）与 `../data/l2a/`（L2 路 A 派生任务包）。
 - `../data/l1/l1_candidates.json`：L1 候选全量清单（摄入管线输出，design：重复合并 ID 集不变）。顶层 `schema` / `updated_at` / `refresh_due` / `counts`（`total` + `by_source`）+ `candidates[]`：
   - archive 源候选：`id` = spec 名（幂等键 = spec 名 + 患者提交，`patient_commit` 记入候选）、`archived_date` / `spec_created` / `title` / `era_flags`（has_frozen_scenarios / has_engine_report / spec_created）/ `era_risks`；
@@ -97,6 +101,11 @@ python3 evaluation/ingest.py --source archive --fenixd-root <检出根> --retire
 python3 evaluation/ingest.py --retire                                    # 只重跑退役阶段
 python3 evaluation/ingest.py --validate                                  # 自检
 
+# 基准腐化审计（季度一条命令出健康报告；协议见 ablation-protocol.md §9）
+python3 evaluation/benchmark_audit.py --quarter 2026-Q4                  # 四类检查，报告落 reports/benchmark_audit/（health.json + report.md）
+python3 evaluation/benchmark_audit.py --sample-ratio 0.2 --solve-cmd "<agent 派发命令模板>"  # 调抽样比例 + 含可解性复验
+python3 evaluation/benchmark_audit.py --self-check                       # 迷你卡全流程自检
+
 # 参考 SPEC 金标对照（L2 路 B 10 卡 × 两臂裸 implementer；协议见 ablation-protocol.md §4.3）
 python3 evaluation/reference_spec_compare.py                          # metrics + 报告落 reports/reference_spec_gold/
 python3 evaluation/reference_spec_compare.py --limit 5 --timeout 1800  # 缩量冒烟
@@ -126,7 +135,7 @@ python3 evaluation/report_index.py
 python3 evaluation/run_batch.py --plan evaluation/batches/<plan>.json --finalize-only  # 只补批末报告链
 ```
 
-## 退出码约定（run_replay / run_bare / run_swebench / release_gate）
+## 退出码约定（run_replay / run_bare / run_swebench / release_gate / benchmark_audit）
 
 - `0` 判定过 · `3` 判定不过（有效信号，非基架失败；bare 臂含 fake-fix 伪修复贬格） · `1` 基架错误 ·
   `2` infra 失败（协议允许替换重跑一次，重跑记录带 rerun 标记）。
@@ -139,7 +148,7 @@ python3 evaluation/run_batch.py --plan evaluation/batches/<plan>.json --finalize
 运行输出一致）。
 
 ```bash
-# 本地全跑（59 用例，约 5s）
+# 本地全跑（228 用例，约 40s）
 python3 -m pytest tests/ -q
 
 # 一键带回归报告（verify.yaml regression 契约同款命令）
