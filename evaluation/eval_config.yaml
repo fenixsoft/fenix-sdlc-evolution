@@ -23,7 +23,10 @@ budget:
 environment:
   fenixd_root: /root/fenixd-eval-pinned
   env_file: /root/fenixd/.fenix/systemd.env
-  parallel: 2
+  # L1 同患者格两臂是两个 run_batch 格：并发分派会对同一沙箱并发 --force 重建
+  # （run_batch 协议承诺「同一沙箱永不并发」，按格分派在跨格同 spec 场景未兑现，
+  #  首轮冒烟实证 rebuild rc=128 竞态）——取 1 串行规避；L2/L3 本就逐格串行。
+  parallel: 1
 
 layers:
   # L1 归档重放：同一患者格 × 两臂对照（baseline 常规重放 + bare_agent 外部臂，

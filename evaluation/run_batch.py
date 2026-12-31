@@ -316,8 +316,15 @@ def _log_tracking(row: dict, tracking_uri: str | None) -> None:
               f" skipped={len(result.get('skipped', []))}）", flush=True)
 
 
-def run_cell(cell: dict, repeat: int, args, env: dict, ledger: Ledger, log_dir: Path) -> dict:
-    """执行一格：重建沙箱（replay）→ 运行工具 → 归档产物 → 记账。infra 替换重跑一次。"""
+def run_cell(cell: dict, repeat: int, args, env: dict, ledger: Ledger, log_dir: Path,
+             tracking_uri: str | None = None) -> dict:
+    """执行一格：重建沙箱（replay）→ 运行工具 → 归档产物 → 记账。infra 替换重跑一次。
+
+    tracking_uri：MLflow 实验运行库地址（缺省 None = tracking.py 默认 URI）；
+    修复 BUG（add-evaluation-integration-runner 冒烟实证）：tracking 接入时
+    ``run_cell`` 内引用了未定义的 ``tracking_uri``（NameError 崩掉整个批次
+    线程池），现由 main 显式穿参。
+    """
     kind = cell.get("tool", "replay")
     cid = cell_id(cell)
     attempts = []
@@ -419,7 +426,8 @@ def run_cell(cell: dict, repeat: int, args, env: dict, ledger: Ledger, log_dir: 
     return attempts[-1]
 
 
-def run_chain(cell: dict, args, env: dict, ledger: Ledger, log_dir: Path, progress: dict) -> list:
+def run_chain(cell: dict, args, env: dict, ledger: Ledger, log_dir: Path, progress: dict,
+              tracking_uri: str | None = None) -> list:
     rows = []
     for repeat in range(1, int(cell.get("repeats", 1)) + 1):
         if ledger.has(cell_id(cell), repeat):
@@ -428,7 +436,7 @@ def run_chain(cell: dict, args, env: dict, ledger: Ledger, log_dir: Path, progre
         if progress.get("stop"):
             rows.append({"cell_id": cell_id(cell), "repeat": repeat, "skipped": True, "reason": "stop flag"})
             continue
-        row = run_cell(cell, repeat, args, env, ledger, log_dir)
+        row = run_cell(cell, repeat, args, env, ledger, log_dir, tracking_uri=tracking_uri)
         rows.append(row)
         print(f"[{time.strftime('%H:%M:%S')}] {row['cell_id']} r{row['repeat']}"
               f"{' rerun' if row.get('rerun') else ''} → rc={row['rc']} verdict={row.get('verdict')}"
@@ -646,7 +654,8 @@ def main(argv=None) -> int:
     signal.signal(signal.SIGINT, _stop)
 
     with ThreadPoolExecutor(max_workers=max(1, args.parallel)) as ex:
-        futs = [ex.submit(run_chain, c, args, env, ledger, log_dir, progress) for c in cells]
+        futs = [ex.submit(run_chain, c, args, env, ledger, log_dir, progress, args.tracking_uri)
+                for c in cells]
         for f in as_completed(futs):
             f.result()
 
