@@ -31,7 +31,7 @@
 ## 2. 配置与冒烟
 
 - [x] 2.1 写 `evaluation/eval_config.yaml`（冒烟：L1 2 格 / L2 2 卡 / L3 1 格 × baseline + bare_agent，cap 合理）
-- [ ] 2.2 运行冒烟，产出 `evaluation/reports/eval_integration_smoke/` 下 `eval_config_resolved.json`、`eval_integration_smoke_metrics.json`、`eval_integration_smoke_report.html`
+- [x] 2.2 运行冒烟，产出 `evaluation/reports/eval_integration_smoke/` 下 `eval_config_resolved.json`、`eval_integration_smoke_metrics.json`、`eval_integration_smoke_report.html`
 
 ## 3. 测试与文档
 
