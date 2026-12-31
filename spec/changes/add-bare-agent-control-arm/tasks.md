@@ -39,7 +39,7 @@
 ## 4. 冒烟与报告
 
 - [x] 4.1 选 S 组 2 格 + A 组 2 格运行裸臂并重判
-- [ ] 4.2 产出 `evaluation/reports/bare_agent_smoke/bare_agent_smoke_report.md`：每格 verdict / tokens / wallclock 与 P1 baseline 同格并排
+- [x] 4.2 产出 `evaluation/reports/bare_agent_smoke/bare_agent_smoke_report.md`：每格 verdict / tokens / wallclock 与 P1 baseline 同格并排
 
 ## 5. 测试与文档
 
