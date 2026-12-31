@@ -1,0 +1,39 @@
+# Tasks: add-context-disturbance-layer — 上下文扰动层与代理验证
+
+## Deliverables
+
+```yaml
+- path: evaluation/faults/context_defects.py
+  kind: new
+- path: evaluation/faults/context_batch.py
+  kind: new
+- path: evaluation/reports/context_layer_prereg.yaml
+  kind: new
+- path: evaluation/reports/context_layer_p1/context_layer_p1_metrics.json
+  kind: new
+- path: evaluation/reports/context_layer_p1/context_layer_p1_report.md
+  kind: new
+- path: tests/test_context_defects.py
+  kind: new
+- path: docs/help/guides/ablation-protocol.md
+  kind: modify
+```
+
+## 1. 缺陷注入器
+
+- [ ] 1.1 `context_defects.py`：五类缺陷的注入函数与机械检出函数
+- [ ] 1.2 `tests/test_context_defects.py` 对 fixture 沙箱验证五类注入与检出
+
+## 2. 预注册与批运行
+
+- [ ] 2.1 写 `reports/context_layer_prereg.yaml`（每类预期方向）并先于运行提交
+- [ ] 2.2 `context_batch.py`：5 类 × 10 格 × {clean, injected}，复用 fault gym 运行器，聚合 Δ 与 CI 写入 `context_layer_p1_metrics.json`，记录 defect_consumed
+
+## 3. 执行与报告
+
+- [ ] 3.1 运行 100 run 批次（预算不足时按类分批）
+- [ ] 3.2 `context_layer_p1_report.md` 给出每类 proxy_validated 结论与依据
+
+## 4. 文档
+
+- [ ] 4.1 协议 §2.6.5 C 与 §4 L3 上下文扰动层
