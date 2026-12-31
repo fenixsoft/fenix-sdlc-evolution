@@ -480,3 +480,5 @@
   - 证据：Administrator 处置记录（admin_alerts.json 2466 行处置时间线第 8 步）：「3 条 run_stall_budget_warning（run code-review-1797008573/1797094816/1797181445）核实为 2026-12-13~15 历史 run 的过程性停滞观察，run 均已终态、无进行中浪费面」，并自建议「为终态 run 的 stall 观察记录加自动归档」；另 2 条催办为 stray 首现提示，已由 307fabf 等提交收口。
   - 调查评估：在处置 add-evaluation-integration-runner 争议的附带催办核查时暴露。已核实：该观察出自 Administrator 处置留痕（引用具体 run id 与核查结论），属既有证据转述而非新推断；告警台账已有指纹去重与 24h 滚动静默窗，但对「对象 run 已终态」这一老化条件不感知。根因评估：告警生命周期未挂接 run 生命周期，属可观测性卫生缺口。与存量关系：admin 噪声治理此前已有合并召唤与节流成果（07:54Z 信号合并即一例），本条是其自然延伸，未见重复立项。结论：低成本、高确定性的台账改进。
   - 建议：给观察类告警（run_stall_budget_warning 等）挂接 run 终态钩子：对象 run 终态落定后自动归档其过程性观察并停止催办计时，台账仅保留终态后仍有进行中浪费面的条目。
+### 知识真相源
+- audit 待人工发现：spec/knowledge/domains/ablation-evaluation/l2-derivation.md：锚点悬空: data/l2a/tasks/l2a-
