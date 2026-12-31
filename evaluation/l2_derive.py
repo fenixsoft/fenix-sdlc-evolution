@@ -144,10 +144,13 @@ def pytest_env():
 def run_pytest(python, cwd, targets, timeout):
     """跑 pytest -q --tb=no，解析摘要计数。返回 dict：
     passed/failed/errors/collected/timeout/rc/out。收集崩溃（usage error
-    rc=4 等）按 collected=0 处理，交由调用方按三端语义判废。"""
+    rc=4 等）按 collected=0 处理，交由调用方按三端语义判废。
+    --continue-on-collection-errors：目标仓常有依赖可选 extras 的坏测试文件，
+    默认行为会让单个收集错误中断整轮（连累无关文件的三端判定）。"""
     try:
         proc = sh(
-            [python, "-m", "pytest", "-q", "--tb=no", "-p", "no:cacheprovider",
+            [python, "-m", "pytest", "-q", "--tb=no",
+             "--continue-on-collection-errors", "-p", "no:cacheprovider",
              *targets],
             cwd=cwd, check=False, timeout=timeout, env=pytest_env(),
         )
@@ -172,7 +175,8 @@ def collect_tests(python, cwd, target, timeout):
     try:
         proc = sh(
             [python, "-m", "pytest", "--collect-only", "-q",
-             "-p", "no:cacheprovider", target],
+             "--continue-on-collection-errors", "-p", "no:cacheprovider",
+             target],
             cwd=cwd, check=False, timeout=timeout, env=pytest_env(),
         )
     except subprocess.TimeoutExpired:
@@ -250,6 +254,7 @@ def baseline(clone: Path, python: str, timeout: int) -> dict:
     崩溃/超时 → infra（提示装配依赖后重试），不伪装成「0 任务判定不过」。"""
     try:
         proc = sh([python, "-m", "pytest", "-q", "--tb=no",
+                   "--continue-on-collection-errors",
                    "-p", "no:cacheprovider", "--co"],
                   cwd=clone, check=False, timeout=timeout, env=pytest_env())
     except subprocess.TimeoutExpired as e:
@@ -267,6 +272,7 @@ def baseline(clone: Path, python: str, timeout: int) -> dict:
         # 复核处理（超时轮的失败名单不完整，宁滥勿缺地全收）
         try:
             verbose = sh([python, "-m", "pytest", "-v", "--tb=no",
+                          "--continue-on-collection-errors",
                           "-p", "no:cacheprovider", "."],
                          cwd=clone, check=False, timeout=timeout,
                          env=pytest_env())
@@ -669,10 +675,22 @@ def derive(args) -> dict:
 
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
+    # 续跑防重：已落盘任务包的 (hidden_test_path, base, ref) 锚点集合——
+    # 长派生被杀后重跑时同候选直接跳过；已有包计入 limit 配额（本次只需
+    # 补齐差额，语义：--limit = 目录最终任务数上限）
+    existing = set()
+    for d in sorted(out_dir.iterdir()) if out_dir.is_dir() else []:
+        try:
+            m = parse_meta((d / "task.md").read_text(encoding="utf-8"))
+            existing.add((m["hidden_test_path"], m["base_commit"],
+                          m["reference_commit"]))
+        except (OSError, KeyError, DeriveError):
+            continue
+    quota = max(0, args.limit - len(existing))
     derived, attempts, rejections = [], 0, []
     used_ids = set()  # (test_path, ref) 去重：同文件同锚点只出一个任务
     for seg, t in candidates:
-        if len(derived) >= args.limit:
+        if len(derived) >= quota:
             break
         if (t, seg["commits"][-1]) in used_ids:
             continue
@@ -681,6 +699,10 @@ def derive(args) -> dict:
         window_end = min(len(commits), seg["end_idx"] + args.forward_extra + 1)
         for ri in range(seg["end_idx"], window_end):
             ref = commits[ri]
+            if (t, seg["base"], ref) in existing:
+                continue  # 已派生过：续跑跳过
+            if len(derived) >= quota:
+                break
             attempts += 1
             hidden = read_blob(clone, ref, t)
             if hidden is None:
@@ -688,7 +710,7 @@ def derive(args) -> dict:
             span = ri - idx[seg["base"]] + 1
             if span < 2:  # D1：任务粒度跨 ≥2 commit
                 continue
-            if len(derived) >= args.limit:
+            if len(derived) >= quota:
                 break
             added = added_test_names(clone, seg["base"], ref, t)
             if not added and t in touched[ref]:
