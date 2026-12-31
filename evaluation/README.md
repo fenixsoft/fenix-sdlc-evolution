@@ -19,6 +19,12 @@
 | `reference_spec_compare.py` | 参考 SPEC 金标对照实验器（L2 卡 × {fenix 产出 SPEC, `reference_spec.md`} 两臂裸 implementer → 逐卡差值 + 配对 CI；缺参考/缺产物/执行器缺席的卡标 null 单列） |
 | `faults/context_defects.py` | 上下文扰动层五类缺陷注入器（L3 第五层：需求歧义 / 路径失真 / 知识陈旧 / 契约缺失 / 任务不可执行；带基线对照的机械触发校验 + stateless 检出 + defect_consumed 消费签名） |
 | `faults/context_batch.py` | 上下文扰动层批运行器（5 类 × 10 格 × {clean, injected} 两臂，复用 fault gym 运行器约定；聚合 Δrounds / Δtokens / Δ门命中 / Δhandoff 代理 + 配对 CI，逐方向对预注册比对） |
+| `ax/rubric.md` | AX 交接质量量表 rubric 真相源（六车道 × CAFE 四维 1–5 锚点 + 评分协议：异族 judge / Security 门 / 抽样分层 / κ 校准；judge 评分时全文注入） |
+| `ax/judge.py` | AX 审计 judge（rubric 引导 LLM 四维评分 + rationale + 「上游本可提供什么」；异族强制 `--judge-model-family` 同族须 `--allow-same-family` 显式降级；Security 门先于 LLM 调用；provider 注入缝 `--provider-cmd` / `--judge-stub`；`--anchor-fill` 锚定集回填幂等续跑） |
+| `ax/provider_bigmodel.py` | bigmodel.cn judge provider 适配器（stdin=评分提示词、stdout=响应文本，anthropic 兼容协议；凭据经 `--config` 读 providers[] 或 `--api-key-env`，不落盘不打印） |
+| `ax/kappa.py` | 锚定集加权 Cohen's κ 校准器（逐维二次权；κ<0.7 → rubric 回炉判定；缺人工分输出 null + 待人工评分提示，null 是有效口径） |
+| `ax/sample_audit.py` | AX 审计分层抽样器（车道 × 任务族最大余数法配额、层内种子确定性抽样；无转录车道空层显式标 0；产 `ax/anchor_set.jsonl`） |
+| `ax/anchor_set.jsonl` | 锚定集（30 条分层转录 + 独立 judge 临时分，`human_rated: false` 待人工评分；季度重校准的基准材料） |
 | `canary.py` | L4 私有金丝雀集管理（分层抽样 / 季度轮换 1/3 / 轮出标记；`canary/set.json` 只含 ID 与哈希，D1 防火墙） |
 | `release_gate.py` | 发布门（金丝雀 / replay / L0 三路结果 → 按噪声带判 pass/fail，fail-closed；门报告落 `reports/gate/<批次>/`，schema 见 `reports/release_gate_schema.json`） |
 | `aggregate_metrics.py` | P0 度量聚合器（含 593 归档离线回填支持） |
@@ -61,6 +67,11 @@
 - `reports/benchmark_audit/`：基准腐化审计报告（`health.json` 机器可读，schema 见
   `reports/benchmark_audit_schema.json`，同时是 `ingest.py --retire` 退役阶段的
   缺省消费路径；`report.md` 按 `reports/benchmark_audit_template.md` 模板渲染）。
+- `ax/`：AX 交接质量量表审计（协议见 `docs/help/guides/ablation-protocol.md` §10）：
+  `rubric.md` 锚点真相源；`anchor_set.jsonl` 锚定集（人工评分与 κ 校准基准，
+  judge 临时分经 `judge.py --anchor-fill` 回填）；审计报告落
+  `reports/ax_audit_smoke/` 等批次目录。锚定集与 rubric 入库，judge 单条审计
+  产物按批次落 reports，无新增运行时落盘目录。
 - 种子数据在 `../data/path1/`（SWE-bench 池+30 选）、`../data/path2/`（归档扫描+30 选+快照锚点）与 `../data/l2a/`（L2 路 A 派生任务包）。
 - `../data/l1/l1_candidates.json`：L1 候选全量清单（摄入管线输出，design：重复合并 ID 集不变）。顶层 `schema` / `updated_at` / `refresh_due` / `counts`（`total` + `by_source`）+ `candidates[]`：
   - archive 源候选：`id` = spec 名（幂等键 = spec 名 + 患者提交，`patient_commit` 记入候选）、`archived_date` / `spec_created` / `title` / `era_flags`（has_frozen_scenarios / has_engine_report / spec_created）/ `era_risks`；
@@ -121,6 +132,18 @@ python3 evaluation/reference_spec_compare.py --limit 5 --timeout 1800  # 缩量�
 python3 evaluation/faults/context_batch.py --batch context_layer_p1    # 100 run 两臂批次 + 报告包
 python3 evaluation/faults/context_batch.py --list-defects              # 五类缺陷目录
 python3 evaluation/faults/context_batch.py --batch <批名> --worker-cmd "<cmd>"  # 对接真实被测体
+
+# AX 交接质量量表审计（周期抽样审计；协议见 ablation-protocol.md §10）
+python3 evaluation/ax/sample_audit.py --fenixd-root <检出根> --total 30 \
+    --out evaluation/ax/anchor_set.jsonl --seed 42            # 车道 × 任务族分层抽样
+python3 evaluation/ax/judge.py --anchor-fill evaluation/ax/anchor_set.jsonl \
+    --anchor-root <检出根> --judge-model-family <族> [--allow-same-family] \
+    --provider-cmd "python3 evaluation/ax/provider_bigmodel.py --config <config.yaml>"  # 临时分回填（幂等续跑）
+python3 evaluation/ax/judge.py --transcript <转录.jsonl> --judge-model-family <族> \
+    --provider-cmd "<judge 适配器命令>"                        # 单条审计（Security 门先于 LLM）
+python3 evaluation/ax/kappa.py --anchor evaluation/ax/anchor_set.jsonl \
+    --md evaluation/reports/ax_audit_smoke/kappa_report.md    # 逐维加权 κ（人工分到齐后）
+python3 evaluation/ax/judge.py --validate                     # 三工具均带 --validate 离线自检
 
 # T4 聚合与统计
 python3 evaluation/aggregate_metrics.py --runs evaluation/runs --out evaluation/metrics.json
