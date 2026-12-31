@@ -357,6 +357,14 @@ def validate_card(card: dict, work_root: Path, opts) -> dict:
         passed, failed = int(m.group(1)), int(m.group(2))
         result["hidden_passed"], result["hidden_total"] = passed, passed + failed
         result["hidden_all_pass"] = failed == 0 and rc == 0
+        if result["hidden_all_pass"] is not True:
+            fail_names = [
+                line.split()[2] if len(line.split()) > 2 else line
+                for line in out.splitlines() if line.startswith("FAIL")
+            ]
+            result["reasons"].append(
+                f"隐藏测试未全绿（failed={failed}: {', '.join(fail_names[:6])}）"
+            )
     else:
         result["hidden_all_pass"] = False
         result["reasons"].append(
@@ -401,7 +409,7 @@ def validate_card(card: dict, work_root: Path, opts) -> dict:
 
 def blind_solve_card(card: dict, work_root: Path, opts, baseline: dict, timeout: int) -> dict:
     """盲解：空工作区 + spec.md（+ seed/）→ 裸 agent → 同套隐藏测试。"""
-    ready, why = bare_agent_arm_ready(opts.arms)
+    ready, why = bare_agent_arm_ready(Path(opts.arms))
     if not ready:
         return {"status": "skipped", "reason": why}
     ws = work_root / ("blind_" + card["id"])
