@@ -1,0 +1,8 @@
+[
+  {"kind": "disposition", "signal_type": "blocked_stuck", "spec": "a0-spec",
+   "description": "fixture：blocked 停靠告警处置（告警处置触点）"},
+  {"kind": "disposition", "signal_type": "spec_frozen", "spec": "a0-spec",
+   "description": "fixture：冻结类告警处置（解冻触点代理）"},
+  {"kind": "signal", "signal_type": "run_stall_budget_warning", "spec": null,
+   "description": "fixture：全局告警（spec=null，不计入任何 SPEC）"}
+]
