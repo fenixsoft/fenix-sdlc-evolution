@@ -1,10 +1,13 @@
 # P0 度量字典（fenixd harness 度量学）
 
-> 状态：**v3**（2026-12-31，三层度量模型落地：结果层（Outcome，DX Core 4 + 自主性骨架）、
-> 交接质量四代理、护栏字段可算；产品层与诊断层为 schema 占位（值恒 null），由后续 SPEC 接通。
-> v2.1（2026-12-14）增补分组/分布/场景级保持率/v2.1 结局类/可重复性，v2 定稿于 2026-12-04，
-> v2.1 字段原样保留。字段名与口径以 `evaluation/aggregate_metrics.py` / `metrics_v3.py` /
-> `backfill_archive.py` / `repeatability.py` / `bootstrap_ci.py` 实现为准）。
+> 状态：**v3.1**（2026-12-31，诊断层接通：阶段归因 / 组件成本 / 门命中率 / flaky /
+> oracle 三档 / 噪声底线可算，缺输入 null，实现落点 `evaluation/diagnostics.py`；
+> 产品层仍为 schema 占位（值恒 null），由后续 SPEC 接通。v3（2026-12-31）三层度量
+> 模型落地：结果层（Outcome，DX Core 4 + 自主性骨架）、交接质量四代理、护栏字段
+> 可算。v2.1（2026-12-14）增补分组/分布/场景级保持率/v2.1 结局类/可重复性，
+> v2 定稿于 2026-12-04，v2.1 字段原样保留。字段名与口径以 `evaluation/aggregate_metrics.py` /
+> `metrics_v3.py` / `diagnostics.py` / `backfill_archive.py` / `repeatability.py` /
+> `bootstrap_ci.py` 实现为准）。
 > 对应差距：fenixd 无契约违例检出率 / 评审门精度 / 平均实现轮数 / 歧义识别率（Meta-Engineering Harnesses 对照结论第五差距）。
 
 ## SPEC 级指标（每次运行记录一格；聚合器按臂分桶输出）
@@ -107,13 +110,30 @@ hole → clarity）与 `_inconclusive_attempts`（clarity）显式字段构成�
 0.0 仅限「检查机制在场且确认零事件」；检查机制不在场（运行产物无 tests.diff 类
 diff、无 L3 扰动窗口）时输出 null，绝不 0 伪装。
 
-## 产品层与诊断层（schema 占位，P1 接通）
+## 产品层（schema 占位，P1 接通）
 
-`product_layer` 与 `diagnostics` 输出段已存在、值恒 null，由后续 SPEC 接通：
-产品层 ← L2 隐藏测试与静态分析（ISO 25010 子集：functional_suitability / reliability /
-performance_efficiency / security / maintainability）；诊断层 ← 诊断聚合
-（dora_four_keys / flow_five_metrics / tokenomics_stage_attribution / harness_tax /
-gate_hit_rates / flaky_rate / mutation_kill_rate / coverage）。
+`product_layer` 输出段已存在、值恒 null，由后续 SPEC 接通：L2 隐藏测试与静态分析
+（ISO 25010 子集：functional_suitability / reliability / performance_efficiency /
+security / maintainability）。
+
+## 诊断层字段（metrics v3 诊断段，只解释不裁决）
+
+实现落点：`aggregate_metrics.py` v3 段 `diagnostics`（计算体 `diagnostics.py`；
+可选入参 `--rulers` 冻结场景集目录、`--fenixd-root` 门事件源检出；独立入口
+`python3 evaluation/diagnostics.py --runs <目录> --out <json>`，run_batch 报告链
+缺省传仓内冻结场景集）。诊断层只解释结果层变动，永不单独作为接受依据；任一输入
+缺席时对应字段输出 null（null 纪律同结果层，绝不 0 伪装）。
+
+| 字段 | 定义与口径 | 来源 | 状态 |
+|---|---|---|---|
+| `tokenomics_stage_attribution` | 车道→阶段 token 归因：转录会话按 agent_type / run id 前缀归入八阶段（planning / implementation / verification / review / repair / distillation / evolution / other；最长前缀匹配，未识别车道归 other，故 Σ stage = 总量恒成立）；输出各阶段 `{in, out, total, sessions}`、总量与 per-run 明细 | `<run>.artifacts/runs/*.jsonl` 转录 usage 事件（仅 input/output 总量；usage 缺失或全 0 → null） | ✅ 已实现 |
+| `harness_tax` | 组件成本近似拆分（usage 无组件细分，按相邻调用差分近似）：`system_prompt_tool_defs_est`（全会话输入下界之和，≈system prompt + 工具定义）、`context_growth_total`（相邻调用输入正增量之和，新增上下文毛额）、`context_reshare_total`（第 2 轮起输入之和，历史上下文逐轮重发量），附 `n_calls` / `input_total` / `output_total` / `cache_read_total` | 同上（usage 缺失或全 0 → null） | ✅ 已实现 |
+| `gate_hit_rates` | 五门命中次数与率：`declaration_lint`（分子 = 声明 lint 拒绝，分母 = 晋升计数，两通道齐备才出率）、`completion` / `deliverables` / `zero_change`（运行记录 `gates` 对象声明式通道：对象在场即声明已清点，缺省键 = 0 → 合法 0.0）、`blocked_env`（daemon_final_status=blocked 或 blocked_parked 的运行占比）；附记 `gate_events`（promotions / lint_rejections / gated_runs / hook_failures）；通道不在场的门类 null | `.fenix/admin_state_history.json` changes（晋升计数与 lint 拒绝标记）+ 运行记录 `daemon_final_status` / `blocked_parked` / `gates` + `.fenix/hook_audit.jsonl`（hook 失败附记） | ✅ 已实现（lint 拒绝标记与 `gates` 对象的 daemon 写侧 P1 接通，读侧契约先行冻结） |
+| `flaky_rate` | 同格（spec × arm）≥2 次可判定重复运行中 verdict 不一致的格占比 = 1 − `cell_verdict_agreement` | 运行记录 verdict（公式单源复用可重复性子研究） | ✅ 已实现 |
+| `oracle_strength_dist` | 冻结场景集断言三档分布（按场景计，场景档取其断言最强档）：弱 = 仅存在性/状态码（element_exists / element_visible / element_not_exist / element_count / status_code / exit_code 及无期望值的检查）；中 = 含具体期望文本/阈值的断言；强 = json_path+expected / file_content / json_schema / 多断言组合（≥2 条断言）；无断言场景计 `unclassified` | `data/path2/rulers/<spec>/test_scenarios.json`（`--rulers` 传入；无场景集 null） | ✅ 已实现 |
+| `noise_floor` | 批次噪声底线：同格重复运行的 retention / rounds / wallclock 组内 SD + retention 组间 SD + `n_cells_repeated`（可检出最小效应由报告侧按 within_sd 与格数推导，本段只落离散度） | 运行记录（公式单源复用可重复性子研究，见「可重复性」段） | ✅ 已实现 |
+| `dora_four_keys` / `flow_five_metrics` | null：结果层 outcome_layer 已承载 lead_time 与 flow_*（DORA/Flow 口径在「结果层字段」段），诊断段不重复接 | — | 保持 null |
+| `mutation_kill_rate` / `coverage` | null：依赖扰动注入 gym 的 L3 机制（变异面 / 覆盖率），机制接通后计值 | 扰动注入 gym | 保持 null |
 
 ## 归档回填（metrics v3 基线）
 
