@@ -34,7 +34,7 @@
 
 ## 3. 独立判定
 
-- [ ] 3.1 `run_replay.py --rejudge` 接受 `arm: bare_agent` 记录：在产物树上注入冻结集并由引擎执行；伪修复检测纳入 tests/ 与冻结目录 diff
+- [ ] 3.1 `run_replay.py --rejudge` 接受 `arm: bare_agent` 记录：在产物树上注入冻结集（`data/path2/rulers/<spec>/test_scenarios.json` + `expected.json`）并由引擎**脱离 daemon 直调**执行，场景状态对齐 `.fenix/verify-progress/<spec>/report.json` schema（judge 现行来源链首选项，run_replay.py:593）；伪修复检测纳入 tests/ 与冻结目录 diff
 
 ## 4. 冒烟与报告
 
@@ -44,4 +44,4 @@
 ## 5. 测试与文档
 
 - [ ] 5.1 `tests/test_run_bare.py`：mock agent 下记录 schema 校验；rejudge 路径可消费裸臂记录
-- [ ] 5.2 更新 `evaluation/README.md` 模块表与协议 §2 臂表
+- [ ] 5.2 更新 `evaluation/README.md` 模块表与协议 §2 臂表（`docs/help/guides/ablation-protocol.md`，经 `/fenix-docs` 写作入口修订）

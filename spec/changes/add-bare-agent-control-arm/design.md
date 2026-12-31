@@ -9,7 +9,7 @@
 
 ## Decisions
 
-- D1 裸臂不经 daemon、不写 `.fenix/`，只在沙箱 worktree 工作；
+- D1 裸臂**执行阶段**不经 daemon、不写 `.fenix/`，只在沙箱 worktree 工作；判定阶段（`--rejudge`）由判定器注入冻结集并落盘引擎报告（`.fenix/verify-progress/`），该写入属判定器而非裸 agent，不受本条约束；
 - D2 判定复用 `--rejudge` 路径，冻结尺注入方式与 Path 2 相同；
 - D3 预算字段（timeout_s、token 预算）从同一批次配置读取，保证等预算可比。
 
