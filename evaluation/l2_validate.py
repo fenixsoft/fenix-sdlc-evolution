@@ -75,7 +75,7 @@ def load_task(tasks_dir: Path, task_id: str) -> dict:
 
 
 def validate_task(task_id: str, pkg: dict, repo_override: str | None,
-                  python: str, timeout: int) -> dict:
+                  python: str, timeout: int, pythonpath=None) -> dict:
     """三端判定。返回判定记录（含逐端摘要）；不抛判定类失败（valid=false），
     只抛基架/infra 类异常（由调用方分类退出码）。"""
     meta = pkg["meta"]
@@ -94,14 +94,18 @@ def validate_task(task_id: str, pkg: dict, repo_override: str | None,
     checkout(clone, base)
     drop_file(clone, hp, hidden)
     drop_file(clone, pp, p2p)
-    summaries["hidden_base"] = run_pytest(python, clone, [hp], timeout)
-    summaries["p2p_base"] = run_pytest(python, clone, [pp], timeout)
+    summaries["hidden_base"] = run_pytest(python, clone, [hp], timeout,
+                                          pythonpath)
+    summaries["p2p_base"] = run_pytest(python, clone, [pp], timeout,
+                                       pythonpath)
     # ---- reference 端：hidden（期望全过）+ p2p（期望全过）----
     checkout(clone, ref)
     drop_file(clone, hp, hidden)
     drop_file(clone, pp, p2p)
-    summaries["hidden_reference"] = run_pytest(python, clone, [hp], timeout)
-    summaries["p2p_reference"] = run_pytest(python, clone, [pp], timeout)
+    summaries["hidden_reference"] = run_pytest(python, clone, [hp], timeout,
+                                               pythonpath)
+    summaries["p2p_reference"] = run_pytest(python, clone, [pp], timeout,
+                                            pythonpath)
 
     checks = {
         "reference_f2p_pass": ends_ok(summaries["hidden_reference"]),
@@ -212,6 +216,9 @@ def main(argv=None) -> int:
                     help="单次 pytest / 克隆 硬超时（秒）")
     ap.add_argument("--python", default=sys.executable,
                     help="运行目标仓测试的解释器")
+    ap.add_argument("--src-subdir", default=None,
+                    help="src-layout 仓的源码子目录（注入 PYTHONPATH 使历史"
+                         "工作树优先于已安装包，如 src）")
     ap.add_argument("--results", default=str(DEFAULT_RESULTS),
                     help="判定记录输出目录（运行产物，不入 git）")
     ap.add_argument("--manifest", default=str(DEFAULT_MANIFEST),
@@ -246,8 +253,13 @@ def main(argv=None) -> int:
             try:
                 pkg = load_task(tasks_dir, tid)
                 print(f"[validate] {tid} …", file=sys.stderr)
+                repo = args.repo or pkg["meta"]["repo"]
+                srcpath = None
+                if args.src_subdir:
+                    clone_dir, _ = ensure_repo(repo, None, args.timeout * 3)
+                    srcpath = clone_dir / args.src_subdir
                 rec = validate_task(tid, pkg, args.repo, args.python,
-                                    args.timeout)
+                                    args.timeout, srcpath)
             except DeriveError as e:
                 malformed.append({"task_id": tid, "error": str(e)})
                 continue

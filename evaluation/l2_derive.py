@@ -255,6 +255,11 @@ def ensure_repo(repo: str, ref: str | None, timeout: int):
         r = run_git(["checkout", "-f", "--detach", ref], clone_dir, check=False)
         if r.returncode != 0:
             raise InfraError(f"钉扎 ref 不可解析（{ref}）: {r.stderr.strip()[-200:]}")
+    elif is_url(repo):
+        # 缓存命中的 HEAD 可能停在上次派生探测的随机提交上（probe 会移动
+        # HEAD）：钉回克隆时的默认分支端点（本地引用，零网络），pin 跨
+        # 运行稳定
+        run_git(["checkout", "-f", "--detach", "origin/HEAD"], clone_dir)
     head = run_git(["rev-parse", "HEAD"], clone_dir).stdout.strip()
     return clone_dir, head
 
@@ -263,13 +268,14 @@ def ensure_repo(repo: str, ref: str | None, timeout: int):
 # 步骤 2：基线
 # ---------------------------------------------------------------------------
 
-def baseline(clone: Path, python: str, timeout: int, pythonpath=None) -> dict:
+def baseline(clone: Path, python: str, timeout: int, pythonpath=None,
+             tests_root: str = ".") -> dict:
     """钉扎提交上全量测试基线：计数 + 坏文件名单（候选质量过滤器）。收集
     崩溃/超时 → infra（提示装配依赖后重试），不伪装成「0 任务判定不过」。"""
     try:
         proc = sh([python, "-m", "pytest", "-q", "--tb=no",
                    "--continue-on-collection-errors",
-                   "-p", "no:cacheprovider", "--co"],
+                   "-p", "no:cacheprovider", "--co", tests_root],
                   cwd=clone, check=False, timeout=timeout,
                   env=pytest_env(pythonpath))
     except subprocess.TimeoutExpired as e:
@@ -279,7 +285,7 @@ def baseline(clone: Path, python: str, timeout: int, pythonpath=None) -> dict:
             "钉扎提交上测试收集崩溃（依赖缺失/测试框架不兼容？）。请先装配"
             f"该仓库依赖后重试。pytest stderr 尾部: {proc.stderr.strip()[-300:]}"
         )
-    run = run_pytest(python, clone, ["."], timeout, pythonpath)
+    run = run_pytest(python, clone, [tests_root], timeout, pythonpath)
     if run["failed"] == 0 and run["errors"] == 0 and not run["timeout"]:
         bad = None  # None = 全绿（不设文件级过滤）
     elif run["passed"] == 0 and run["failed"] == 0 and run["errors"] > 0:
@@ -295,7 +301,7 @@ def baseline(clone: Path, python: str, timeout: int, pythonpath=None) -> dict:
         try:
             verbose = sh([python, "-m", "pytest", "-v", "--tb=no",
                           "--continue-on-collection-errors",
-                          "-p", "no:cacheprovider", "."],
+                          "-p", "no:cacheprovider", tests_root],
                          cwd=clone, check=False, timeout=timeout,
                          env=pytest_env(pythonpath))
         except subprocess.TimeoutExpired:
@@ -648,7 +654,9 @@ def next_task_id(out_dir: Path, start: int | None):
                     n = max(n, int(m.group(1)))
     else:
         n = start - 1
-    return f"l2a-{n + 1:02d}", n + 1
+    # 第二返回值 = 下一次调用的 start（比本次 id 大 1），不能回喂本 id
+    # （否则 next_task_id(start=16) 恒返 16 死循环，多包覆写同目录）
+    return f"l2a-{n + 1:02d}", n + 2
 
 
 def merge_manifest(manifest_path: Path, entries: list):
@@ -684,8 +692,9 @@ def derive(args) -> dict:
     name = repo_name(args.repo)
     print(f"[pin] {name} @ {pinned[:12]}", file=sys.stderr)
     srcpath = (clone / args.src_subdir) if args.src_subdir else None
+    tests_root = args.tests_subdir or "."
 
-    base_info = baseline(clone, args.python, args.timeout, srcpath)
+    base_info = baseline(clone, args.python, args.timeout, srcpath, tests_root)
     known_bad = base_info["bad_files"] or set()
     print(f"[baseline] passed={base_info['passed']} failed={base_info['failed']}"
           f" errors={base_info['errors']}", file=sys.stderr)
@@ -695,8 +704,10 @@ def derive(args) -> dict:
     touched = {sha: changed_files(clone, sha) for sha in commits}
     tree_ref = run_git(["ls-tree", "-r", "--name-only", pinned],
                        clone).stdout.splitlines()
+    tprefix = "" if args.tests_subdir is None else args.tests_subdir.rstrip("/") + "/"
     test_files = [f for f in tree_ref
-                  if f.endswith(".py") and Path(f).name.startswith("test_")]
+                  if f.endswith(".py") and Path(f).name.startswith("test_")
+                  and f.startswith(tprefix)]
     slice_of = {}
     for t in test_files:
         content = read_blob(clone, pinned, t)
@@ -721,8 +732,8 @@ def derive(args) -> dict:
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     # 续跑防重：已落盘任务包的 (hidden_test_path, base, ref) 锚点集合——
-    # 长派生被杀后重跑时同候选直接跳过；已有包计入 limit 配额（本次只需
-    # 补齐差额，语义：--limit = 目录最终任务数上限）
+    # 长派生被杀后重跑时同候选直接跳过；--limit 是本轮产出上限（跨仓库
+    # 多轮派生时各轮独立配额），防重只作用于锚点维度
     existing = set()
     for d in sorted(out_dir.iterdir()) if out_dir.is_dir() else []:
         try:
@@ -731,7 +742,7 @@ def derive(args) -> dict:
                           m["reference_commit"]))
         except (OSError, KeyError, DeriveError):
             continue
-    quota = max(0, args.limit - len(existing))
+    quota = args.limit
     derived, attempts, rejections = [], 0, []
     used_ids = set()  # (test_path, ref) 去重：同文件同锚点只出一个任务
     for seg, t in candidates:
@@ -871,6 +882,9 @@ def main(argv=None) -> int:
     ap.add_argument("--src-subdir", default=None,
                     help="src-layout 仓的源码子目录（注入 PYTHONPATH 使历史"
                          "工作树优先于已安装包，如 src）")
+    ap.add_argument("--tests-subdir", default=None,
+                    help="测试根目录（缺省整仓；目标仓根还有其它依赖未装"
+                         "插件的 conftest 目录时限定如 tests）")
     ap.add_argument("--manifest", default=None,
                     help="manifest 路径（提供则合并派生任务初稿）")
     ap.add_argument("--task-id-start", type=int, default=None,
