@@ -1,0 +1,6 @@
+{
+  "schema": "engine-report",
+  "scenarios_total": 3,
+  "scenarios_pass": 3,
+  "note": "摄入 fixture 引擎报告（has_engine_report 探测口径之一）"
+}

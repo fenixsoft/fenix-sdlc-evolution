@@ -1,0 +1,30 @@
+# 评测任务自动摄入管线配置（SPEC add-eval-task-ingestion-pipeline T1.2）
+# 生效键面以 evaluation/ingest.py DEFAULT_CONFIG_DATA 为缺省兜底；本文件两级覆写。
+schema: ingest-config
+
+# 季度刷新节律：距上次运行摘要（last_run.json 的 finished_at）超过该天数
+# → 本次运行摘要在候选清单中标记 refresh_due: true（design D8）。
+refresh_cadence_days: 90
+
+sources:
+  archive:
+    # 归档目录相对 --fenixd-root 的路径（外部检出全程只读，design D6）
+    archive_dir: spec/archive
+  l2a:
+    # add-l2-featurebench-derivation 产物：仅含三端验证 valid 任务的现成清单
+    # （design D4：只读清单，不现场重派生；缺失时报错退出）
+    manifest: data/l2a/l2a_manifest.json
+
+retire:
+  # benchmark_audit 审计报告路径（design D2 松耦合：以 add-benchmark-audit-cadence
+  # 实际交付为准；报告缺失或该 SPEC 未实现时退役阶段跳过并计
+  # skipped_by_reason.audit_unavailable，不报错）
+  audit_report: evaluation/reports/benchmark_audit/health.json
+  # 命中这些 action 的审计条目 → 候选标 retired: true（design D5：不可解/需修复）
+  actions: [retire, repair, unsolvable]
+
+out:
+  # L1 候选全量清单（design D7：重复合并 ID 集不变；retired 条目保留不删除）
+  candidates: data/l1/l1_candidates.json
+  # 最近一次运行摘要（design D8：逐源计数 + skipped_by_reason + refresh_due）
+  last_run: evaluation/reports/ingestion/last_run.json

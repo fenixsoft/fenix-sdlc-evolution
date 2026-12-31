@@ -1,0 +1,56 @@
+{
+  "spec": "add-l2-featurebench-derivation",
+  "generated_at": "2026-12-30T00:00:00+00:00",
+  "generator": "l2_validate.py --update-manifest（摄入 fixture 缩样，3 任务全 valid）",
+  "valid_count": 3,
+  "tasks": [
+    {
+      "task_id": "l2a-f01",
+      "repo": "https://example.com/u/demo-one.git",
+      "repo_name": "demo-one",
+      "family": "library",
+      "family_source": "operator",
+      "difficulty": "easy",
+      "base_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reference_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "span_commits": 2,
+      "hidden_test_path": "tests/test_a.py",
+      "p2p_test_path": "tests/test_b.py",
+      "hidden_test_count": 1,
+      "p2p_test_count": 1,
+      "validated_at": "2026-12-30T00:00:00+00:00"
+    },
+    {
+      "task_id": "l2a-f02",
+      "repo": "https://example.com/u/demo-two.git",
+      "repo_name": "demo-two",
+      "family": "api",
+      "family_source": "operator",
+      "difficulty": "medium",
+      "base_commit": "cccccccccccccccccccccccccccccccccccccccc",
+      "reference_commit": "dddddddddddddddddddddddddddddddddddddddd",
+      "span_commits": 3,
+      "hidden_test_path": "tests/test_c.py",
+      "p2p_test_path": "tests/test_d.py",
+      "hidden_test_count": 2,
+      "p2p_test_count": 2,
+      "validated_at": "2026-12-30T00:00:00+00:00"
+    },
+    {
+      "task_id": "l2a-f03",
+      "repo": "https://example.com/u/demo-three.git",
+      "repo_name": "demo-three",
+      "family": "cli",
+      "family_source": "operator",
+      "difficulty": "hard",
+      "base_commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "reference_commit": "ffffffffffffffffffffffffffffffffffffffff",
+      "span_commits": 4,
+      "hidden_test_path": "tests/test_e.py",
+      "p2p_test_path": "tests/test_f.py",
+      "hidden_test_count": 3,
+      "p2p_test_count": 2,
+      "validated_at": "2026-12-30T00:00:00+00:00"
+    }
+  ]
+}

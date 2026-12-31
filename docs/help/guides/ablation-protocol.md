@@ -1,6 +1,6 @@
 # 消融实验协议（fenixd 机制级自证）
 
-> 状态：**v2.6**（2026-12-31，§4.5 新增上下文扰动层（L3 第五层）、§4.6 新增 L4 私有金丝雀、§4.7 新增发布门；v2.5 同日新增 §4.4 月度回放回归检测；v2.4 同日新增 §4.3 参考 SPEC 金标对照；v2.3 同日新增 §4.2 L2 路 A 派生任务包；v2.2 同日新增 §4.1 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
+> 状态：**v2.7**（2026-12-31，§4.8 新增任务摄入与退役（P3 持续项）；v2.6 同日新增 §4.5 上下文扰动层（L3 第五层）、§4.6 新增 L4 私有金丝雀、§4.7 新增发布门；v2.5 同日新增 §4.4 月度回放回归检测；v2.4 同日新增 §4.3 参考 SPEC 金标对照；v2.3 同日新增 §4.2 L2 路 A 派生任务包；v2.2 同日新增 §4.1 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
 > 目录/命令/字段名以 `evaluation/` 实现为准。v2.1 修订动机见 §0.1（尺子零灵敏度缺陷）与 §1.1（基点错位）。
 > 冒烟证据：`evaluation/smoke_report.md`（12-04，v2 尺子）· `evaluation/runs/batch_resmoke_v21/`（12-14，v2.1 尺子重冒烟）· `evaluation/reports/fault_gym_smoke/`（12-31，L3 扰动冒烟）· `evaluation/reports/l2a_derivation/`（12-31，L2 路 A 派生）· `evaluation/reports/reference_spec_gold/`（12-31，金标对照首批，n=0 基架验证）· `evaluation/reports/context_layer_p1/`（12-31，上下文扰动层首批，冒烟口径）。
 
@@ -293,6 +293,37 @@ fail-closed 语义：输入缺失、覆盖不足、回归超带、保持率超�
 
 报告落位（design D3）：`evaluation/reports/gate/<批次>/gate_report.json`，不写共享 `evaluation/runs/`（沿 fault gym 私有目录先例，防聚合双口径污染）；schema 见 `evaluation/reports/release_gate_schema.json`；报告强制携带本批次可检出的最小效应（MDE：verdict 面 1 格、保持率面 0.204，设计稿 §6.4「报告模板强制写」口径）。观测面 `report_html.py` 渲染发布门面板（v3 区块）：自动发现 reports 根下 `gate/*/gate_report.json` 最新一份（`--gate-report` 显式覆盖），无门报告或字段缺口显「—」（§5.4 口径纪律）。
 
+### 4.8 任务摄入与退役（v2.7 新增，P3 持续项）
+
+评测集必须能低成本长出新任务，否则半年后被进化循环「吃光」（评测集设计稿 §13.2 清单，SWE-bench Live 式活更新）。摄入管线 `evaluation/ingest.py` 把两类任务源低成本并成 L1 候选全量清单；**只产候选清单，入集仍走人工审阅**（人工步骤，退役条目的最终定夺同）。外部检出全程只读（§1 外科医生/患者分离的读纪律延伸），候选与摘要只落本仓库；不向 `spec/knowledge/`、`_inbox/` 写任何评测任务内容（污染防火墙）。
+
+摄入源与幂等键：
+
+| 源 | 输入 | 候选门槛 | 幂等键 |
+|---|---|---|---|
+| `archive` | fenixd 检出 `spec/archive/`（`--fenixd-root`，只读扫描） | 有引擎报告（归档目录内 `verification-report.md` 或 `engine_report.json`，缺者不产候选计入跳过） | spec 名 + 患者提交（`patient_commit` 记入候选，ID = spec 名） |
+| `l2a` | `data/l2a/l2a_manifest.json` 现成清单（§4.2 三端验证 valid 任务的产物） | 清单即门槛，**不现场重派生**（manifest 缺失报错退出，派生职责留在派生管线） | `task_id` + `base_commit`（患者提交，ID = `<task_id>@<base_commit>`） |
+
+候选标时代风险（era_flags）：`has_frozen_scenarios`（归档 SPEC 是否含 `specs/*/spec.md` 冻结 WHEN/THEN）、`has_engine_report`、`spec_created`（归档 `.spec.yaml` `created`，口径同归档回填工具）；缺患者提交、缺冻结场景等以 `era_risks` 逐项标注，供人工审阅分层。
+
+**运行方式**：
+
+```bash
+python3 evaluation/ingest.py --source archive --fenixd-root <检出根>   # 归档源 → L1 候选
+python3 evaluation/ingest.py --source l2a                              # L2-A 现成清单并入
+python3 evaluation/ingest.py --source archive --fenixd-root <检出根> --retire  # 含退役标记
+python3 evaluation/ingest.py --retire                                  # 只对既有清单重跑退役阶段
+python3 evaluation/ingest.py --validate                                # 自检（配置可读、键面完整）
+```
+
+**幂等与清单形态**：`data/l1/l1_candidates.json` 为全量清单文件，重复运行同 ID 覆盖、ID 集不变；archive 与 l2a 先后运行并入同一清单（`counts.by_source` 分源计数）。
+
+**季度刷新**：`evaluation/ingest_config.yaml` 的 `refresh_cadence_days`（缺省 90）配置刷新节律；距上次运行摘要 `finished_at` 超过节律天数，本次运行在候选清单与摘要中标记 `refresh_due: true`，提示该轮补扫归档。
+
+**退役规则**：退役依据 = benchmark_audit 健康报告（松耦合：报告路径由 `ingest_config.yaml` 配置，缺省 `evaluation/reports/benchmark_audit/health.json`，以审计节律管线的实际交付为准）。候选命中报告的不可解/需修复条目 → `retired: true` 并附审计报告引用；**退休条目保留在清单中不删除**（版本化，人工审阅定夺），后续重扫不抹除既有结论。报告缺失或审计管线未实现时退役阶段跳过，摘要计 `skipped_by_reason.audit_unavailable`，退出码 0，不阻塞摄入。
+
+**运行摘要**：`evaluation/reports/ingestion/last_run.json` 记逐源 `scanned` / `candidates` / `skipped` 计数、`skipped_by_reason` 分类（缺引擎报告、manifest 缺失、审计不可用等）、起止时间、检出根与配置指纹（生效配置 sha256 前 16 位，配置变更可追溯）；它同时是下一次运行的刷新到期判定基准。
+
 ## 5. 统计与预注册判定规则
 
 ### 5.1 消融（拆机制，预期大跌）
@@ -339,7 +370,7 @@ fail-closed 语义：输入缺失、覆盖不足、回归超带、保持率超�
 - **P1 基架事故**：①「升级人工」停靠规则叠加 `read_spec_state` 把 STATE `null` 解析为字符串，把一切 testing 停留 >600s 的格误停靠——11 条记录作废并补跑（补跑 8 格中 7 格翻 pass）；②同臂多格同秒起步撞 surgeon worktree 路径（重冒烟实证）；③沙箱 evolution 车道尝试 push → 钉扎检出零 remote + 联锁。全部修复并有回归测试。
 - **P1 口径注记**：judge 以 remove_reason 移除冻结场景在尺子下计为「缺失=回归」（报告拆分 失败/缺失；add-verify-contract-autodraft 一格被移除 11/23）——这是 judge 修复行为的敏感指标，agents_v2 实验须单列；fast-track 重放（1 格）的状态源为 agent 自述（`ruler.status_source` 标记），尺子独立性弱于引擎报告。
 - **P2**：臂矩阵（每臂 × 可度量任务集），按臂预算分批；agents_v2a/v2b/en 按 §5.2 判定。
-- **P3**：绿地消融（黄金标尺外部验收套件）——独立 SPEC，需人工参与标尺制作。
+- **P3**：绿地消融（黄金标尺外部验收套件）——独立 SPEC，需人工参与标尺制作；评测集持续供给（任务摄入与退役，§4.8）同为 P3 持续项，按季度刷新节律运行。
 
 ## 7. 已知局限（诚实声明）
 

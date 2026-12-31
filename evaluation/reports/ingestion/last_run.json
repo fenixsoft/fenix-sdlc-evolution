@@ -1,0 +1,22 @@
+{
+  "schema": "ingest-last-run",
+  "status": "ok",
+  "error": null,
+  "started_at": "2026-12-31T11:35:25+00:00",
+  "finished_at": "2026-12-31T11:35:25+00:00",
+  "sources": [],
+  "skipped_by_reason": {
+    "audit_unavailable": 1
+  },
+  "fenixd_root": null,
+  "config_fingerprint": "9588a88d3da82057",
+  "refresh_cadence_days": 90,
+  "refresh_due": false,
+  "retire": {
+    "ran": false,
+    "audit_report": "evaluation/reports/benchmark_audit/health.json",
+    "marked": 0
+  },
+  "candidates_file": "data/l1/l1_candidates.json",
+  "candidates_total": 446
+}
