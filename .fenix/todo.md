@@ -460,6 +460,11 @@
   - 建议：落地修复并闭环：为 strata-qwen4 补 provider 注册或从链条目移除，确认热加载后同指纹告警自动复位；并给「模型链不可用」类告警加修复到期跟踪（如 24h 未处理自动升级提醒人工）。
 
 ### 可改进
+- **[arbiter:run-meta] spec-fix 现状断言无核验门**
+  - 影响：spec-fix 车道产出的任务书修订可携带与仓库现实不符的现状断言直达实现车道：误导实现者（本例被实现者实证驳回，未致伪完成，但消耗了实现预算中的辨伪轮次）、诱发 deliverable-dispute 争议面、削弱任务书作为完成口径权威源的可信度；若无诚实实现者拦截，将直接产出伪完成交付物。
+  - 证据：主树提交 72d0b3b（spec-fix）向 run-meta-eval-sensitivity-batch tasks.md 4.1 注入「现有 evaluation/runs/*.json 已满足（wo_blocked_env_gate 16 / weak_oracle_planner 7 / wo_completion_gate 5）」注解；三处独立证据否定：①a3 归档转录 findings（.fenix/runs/archive/impl-run-...-1798757192-a3.jsonl 行 665）按 _record_executed 有效口径实测 5/2/3；②本调查探针主树 evaluation/ 全树 0 条 wo_* 记录；③分支账本快照 13 行主臂 5/10。同形态前例：0a2e41e 与 f291442 同日多次改口径，spec_amendment_inflight 告警记录在飞期间框架外修订风险。；触发 run_id=arbiter-run-meta-eval-sensitivity-batch-1798760352（签名 run-meta-eval-sensitivity-batch::impl_budget_exhausted，来源 chain-handoff:escalation-alert）
+  - 调查评估：触发信号 impl_budget_exhausted（spec=run-meta-eval-sensitivity-batch）：'run-meta-eval-sensitivity-batch' 实现尝试预算耗尽（4/4），已冻结等待人工裁决。Arbiter 调查判定为框架缺口——修复涉及框架代码或产品面变更，超出处置白名单，记 todo 由自进化统一立项。
+  - 建议：spec-fix 硬门增设「现状断言核验」：修订文本中出现对仓库现状的量化断言（如记录数/格数/文件数）时，强制附只读核验命令与其输出留痕（提交信息或修订附注），核验不通过拒绝落库；或由巡检车道在 spec-fix 落地前跑机械核验并双源互证。
 - **provider 限流饥饿无系统性对策，全天仅一次候选切换**
   - 自进化：问题成立 / 建议部分合理 / — 不需要
   - 影响：主 provider bigmodel.cn 的 429 限流贯穿全天：62 个 run 合计约 4 小时 9 分（14967.2 秒）的 API 停滞等待，implementer、planner-judge、planner-plan 三车道日停滞总量超 30 分钟告警阈值（约 73/44/91 分钟），敏感度批次实现 run 自证「并发 ≥3 路触发 4xx 冷却 → daemon 重派循环夭折」致 134 格批次仅 5 格拿到真实数据；而编排层全天仅执行 1 次 provider switched（车道候选环切换），07:47Z 更出现「链上全部 1 个候选处于冷却、未启动进程」的派发死局——降级机制在最需要的时刻没有形成纵深。
