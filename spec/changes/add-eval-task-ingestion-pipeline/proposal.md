@@ -12,7 +12,7 @@
 ## Capabilities
 
 ### New Capabilities
-- `task-ingestion: 评测任务自动摄入管线
+- `task-ingestion`: 评测任务自动摄入管线
 
 ### Modified Capabilities
 
