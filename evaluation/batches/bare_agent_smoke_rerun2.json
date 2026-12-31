@@ -1,0 +1,16 @@
+{
+  "name": "bare_agent_smoke_rerun2",
+  "protocol": "add-bare-agent-control-arm 冒烟 evo 格单格错峰重跑（--parallel 1，账户级 429 竞争缓解已由 dsh 格独跑条件实证）",
+  "budget_note": "evo 格前 4 次 attempt（首批 2 + 重跑批 2）均 429；本批降为单格独跑（我方会话 + 1 agent = 2 流，等于 dsh 格成功条件）。若再 429 即按止损纪律冻结该格如实申报",
+  "cells": [
+    {
+      "spec": "evo-add-self-review-dsh-events-dedup",
+      "arm": "bare_agent",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 5400,
+      "agent": "claude",
+      "note": "expected_pass=6 kinds={'cli': 6} | P1 baseline 同格 pass wall=632.7s | 429 infra 错峰独跑"
+    }
+  ]
+}
