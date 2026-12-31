@@ -15,6 +15,8 @@
   kind: new
 - path: tests/test_fenix_client.py
   kind: new
+- path: tests/test_robot_maintainer.py
+  kind: new
 - path: docs/help/guides/ablation-protocol.md
   kind: modify
 ```
@@ -29,9 +31,9 @@
 
 ## 3. 机器人维护者
 
-- [ ] 3.1 `robot_maintainer.py`：轮询 → 过滤 pending + prediction → dev 子集评测 → acceptance → dry-run 结果卡；`--live` 发 POST
-- [ ] 3.2 `evaluation/results/README.md` 结果卡 schema（含 prediction / verified / unpredicted）
+- [ ] 3.1 `robot_maintainer.py`：轮询 → 过滤 pending + prediction → dev 子集评测 → acceptance → dry-run 结果卡；`--live` 发 POST；`tests/test_robot_maintainer.py` 对 mock fenix 覆盖 dry-run（0 次 POST）与缺 prediction 条目（不发 POST）
+- [ ] 3.2 `evaluation/results/README.md` 结果卡 schema（含 prediction / verified / unpredicted / unmaterialized）
 
 ## 4. 文档
 
-- [ ] 4.1 协议 §6.3 接受规则与机器人维护者运行说明
+- [ ] 4.1 `docs/help/guides/ablation-protocol.md` §5 下新增 §5.5「序贯接受规则与机器人维护者运行说明」（e-process 门、非劣性、护栏一票否决、dry-run / `--live` 运行法与结果卡；经 `/fenix-docs` 写作入口修订）
