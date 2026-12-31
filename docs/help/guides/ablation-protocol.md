@@ -1,6 +1,6 @@
 # 消融实验协议（fenixd 机制级自证）
 
-> 状态：**v2.7**（2026-12-31，§4.8 新增任务摄入与退役（P3 持续项）；v2.6 同日新增 §4.5 上下文扰动层（L3 第五层）、§4.6 新增 L4 私有金丝雀、§4.7 新增发布门；v2.5 同日新增 §4.4 月度回放回归检测；v2.4 同日新增 §4.3 参考 SPEC 金标对照；v2.3 同日新增 §4.2 L2 路 A 派生任务包；v2.2 同日新增 §4.1 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
+> 状态：**v2.8**（2026-12-31，§9 新增腐化审计节律；v2.7 同日新增 §4.8 任务摄入与退役（P3 持续项）；v2.6 同日新增 §4.5 上下文扰动层（L3 第五层）、§4.6 新增 L4 私有金丝雀、§4.7 新增发布门；v2.5 同日新增 §4.4 月度回放回归检测；v2.4 同日新增 §4.3 参考 SPEC 金标对照；v2.3 同日新增 §4.2 L2 路 A 派生任务包；v2.2 同日新增 §4.1 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
 > 目录/命令/字段名以 `evaluation/` 实现为准。v2.1 修订动机见 §0.1（尺子零灵敏度缺陷）与 §1.1（基点错位）。
 > 冒烟证据：`evaluation/smoke_report.md`（12-04，v2 尺子）· `evaluation/runs/batch_resmoke_v21/`（12-14，v2.1 尺子重冒烟）· `evaluation/reports/fault_gym_smoke/`（12-31，L3 扰动冒烟）· `evaluation/reports/l2a_derivation/`（12-31，L2 路 A 派生）· `evaluation/reports/reference_spec_gold/`（12-31，金标对照首批，n=0 基架验证）· `evaluation/reports/context_layer_p1/`（12-31，上下文扰动层首批，冒烟口径）。
 
@@ -396,3 +396,35 @@ L2 绿地需求卡（`data/l2b/cards/` 下 30 张）是 L2 路 B 的标尺材料
 5. 金标对齐：reference_spec.md 的场景与 REQ 一一对应，无遗漏。
 
 复核通过则 approve 放行合并；发现问题按项退回作者修订，重跑 validate 全绿后再送审。盲解通过率（bare_agent 臂就绪后）是复核的佐证，不替代本清单。
+
+## 9. 腐化审计节律（v2.8 新增）
+
+评测集是静态资产但会腐化：SWE-bench Pro V2 报告 731 任务中 480 个需修复或退役（腐化率 66%）。腐化审计每季度对评测卡池做四类机械检查，一条命令出健康报告，按退役/修复比例给阈值告警；健康线为退役/修复比例 < 10%。
+
+### 9.1 四类检查
+
+| 检查 | 判定口径 | 失败动作 |
+|---|---|---|
+| 镜像可构建 | 卡六件齐全，reference.tar 安全解包，两份测试文件语法可编译 | 解包失败记 retire（镜像级损坏），其余记 repair |
+| 隐藏测试绿 | 隐藏测试在参考实现上全绿（NFR 基线握手后 failed=0，与作者侧验证门槛同口径） | repair |
+| 尺子有效 | `# covers:` 注解覆盖全部 REQ，NFR 阈值在场，参考规格非空 | repair |
+| 可解性复验 | 独立 agent 从 spec.md 文本解题，隐藏测试在其产物上盲注入复跑 | unsolvable |
+
+### 9.2 运行方式
+
+```bash
+python3 evaluation/benchmark_audit.py --quarter 2026-Q4                   # 季度审计，报告落 reports/benchmark_audit/
+python3 evaluation/benchmark_audit.py --sample-ratio 0.2                  # 调高抽样比例（缺省 10%）
+python3 evaluation/benchmark_audit.py --solve-cmd "<agent 派发命令模板>"  # 含可解性复验
+python3 evaluation/benchmark_audit.py --self-check                        # 工具自检（迷你卡全流程）
+```
+
+### 9.3 抽样比例、阈值与处置
+
+- 节律：每季度一次，可与任务摄入管线的季度刷新（§4.8）同步运行。
+- 抽样比例：可解性复验按比例抽样，缺省 10%；抽样为确定性口径（`sha256("<种子>|<卡id>")` 排名），同种子同池必抽到同一组卡。未提供派发命令时该段如实记 skipped，不计分母。
+- 阈值：退役/修复比例（repair + retire + unsolvable 占总卡数）> 10% 时报告标 `needs_attention: true`（恰好 10% 不告警），退出码 3。
+- 处置：repair 条目按原因修复后重跑审计直至全绿；retire 与 unsolvable 条目交人工审阅定夺退役或重写，退役结论经任务摄入管线（§4.8 `--retire`）落进 L1 候选清单，人工审阅为最终闸门。
+- 产物：`evaluation/reports/benchmark_audit/health.json`（机器可读，字段面见 `evaluation/reports/benchmark_audit_schema.json`，同时是摄入管线退役阶段的缺省消费路径）与 `report.md`（按 `evaluation/reports/benchmark_audit_template.md` 渲染）。
+
+已知局限：当前审计面为 L2-B 卡池（六件卡结构，四类检查全部本地可机械判定）；Path 2 与 L2-A 池的复验需沙箱重建与上游仓缓存，属后续扩展。「镜像可构建」指卡的参考工作区装配体，不覆盖 SWE-bench 式容器镜像构建。
