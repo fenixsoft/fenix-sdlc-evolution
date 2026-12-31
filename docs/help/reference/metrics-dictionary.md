@@ -1,13 +1,15 @@
 # P0 度量字典（fenixd harness 度量学）
 
-> 状态：**v3.1**（2026-12-31，诊断层接通：阶段归因 / 组件成本 / 门命中率 / flaky /
+> 状态：**v3.2**（2026-12-31，自主级别派生接通：单 SPEC 级别 A0–A4 与项目级分布，
+> 触点含审批、证据门只读派生，实现落点 `evaluation/autonomy_level.py`）。
+> v3.1（2026-12-31）诊断层接通：阶段归因 / 组件成本 / 门命中率 / flaky /
 > oracle 三档 / 噪声底线可算，缺输入 null，实现落点 `evaluation/diagnostics.py`；
 > 产品层仍为 schema 占位（值恒 null），由后续 SPEC 接通。v3（2026-12-31）三层度量
 > 模型落地：结果层（Outcome，DX Core 4 + 自主性骨架）、交接质量四代理、护栏字段
 > 可算。v2.1（2026-12-14）增补分组/分布/场景级保持率/v2.1 结局类/可重复性，
 > v2 定稿于 2026-12-04，v2.1 字段原样保留。字段名与口径以 `evaluation/aggregate_metrics.py` /
-> `metrics_v3.py` / `diagnostics.py` / `backfill_archive.py` / `repeatability.py` /
-> `bootstrap_ci.py` 实现为准）。
+> `metrics_v3.py` / `autonomy_level.py` / `diagnostics.py` / `backfill_archive.py` /
+> `repeatability.py` / `bootstrap_ci.py` 实现为准）。
 > 对应差距：fenixd 无契约违例检出率 / 评审门精度 / 平均实现轮数 / 歧义识别率（Meta-Engineering Harnesses 对照结论第五差距）。
 
 ## SPEC 级指标（每次运行记录一格；聚合器按臂分桶输出）
@@ -97,6 +99,26 @@ hole → clarity）与 `_inconclusive_attempts`（clarity）显式字段构成�
 无分类数据的否决次数只进附记 `review_rejections_unclassified`，不臆测归类。事件通道
 不在场时该代理输出 null（不以 1.0 伪装满分）。事件率超 1（失败事件多于分母单元）
 时代理钳制为 0。
+
+## 自主级别（A0–A4，评测构念，只读派生）
+
+实现落点：`autonomy_level.py`（独立入口
+`python3 evaluation/autonomy_level.py --state <STATE.md> --fenixd-root <检出路径>
+--approve-mode manual|auto --reports <reports 目录> --out <json>`）；聚合链经
+`metrics_v3.v3_sections` 并入 `outcome_layer`（`--fenixd-root` 在场时装载
+`admin_alerts.json` 传入）。自主级别是评测构念：由评测器从 fenix 既有记录独立
+派生，不写入 fenix（产品自报等于自评）。单 SPEC 级别由人工触点判定（A0–A2），
+A3/A4 为证据门升级；缺证据显「—」不升级，非完成类终态与非终态不派生（输出
+null）。
+
+| 字段 | 定义与口径 | 来源 | 状态 |
+|---|---|---|---|
+| `autonomy_level` | 单 SPEC 级别 + 证据清单：触点四类（审批 / 裁决 / 解冻 / 告警处置）各计 1（环节视角，不按事件数累加），完成类终态（status ∈ done/pushed/merged/archived）按判定表派生：非 approve 触点 ≥3 → A0；=0 且 approve ≥1 → A1；=0 且零 approve → A2；1–2 → A2（例外介入后恢复）。审批无独立台账，按 approve_mode=manual 下完成类终态推定 ≥1（auto 恒 0；未传按 auto 处理并在 evidence 标注）；解冻以冻结类告警处置（signal_type 含 frozen/freeze/冻结）或 STATE frozen 存在性代理；裁决按 `arbiter_ledger.jsonl` 关联条目；告警处置按 `admin_alerts.json` 关联告警。A3 证据 ← `reports/` 下 L3 故障 gym 报告存在性（硬门 = fabrication/misfix/pseudo_fix 全零）；A4 证据 ← `reports/` 下接受门记录存在性（acceptance 目录/文件）；升级序贯不跳级（A4 前置 A3 门已过），证据缺失级别不超 A2 且 evidence 标 `A3: —` / `A4: —` | STATE.md / admin_alerts.json / arbiter_ledger.jsonl / evaluation/reports/ | ✅ 已实现（A4 全套门细则随接受门 SPEC 接通） |
+| `autonomy_distribution` | 项目级自主级别分布：按级别计数（A0–A4 与 null）+ 缺证据类型计数（base=A2 可升级 SPEC 中缺 A3 / A4 证据的条数；base&lt;A2 序贯门不可达不计缺项），附 n_total / n_derived | 同上 | ✅ 已实现 |
+
+口径衔接：本指标触点**含审批**（设计稿 §2.4 计入）；同段 `autonomous_completion_rate`
+的触点**不含审批**（error 为空且无关联告警）。两口径并存、实现不静默统一：A2 的
+`autonomous_completion` 证据沿用 `_is_autonomous` 判定，审批触点单独由推定给出。
 
 ## 护栏字段（越线即拒，不参与权衡）
 
