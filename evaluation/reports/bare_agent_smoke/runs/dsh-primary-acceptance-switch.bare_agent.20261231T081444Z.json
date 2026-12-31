@@ -1,0 +1,51 @@
+{
+  "run_id": "dsh-primary-acceptance-switch.bare_agent.20261231T081444Z",
+  "arm": "bare_agent",
+  "spec": "dsh-primary-acceptance-switch",
+  "group": "A",
+  "patient_commit": "517c92e113fa8fa8367013711ee48e5befe61d08",
+  "surgeon_commit": null,
+  "mechanism": "external",
+  "patch_sha256": null,
+  "config_sha256": "21e2e821b1b11f8d341d2dca332ecbb4177dc2d0096417ebda7db173d2cb516e",
+  "model_routing": {
+    "agent": "claude",
+    "model": null,
+    "subagent_model": null
+  },
+  "replay_start_status": null,
+  "daemon_final_status": null,
+  "daemon_rc": null,
+  "blocked_parked": null,
+  "parked_reason": null,
+  "harness_sha": "517c92e113fa8fa8367013711ee48e5befe61d08",
+  "error": "agent rc=1",
+  "rounds": 1,
+  "tokens": {
+    "in": 0,
+    "out": 0
+  },
+  "cost_usd": 0,
+  "wallclock": 3.1,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": true,
+  "verdict": "infra_agent_exit",
+  "scenario_results": [],
+  "frozen_pass_n": null,
+  "replay_pass_n": null,
+  "regressed_scenarios": [],
+  "ruler": null,
+  "reason": "裸 agent 异常退出（rc=1, is_error=True）→ infra",
+  "daemon_log": null,
+  "agent_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-bare-agent-control-arm-1798702803/evaluation/runs/dsh-primary-acceptance-switch.bare_agent.20261231T081444Z.agent.log",
+  "recorded_at": "2026-12-31T08:14:47Z",
+  "agent": "claude",
+  "agent_rc": 1,
+  "agent_is_error": true,
+  "agent_num_turns": 1,
+  "fake_fix": null,
+  "pre_run_modified": [
+    "spec/changes/dsh-primary-acceptance-switch/tasks.md"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "arm_filter": null,
+  "min_repeats": 2,
+  "n_cells_repeated": 0,
+  "n_runs_in_repeated_cells": 0,
+  "cell_verdict_agreement": null,
+  "retention_within_sd": null,
+  "retention_between_sd": null,
+  "rounds_within_sd": null,
+  "wallclock_within_sd": null,
+  "cells": [],
+  "note": "二元 verdict n=30 配对的 95% CI 半宽约 ±15–20 点（取决于不一致对数）；单次 n=30 无法证明比这更细的无回归——重构类实验以连续辅指标与重复运行为主（协议 §5.2/§5.3）。"
+}

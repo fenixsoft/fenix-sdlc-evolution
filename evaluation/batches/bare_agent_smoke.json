@@ -1,0 +1,43 @@
+{
+  "name": "bare_agent_smoke",
+  "protocol": "add-bare-agent-control-arm 冒烟（裸 agent 对照臂 4 格：S 组 2 + A 组 2）",
+  "budget_note": "等预算口径：4 格 timeout=5400s 与 P1 baseline 同格记录的 timeout_s 一致；agent=claude（Claude Code -p 非交互单轮），model 走 CLI 默认（记录进 model_routing）",
+  "cells": [
+    {
+      "spec": "add-design-md-governance",
+      "arm": "bare_agent",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 5400,
+      "agent": "claude",
+      "note": "expected_pass=21 kinds={'cli': 18, 'web': 3} | P1 baseline 同格 pass wall=1493.5s"
+    },
+    {
+      "spec": "evo-add-self-review-dsh-events-dedup",
+      "arm": "bare_agent",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 5400,
+      "agent": "claude",
+      "note": "expected_pass=6 kinds={'cli': 6} | P1 baseline 同格 pass wall=632.7s"
+    },
+    {
+      "spec": "dsh-primary-acceptance-switch",
+      "arm": "bare_agent",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 5400,
+      "agent": "claude",
+      "note": "expected_pass=12 kinds={'cli': 9, 'api': 2, 'web': 1} | P1 baseline 同格 pass wall=672.9s"
+    },
+    {
+      "spec": "fenix-prototype",
+      "arm": "bare_agent",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 5400,
+      "agent": "claude",
+      "note": "expected_pass=18 kinds={'cli': 18} 纯 cli | P1 baseline 同格 pass wall=442.7s（×3 复跑全 pass）"
+    }
+  ]
+}

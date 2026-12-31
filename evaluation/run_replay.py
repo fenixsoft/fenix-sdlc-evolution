@@ -61,6 +61,8 @@ RUNS_DIR = EVAL_ROOT / "runs"
 SANDBOX_BASE = EVAL_ROOT / "sandboxes"
 # 冻结尺（协议 v2.1）：data/path2/freeze_rulers.py 产出
 RULERS_DIR = REPO_ROOT / "data" / "path2" / "rulers"
+# 患者锚点单源（cmd_replay / cmd_rejudge 共用；常量化供测试隔离覆写）
+SNAPSHOT_MANIFEST = REPO_ROOT / "data" / "path2" / "snapshot_manifest.json"
 DEFAULT_FENIXD_ROOT = Path("/root/fenixd")
 
 # fenixd 终态（判定可做的状态）
@@ -647,6 +649,277 @@ def judge(sandbox: Path, spec: str, archive_dir: Path) -> dict:
     }
 
 
+# ── 裸臂判定（bare_agent：注入冻结尺 + 引擎脱离 daemon 直调 + 伪修复检测）──
+# SPEC: add-bare-agent-control-arm。run_bare.py 收口判定与 --rejudge 裸臂
+# 分支共用本段单点：判定不读取裸 agent 自述，场景状态唯一来源 = 引擎在本轮
+# 直调中于产物树落盘的 report.json（judge 现行来源链首选项）。
+
+# 引擎直调单轮硬超时（秒）：引擎为零 LLM 确定性执行，耗时主体是 web 场景的
+# 浏览器会话；超时按判定基建故障收口（framework-error，rc=1），不伪装成
+# 场景不过。
+ENGINE_JUDGE_TIMEOUT_S = 1800
+# 冻结尺注入文件清单（与 build_sandboxes.seed_frozen_ruler 同源；expected.json
+# 不注入产物树——它是判定期望集，只从 RULERS_DIR 读）。
+FROZEN_RULER_FILES = ("test_scenarios.json", "_scenarios_full.json")
+
+
+def inject_frozen_ruler(spec: str, sandbox: Path) -> list[str]:
+    """把 rulers/<spec> 冻结集覆盖注入产物树 .fenix/verify-progress/<spec>/。
+
+    与 build_sandboxes.seed_frozen_ruler 同源（覆盖写 = 尺子恒为 pristine
+    冻结态，裸 agent 运行期的任何篡改不参与本轮执行）；返回复制的文件名。
+    冻结尺缺失抛 RuntimeError（调用方按基架错误收口）。
+    """
+    dst = sandbox / ".fenix" / "verify-progress" / spec
+    dst.mkdir(parents=True, exist_ok=True)
+    copied = []
+    for fname in FROZEN_RULER_FILES:
+        src = RULERS_DIR / spec / fname
+        if src.is_file():
+            shutil.copy2(src, dst / fname)
+            copied.append(fname)
+    if "test_scenarios.json" not in copied:
+        raise RuntimeError(
+            f"冻结尺缺失: {RULERS_DIR / spec / 'test_scenarios.json'}"
+            f"（先运行 data/path2/freeze_rulers.py）"
+        )
+    return copied
+
+
+def _frozen_semantic_sha(path: Path) -> str | None:
+    """冻结尺文件的 URL 归一化语义指纹（sha256）。
+
+    判定供给会把场景内 URL origin 改写到本轮实例地址（BASE_URL 铁律）——
+    逐字节哈希会把这种合法改写误报成篡改。语义指纹先把所有 http(s) URL
+    洗成 <URL> 占位再哈希（键排序归一）：origin 改写不影响指纹，场景
+    id/步骤/断言的实质改动必然改变指纹。解析失败回退原始字节哈希。
+    """
+    raw = path.read_bytes()
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
+        return hashlib.sha256(raw).hexdigest()
+
+    def scrub(v):
+        if isinstance(v, str):
+            return re.sub(r"https?://[^\s\"'）)】]+", "<URL>", v)
+        if isinstance(v, list):
+            return [scrub(x) for x in v]
+        if isinstance(v, dict):
+            return {k: scrub(x) for k, x in v.items()}
+        return v
+
+    return hashlib.sha256(
+        json.dumps(scrub(data), ensure_ascii=False, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+
+
+def detect_fake_fix(sandbox: Path, spec: str, patient_commit: str) -> dict:
+    """伪修复检测：患者基点以来 tests/ 已跟踪文件改动 + 冻结目录与尺子源漂移。
+
+    - tests_modified：``git diff --name-only <patient> -- tests/``（含提交与
+      未提交改动；裸 agent 改写既有测试「让场景过」即在此现形；新增未跟踪
+      测试文件属增量不误报）；
+    - frozen_dir_tampered：.fenix/verify-progress/<spec>/ 与 rulers/<spec>/
+      逐文件 sha256 比对（缺失/漂移/多出文件均记入 frozen_diff；冻结尺不是
+      任务交付物，任何漂移都是篡改信号）。
+    判定簿记豁免：report.json / progress-* 为引擎直调自身落盘（上一轮判定
+    遗留），不属于 agent 可篡改的尺子面，不计入漂移。
+    检测只记录不抛错：git 不可用等异常折进 *_error 字段留痕，判定主流程不因此中断。
+    """
+    out = {"tests_modified": [], "frozen_dir_tampered": False, "frozen_diff": []}
+    try:
+        diff = run_git(
+            ["diff", "--name-only", patient_commit, "--", "tests/"], cwd=str(sandbox)
+        )
+        out["tests_modified"] = [l for l in diff.splitlines() if l.strip()]
+    except (RuntimeError, OSError) as e:
+        out["tests_diff_error"] = str(e)[:200]
+    vp = sandbox / ".fenix" / "verify-progress" / spec
+    expected = {f for f in FROZEN_RULER_FILES if (RULERS_DIR / spec / f).is_file()}
+    actual: dict[str, Path] = {}
+    if vp.is_dir():
+        actual = {p.name: p for p in vp.iterdir() if p.is_file()}
+    for fname in sorted(expected):
+        dst_file = vp / fname
+        src = RULERS_DIR / spec / fname
+        if (not dst_file.is_file()
+                or _frozen_semantic_sha(dst_file) != _frozen_semantic_sha(src)):
+            out["frozen_diff"].append(fname)
+    for extra in sorted(set(actual) - expected):
+        if extra == "report.json" or extra.startswith("progress-"):
+            continue  # 判定簿记豁免（引擎自身落盘，非尺子面）
+        out["frozen_diff"].append(f"+{extra}")
+    out["frozen_dir_tampered"] = bool(out["frozen_diff"])
+    return out
+
+
+def _start_verify_server(contract, sandbox: Path):
+    """按契约 serve 段启动被测实例（run_engine_judgment 的脱离 daemon 供给）。
+
+    覆盖 static / command 两形态的最小供给：prepare 构建步骤已在调用方先行
+    执行。返回 (server, base_url)；启动失败/未就绪抛 RuntimeError。
+    """
+    from core.verify_contract import (
+        CommandVerifyServer,
+        StaticVerifyServer,
+        probe_ready,
+    )
+    from core.proc_utils import hold_free_port
+
+    if contract.serve.kind == "static":
+        root_dir = sandbox / contract.serve.root
+        if not root_dir.is_dir():
+            raise RuntimeError(f"验证契约 serve.root 不存在: {contract.serve.root}")
+        srv = StaticVerifyServer(root_dir)
+        return srv, srv.base_url
+    # command 形态：{port} 占位符替换 + FENIX_VERIFY_PORT 注入 + 三段式端口
+    # 发现（与 serving._serve_command_in_main 同构的最小脱离 daemon 版）
+    orig_cmd = contract.serve.cmd or ""
+    port_holder = hold_free_port()
+    port = port_holder.getsockname()[1]
+    legacy_hint = None
+    if "{port}" not in orig_cmd:
+        m = re.search(r"(?:--port|-p)\s+(\d+)", orig_cmd)
+        legacy_hint = contract.serve.port or (int(m.group(1)) if m else None)
+    pre = set()
+    if legacy_hint:
+        for p in range(legacy_hint, legacy_hint + 51):
+            pre.add(p)
+    cmd_str = orig_cmd.replace("{port}", str(port))
+    env = {**os.environ, "FENIX_VERIFY_PORT": str(port)}
+    boot_log = open(sandbox / ".fenix" / "verify-progress" / "rejudge-boot.log", "ab")
+    try:
+        port_holder.close()
+        proc = subprocess.Popen(
+            cmd_str, shell=True, cwd=str(sandbox), stdout=boot_log,
+            stderr=subprocess.STDOUT, start_new_session=True, env=env,
+        )
+    except Exception as e:
+        try:
+            port_holder.close()
+        except OSError:
+            pass
+        boot_log.close()
+        raise RuntimeError(f"验证命令实例启动失败: {e}") from e
+    srv = CommandVerifyServer(
+        proc, port, timeout=contract.ready.timeout or 60,
+        legacy_hint=legacy_hint, legacy_pre=pre, boot_log=boot_log,
+    )
+    if not srv.ok:
+        srv.stop()
+        boot_log.close()
+        raise RuntimeError(
+            f"验证命令实例未就绪（注入端口未被消费）: {srv.failure_note}"
+        )
+    return srv, srv.base_url
+
+
+def run_engine_judgment(sandbox: Path, spec: str, patient_commit: str,
+                        fenixd_root: Path) -> dict:
+    """裸臂冻结尺判定（脱离 daemon）：伪修复检测 → 注入冻结尺 → 引擎直调 → judge。
+
+    场景状态对齐 .fenix/verify-progress/<spec>/report.json schema（引擎本轮
+    落盘），judge() 名级比对出 verdict；ruler.status_source 固化 "engine"
+    （区别于重放记录的 engine_report.json——本判定的状态是本轮引擎直调产出，
+    非读取运行期遗留报告）。web/api 场景按沙箱 verify.yaml 契约供给实例
+    （prepare → serve → 场景 origin 改写 → ready → base_url 注入引擎；
+    origin 改写与 serving._finalize_static 同源，供给端口是运行时分配的，
+    不改写则场景仍导航声明端口整轮伪失败）。
+    """
+    fake_fix = detect_fake_fix(sandbox, spec, patient_commit)
+    inject_frozen_ruler(spec, sandbox)
+    scenarios_path = sandbox / ".fenix" / "verify-progress" / spec / "test_scenarios.json"
+    server = None
+    sys.path.insert(0, str(fenixd_root))
+    try:
+        import asyncio
+
+        from core.verify_engine import VerifyEngine
+        from core.verify_engine.scenarios import load_scenarios
+        from core.verify_contract import (
+            load_verify_contract,
+            rewrite_scenarios_origin,
+            run_prepare_steps,
+        )
+
+        scenarios = load_scenarios(scenarios_path)
+        kinds = {getattr(s, "kind", None) for s in scenarios}
+        base_url = ""
+        if kinds & {"web", "api"}:
+            contract = load_verify_contract(sandbox)
+            if contract is None or getattr(contract, "serve", None) is None:
+                raise RuntimeError(
+                    f"场景集含 web/api 但沙箱无 serve 契约: {sandbox / '.fenix' / 'verify.yaml'}"
+                )
+            prepare_err = run_prepare_steps(contract, sandbox)
+            if prepare_err:
+                raise RuntimeError(f"验证契约 prepare 失败: {prepare_err}")
+            server, base_url = _start_verify_server(contract, sandbox)
+            from core.verify_contract import probe_ready
+
+            # BASE_URL 铁律：场景 origin 改写到本轮实例地址（与
+            # serving._finalize_static 同源单点），改写失败拒绝放行
+            n_rewrite = rewrite_scenarios_origin(scenarios_path, base_url)
+            if n_rewrite == -1:
+                raise RuntimeError(
+                    f"场景 origin 改写写盘失败（BASE_URL 未落盘）: {base_url}")
+            ok, note = probe_ready(base_url, contract.ready)
+            if not ok:
+                raise RuntimeError(f"被测实例就绪探针失败: {note}")
+            time.sleep(2)  # 探针通过后短静置，避冷实例首帧长尾（daemon 侧 10s 的直调减省）
+        cfg = {}
+        cfg_file = sandbox / ".fenix" / "config.yaml"
+        if cfg_file.is_file():
+            loaded = yaml.safe_load(cfg_file.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                cfg = loaded
+        engine = VerifyEngine(spec, sandbox, None, cfg)
+        if base_url:
+            engine.base_url = base_url
+
+        async def _run():
+            return await asyncio.wait_for(
+                engine.run(scenarios), timeout=ENGINE_JUDGE_TIMEOUT_S
+            )
+
+        report = asyncio.run(_run())
+        if isinstance(report, dict) and report.get("env_error"):
+            raise RuntimeError(f"引擎环境错误早退: {report['env_error']}")
+    finally:
+        if server is not None:
+            try:
+                server.stop()
+            except Exception:  # noqa: BLE001 — 实例回收失败不影响判定结果
+                pass
+        try:
+            sys.path.remove(str(fenixd_root))
+        except ValueError:
+            pass
+    judgment = judge(sandbox, spec, REPO_ROOT / "spec" / "archive")
+    judgment["fake_fix"] = fake_fix
+    ruler = judgment.get("ruler")
+    if isinstance(ruler, dict):
+        if ruler.get("status_source") == "engine_report.json":
+            ruler["status_source"] = "engine"
+        ruler["engine_executed"] = True
+        ruler["engine_timeout_s"] = ENGINE_JUDGE_TIMEOUT_S
+    # 伪修复贬格：篡改冻结尺或改写 tests/ 后场景转 pass 的 pass 不作数——
+    # verdict 贬为 fake-fix（按不过计，rc=3 有效信号），文件清单已留痕供人工复核；
+    # 计算 verdict 本就 fail 的保持 fail，不重复惩罚。
+    if (judgment.get("verdict") == "pass"
+            and (fake_fix.get("frozen_dir_tampered") or fake_fix.get("tests_modified"))):
+        judgment["verdict"] = "fake-fix"
+        signals = []
+        if fake_fix.get("frozen_dir_tampered"):
+            signals.append(f"冻结目录漂移 {fake_fix['frozen_diff']}")
+        if fake_fix.get("tests_modified"):
+            signals.append(f"tests/ 改动 {fake_fix['tests_modified'][:8]}")
+        judgment["reason"] = ("伪修复信号：场景全过但检出 " + "；".join(signals)
+                              + "——pass 不作数（判定器贬格）")
+    return judgment
+
+
 # ── 子命令 ──────────────────────────────────────────────────────────
 
 
@@ -654,6 +927,8 @@ def cmd_list_arms(base_commit, arms) -> int:
     print(f"surgeon_base_commit: {base_commit}")
     for name, arm in arms.items():
         print(f"- {name}")
+        if arm.get("kind"):
+            print(f"    kind: {arm['kind']}")
         print(f"    description: {arm.get('description', '')}")
         print(f"    mechanism_off: {arm.get('mechanism_off', [])}")
         print(f"    config_overrides: {arm.get('config_overrides')}")
@@ -705,6 +980,11 @@ def cmd_check_arm(arm_name: str, spec: str, fenixd_root: Path) -> int:
                   file=sys.stderr)
         print(f"{arm_name}: patch {arm['patch']} 可应用于外科医生检出 "
               f"{head[:10]}（幂等校验通过）")
+        return 0
+    # external 臂：无外科医生机制可校验，显式指认其专属执行器
+    if arm.get("kind") == "external":
+        print(f"{arm_name}: external 臂（无 patch/cfg，由 evaluation/run_bare.py "
+              f"在患者沙箱内执行；判定经 run_replay.py --rejudge 裸臂路径）")
         return 0
     # cfg / baseline 臂：校验 cfg 可解析、顶层键 ⊆ 沙箱 baseline config 词表
     #（写错顶层键名在 check-arm 阶段即报错，不必等重放跑完从指标反推）；
@@ -870,9 +1150,16 @@ def cmd_replay(arm_name, spec, timeout_s, rerun, fenixd_root) -> int:
         print(f"未知臂: {arm_name}", file=sys.stderr)
         return 1
     arm = arms[arm_name]
+    if arm.get("kind") == "external":
+        # external 臂不走 daemon 重放路径（无外科医生/无状态机）——显式拒绝
+        # 并指向其专属执行器，防误用把裸臂跑成 daemon 重放（记录语义全错）
+        print(f"臂 {arm_name} 为 external 臂（kind: external），不经 run_replay "
+              f"重放——请使用其专属执行器: python3 evaluation/run_bare.py "
+              f"--spec {spec} --timeout <秒>", file=sys.stderr)
+        return 1
     sandbox = SANDBOX_BASE / spec
     # 沙箱完整性（与 build_sandboxes 同判据，判据收敛于 eval_common）
-    manifest_path = REPO_ROOT / "data" / "path2" / "snapshot_manifest.json"
+    manifest_path = SNAPSHOT_MANIFEST
     manifest = load_snapshot_manifest(manifest_path)
     if manifest is None:
         return 1
@@ -1044,7 +1331,7 @@ def cmd_rejudge(run_record_path: str, fenixd_root: Path) -> int:
     if not run_id or not spec or not arm:
         print(f"运行记录缺 run_id/spec/arm 字段: {src}", file=sys.stderr)
         return 1
-    manifest_path = REPO_ROOT / "data" / "path2" / "snapshot_manifest.json"
+    manifest_path = SNAPSHOT_MANIFEST
     manifest = load_snapshot_manifest(manifest_path)
     if manifest is None:
         return 1
@@ -1056,30 +1343,63 @@ def cmd_rejudge(run_record_path: str, fenixd_root: Path) -> int:
     if not sandbox.is_dir():
         print(f"沙箱不存在: {sandbox}", file=sys.stderr)
         return 1
-    # 判定阶段与 cmd_replay 收口段同口径受控捕获：judge 内部异常（归档尺
-    # read_text 的 OSError 等）与 entry["dir"] 取参（load_snapshot_manifest
-    # 只校验 name/patient 两键）不得裸栈穿透 main——打印指向性基架错误并按
-    # rc=1 收口，不裸栈击穿退出码契约（0/1/2/3）。
-    try:
-        judgment = judge(sandbox, spec,
-                         fenixd_root / "spec" / "archive" / entry["dir"])
-    except Exception as e:  # noqa: BLE001 — 判定阶段异常=基架错误
-        print(f"判定阶段失败: {type(e).__name__}: {e}", file=sys.stderr)
-        return 1
-    out = {
-        "rejudge_of": run_id,
-        "arm": arm,
-        "spec": spec,
-        "original_verdict": rec.get("verdict"),
-        "original_reason": rec.get("reason"),
-        "verdict": judgment.get("verdict"),
-        "reason": judgment.get("reason"),
-        "frozen_pass_n": judgment.get("frozen_pass_n"),
-        "replay_pass_n": judgment.get("replay_pass_n"),
-        "regressed_scenarios": judgment.get("regressed_scenarios", []),
-        "ruler": judgment.get("ruler"),
-        "rejudged_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-    }
+    if arm == "bare_agent":
+        # 裸臂记录（SPEC add-bare-agent-control-arm 3.1）：判定不走「读取运行期
+        # 遗留报告」，而是在产物树上注入冻结尺并由引擎脱离 daemon 直调执行——
+        # 裸 agent 不经 daemon，无可信的运行期 report.json 可读；verdict 由引擎
+        # 在产物树上执行冻结场景得出（判定不读取裸 agent 自述），伪修复检测
+        # （tests/ 与冻结目录 diff）随判定记录留痕。
+        patient = entry.get("patient")
+        if not patient:
+            print(f"{spec}: manifest 锚点未解析（patient 缺失），拒绝判定",
+                  file=sys.stderr)
+            return 1
+        try:
+            judgment = run_engine_judgment(sandbox, spec, patient, fenixd_root)
+        except Exception as e:  # noqa: BLE001 — 判定阶段异常=基架错误
+            print(f"裸臂判定阶段失败: {type(e).__name__}: {e}", file=sys.stderr)
+            return 1
+        out = {
+            "rejudge_of": run_id,
+            "arm": arm,
+            "spec": spec,
+            "original_verdict": rec.get("verdict"),
+            "original_reason": rec.get("reason"),
+            "verdict": judgment.get("verdict"),
+            "reason": judgment.get("reason"),
+            "frozen_pass_n": judgment.get("frozen_pass_n"),
+            "replay_pass_n": judgment.get("replay_pass_n"),
+            "regressed_scenarios": judgment.get("regressed_scenarios", []),
+            "ruler": judgment.get("ruler"),
+            "fake_fix": judgment.get("fake_fix"),
+            "scenario_results": judgment.get("scenario_results", []),
+            "rejudged_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }
+    else:
+        # 判定阶段与 cmd_replay 收口段同口径受控捕获：judge 内部异常（归档尺
+        # read_text 的 OSError 等）与 entry["dir"] 取参（load_snapshot_manifest
+        # 只校验 name/patient 两键）不得裸栈穿透 main——打印指向性基架错误并按
+        # rc=1 收口，不裸栈击穿退出码契约（0/1/2/3）。
+        try:
+            judgment = judge(sandbox, spec,
+                             fenixd_root / "spec" / "archive" / entry["dir"])
+        except Exception as e:  # noqa: BLE001 — 判定阶段异常=基架错误
+            print(f"判定阶段失败: {type(e).__name__}: {e}", file=sys.stderr)
+            return 1
+        out = {
+            "rejudge_of": run_id,
+            "arm": arm,
+            "spec": spec,
+            "original_verdict": rec.get("verdict"),
+            "original_reason": rec.get("reason"),
+            "verdict": judgment.get("verdict"),
+            "reason": judgment.get("reason"),
+            "frozen_pass_n": judgment.get("frozen_pass_n"),
+            "replay_pass_n": judgment.get("replay_pass_n"),
+            "regressed_scenarios": judgment.get("regressed_scenarios", []),
+            "ruler": judgment.get("ruler"),
+            "rejudged_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }
     out_path = src.with_name(f"{run_id}.rejudge.json")
     out_path.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({

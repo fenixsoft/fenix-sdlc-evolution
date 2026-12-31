@@ -38,7 +38,7 @@
 - 沙箱卫生（基架级，非臂语义）：构建器统一关闭沙箱内 admin 周期任务（`admin.enabled` / `code_review` / `code_review_fix` / `self_review`）；重放强制 `gates.approve_mode=manual`（重放不 push 远程；判定尺在 verified 阶段产出）。
 - 验证契约（v2.1）：患者提交已跟踪 `.fenix/verify.yaml` 的（26/30）保留不动（原运行即在该契约下验证）；未跟踪且冻结集含 web/api 场景的，按患者时代生成 serve/ready（v3 dashboard 需 npm 构建；Sep 期静态站无需构建）；纯 cli 场景集不生成。
 
-## 2. 消融臂（6 臂，arms/arms.yaml 为唯一事实源）
+## 2. 消融臂（arms/arms.yaml 为唯一事实源）
 
 | 臂 | 关闭机制 | 方式 | 可度量任务集 |
 |---|---|---|---|
@@ -48,6 +48,9 @@
 | wo_regression | 回归闸门 | cfg（`admin.regression.enabled=false`） | 有下游触碰任务 |
 | wo_distill | 归档蒸馏 | patch（approve_push 蒸馏派发点摘除） | knowledge_n>0 的 18 条（按 snapshot_manifest 实测） |
 | vanilla_fasttrack | 并行出题 + spec-review 车道 | cfg（`verify.parallel_planning=false` + `gates.spec_review_mode=never`） | 全部（v2.1 注：冻结集注入后并行出题本就短路、spec-review 在 ready 起点不触发——该臂在 Path 2 重放中近似 baseline，P2 需重审其可度量性） |
+| bare_agent | fenixd daemon 全流程 + 外科医生车道 + 派发-实现-验证-修复循环 | external（`kind: external`，无 patch/cfg；`run_batch.py` 分派到 `evaluation/run_bare.py`） | 全部 Path 2（30 条） |
+
+**裸 agent 对照臂（bare_agent，SPEC add-bare-agent-control-arm）**：评测集第一 duty 是回答「fenix 相对裸 coding agent 在同一任务上好在哪、贵在哪、在哪一族根本不需要」，本臂提供「无 fenix」对照。执行 = 在患者沙箱 worktree 内以裸 coding agent 单轮非交互执行（默认 Claude Code `-p`，可切 DSH `headless`），prompt 只含 SPEC 四件套路径与仓库说明，同预算（timeout / token 口径见记录字段）；不经 daemon、不写 `.fenix/`（判定器的注入写盘除外），`CLAUDE_CONFIG_DIR` 每 run 独立隔离（不加载宿主 harness 面）。判定复用 `run_replay.py --rejudge` 裸臂路径：判定器在产物树上注入冻结尺（覆盖写 pristine），验证引擎脱离 daemon 直调执行冻结场景，`ruler.status_source = engine`（判定不读取裸 agent 自述）；伪修复检测纳入 tests/ 已跟踪文件 diff 与冻结目录漂移（篡改尺子或改写 tests/ 后场景转 pass 的 pass 贬为 `fake-fix`，按不过计）。退出码 0/3/1/2 与重放一致；tokens 记录口径 = usage 事件 input + cache_creation + cache_read（输入侧全量）。
 
 **v2.1 新增臂族（agent prompt 实验，用户批准的框架）**：`agents_v2a`（出处段移出 + 去重；**2026-12-15 已产出并通过门禁**：lint PASS、fenixd 全套件 12,105 过且零 v2a 引起的失败、patch 双向幂等 PASS——记录 `evaluation/agent_prompt/v2a/GATES.md`）→ `agents_v2b`（策略段重写）→ `agents_en`（被接受 v2 的英文版）。实现方式 = patch 臂，打在外科医生 worktree 的 `agents/*.md` 上（沙箱 `.fenix/core` 为指向外科医生的软链，`AGENT_PROMPT_DIR = Path(__file__).resolve().parents[2] / "agents"` 解析到外科医生根——已实测）。判定框架为**非劣性**（§5.2），不是消融的「差 ≥2」规则。
 
@@ -70,6 +73,7 @@ patch 制作与校验：在钉扎检出上精确替换后 `git diff` 导出；�
 ## 4. 判定
 
 - Path 2（v2.1）：`verdict=pass ⇔ 期望 pass 集（rulers/<spec>/expected.json）在重放全部保持 pass`（重放状态优先取沙箱引擎 `report.json`，缺则回退 verification-report.md 场景表；冻结集外的重放场景不惩罚；冻结集内期望场景未执行视为回归）。重放未产出验证报告 = 未达验证段 = fail。可判定性前置见 §0.1。
+- bare_agent 臂：判定器在产物树上注入冻结尺并由验证引擎脱离 daemon 直调（`run_replay.py --rejudge` 裸臂路径，`ruler.status_source = engine`），场景状态对齐 `.fenix/verify-progress/<spec>/report.json` schema；伪修复检测（tests/ 已跟踪文件 diff + 冻结目录漂移）随判定留痕，篡改信号下的 pass 贬为 `fake-fix`（按不过计，文件清单留痕供人工复核）。
 - Path 1：F2P 全过且 P2P 零回归才 verdict=pass；P2P 中官方数据杂项标 `unmatched` 剔除。
 - L2 路 B（绿地需求卡）：卡判定以卡验证器口径为准（`python3 evaluation/l2b_validate.py --coverage`）：六件结构齐全（migration / cross 族另含可选 `seed/` 遗留资产件）、隐藏测试与 NFR 测试在参考实现上全绿、`# covers:` 注解覆盖 card.yaml 全部 REQ，三者齐备该卡才记 valid，任一缺口即 invalid（退出码 3）。盲解为可选段：bare_agent 臂未就绪时整段记 skipped、不阻塞卡交付；臂就绪后盲解通过率随验证报告一并产出（卡质量复核见「人工步骤」）。
 - 重放判定不过 ≠ 基架失败；基架失败 = 运行记录缺失 / 判定器无法产出（framework-error / ruler-invalid / ruler-mismatch）/ 沙箱构建不完整。重放不过本身是保真度信号。
@@ -235,6 +239,7 @@ python3 evaluation/reference_spec_compare.py --limit 5 --timeout 1800  # 缩量�
 - 单患者仓（fenixd）+ 单外部尺（SWE-bench），跨项目泛化结论超出本协议范围。
 - Path 1 token 计数无回传通道（记 null）。
 - Path 2 token 计数来自沙箱 STATE.md 的 `_tokens_in/_tokens_out`（daemon 收口快照）；blocked 停靠/超时收口的格快照可能无锚点（记 null，不计入 token 口径）。
+- bare_agent 臂的「裸」是流程级对照（无 daemon / 无外科医生 / 单轮 / 无派发-验证-修复循环），不剥离患者仓内自带的提示词面（`CLAUDE.md`、`.claude/agents/*.md` 等）：Claude Code 平台会把仓内 agent 定义登记为可派发子代理类型，裸臂实际形态是「无外层流程编排的裸 CLI + 仓内自带提示词」；仓内文件属「仓库」的一部分，剥离会违反患者只读纪律。跨臂解读时把这层差异计入。
 
 ## 8. 人工步骤：卡质量复核（L2 路 B approve 门）
 

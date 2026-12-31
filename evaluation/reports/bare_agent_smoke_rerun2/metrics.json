@@ -1,0 +1,78 @@
+{
+  "spec_level": {
+    "bare_agent": {
+      "n_runs": 1,
+      "n_valid": 1,
+      "first_pass_rate": 0.0,
+      "group_breakdown": {
+        "S": {
+          "n": 1,
+          "first_pass_rate": 0.0
+        }
+      },
+      "scenario_retention_mean": 0.8333,
+      "rounds": {
+        "n": 1,
+        "median": 1,
+        "p90": 1,
+        "max": 1
+      },
+      "wallclock": {
+        "n": 1,
+        "median": 793.7,
+        "p90": 793.7,
+        "max": 793.7
+      },
+      "tokens": {
+        "n": 1,
+        "median": 444245,
+        "p90": 444245,
+        "max": 444245
+      },
+      "blocked_parked_n": 0,
+      "ruler_mismatch_n": 0,
+      "rework_loop_tokens": {
+        "n": 1,
+        "median": 444245,
+        "sum": 444245
+      },
+      "attribution_dist": {
+        "frozen:pass": 6,
+        "replay:pass": 5,
+        "replay:fail": 1
+      },
+      "breaker_rate": 0.0,
+      "budget_aligned": {
+        "token_budget_p50": 444245,
+        "pass_rate_at_arm_p50_budget": 0.0,
+        "cost_per_pass": null
+      }
+    }
+  },
+  "period_level": {
+    "total_runs": 1,
+    "infra_failures": 0,
+    "rerun_count": 0,
+    "verdict_pass": 0,
+    "verdict_fail": 1,
+    "frozen_pass_n_zero": 0,
+    "verdict_ruler_mismatch": 0,
+    "verdict_ruler_invalid": 0,
+    "verdict_framework_error": 0,
+    "blocked_parked": 0,
+    "daemon_final_status_dist": {
+      "None": 1
+    }
+  },
+  "budget_aligned_comparison": {
+    "token_budget_global_p50": 444245,
+    "target_pass_rate": 0.0,
+    "pass_rate_at_equal_token": {
+      "bare_agent": 0.0
+    },
+    "cost_per_pass": {
+      "bare_agent": null
+    }
+  },
+  "source_dir": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-bare-agent-control-arm-1798702803/evaluation/reports/bare_agent_smoke_rerun2/runs"
+}

@@ -1,0 +1,25 @@
+{
+  "name": "bare_agent_smoke_rerun",
+  "protocol": "add-bare-agent-control-arm 冒烟批次级替换重跑（协议 §3 infra 允许替换重跑；先例 batches/p1_rerun_parking_bug.json）",
+  "budget_note": "首批 2 格（evo-add-self-review-dsh-events-dedup / dsh-primary-acceptance-switch）双 attempt 均因账户级 429 速率限制定格 rc=2（bare_agent 首批与实现者会话同池争抢）；本批并行降为 2、错峰替换重跑。模型路由与 P1 baseline 一致（claude-sonnet-5 逻辑名，经网关 DEFAULT_SONNET 映射，两臂同池同映射）",
+  "cells": [
+    {
+      "spec": "evo-add-self-review-dsh-events-dedup",
+      "arm": "bare_agent",
+      "group": "S",
+      "repeats": 1,
+      "timeout": 5400,
+      "agent": "claude",
+      "note": "expected_pass=6 kinds={'cli': 6} | P1 baseline 同格 pass wall=632.7s | 首批 429 infra 替换重跑"
+    },
+    {
+      "spec": "dsh-primary-acceptance-switch",
+      "arm": "bare_agent",
+      "group": "A",
+      "repeats": 1,
+      "timeout": 5400,
+      "agent": "claude",
+      "note": "expected_pass=12 kinds={'cli': 9, 'api': 2, 'web': 1} | P1 baseline 同格 pass wall=672.9s | 首批 429 infra 替换重跑"
+    }
+  ]
+}

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import yaml
 
-EXPECTED_ARM_COUNT = 7  # 消融矩阵 6 臂 + agents_v2a（agent prompt 实验臂族，协议 v2.1 §2）
+EXPECTED_ARM_COUNT = 8  # 消融矩阵 6 臂 + agents_v2a（prompt 实验臂族）+ bare_agent（裸 agent 对照臂，add-bare-agent-control-arm）
 
 
 def _arms_from_yaml(project_root):
