@@ -1,0 +1,105 @@
+{
+  "run_id": "evo-add-self-review-dsh-events-dedup.bare_agent.20261231T134638Z",
+  "arm": "bare_agent",
+  "spec": "evo-add-self-review-dsh-events-dedup",
+  "group": "S",
+  "patient_commit": "0c54c87b6635bde916dd5870434b7d9521a68940",
+  "surgeon_commit": null,
+  "mechanism": "external",
+  "patch_sha256": null,
+  "config_sha256": "e384314e495bb3725258ce71b600c8441c699bbdb44a5f3bc306d3166ef0fcc4",
+  "model_routing": {
+    "agent": "claude",
+    "model": "glm-5.3-flash",
+    "subagent_model": null
+  },
+  "replay_start_status": null,
+  "daemon_final_status": null,
+  "daemon_rc": null,
+  "blocked_parked": null,
+  "parked_reason": null,
+  "harness_sha": "0c54c87b6635bde916dd5870434b7d9521a68940",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 2040370,
+    "out": 14487
+  },
+  "cost_usd": 1.6798010000000003,
+  "wallclock": 696.9,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [
+    {
+      "scenario": "combined-dedup-and-filter-both-globs-probe",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "companion-and-main-counted-once-probe",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "filter-no-false-positive-probe",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "dsh-companion-contract-tests-pass",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "full-file-regression-existing-behavior",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "orphan-companion-not-in-stale-probe",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 6,
+  "replay_pass_n": 4,
+  "regressed_scenarios": [
+    "dsh-companion-contract-tests-pass",
+    "full-file-regression-existing-behavior"
+  ],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 6,
+    "executed_n": 6,
+    "consumed_n": 6,
+    "status_source": "engine",
+    "engine_executed": true,
+    "engine_timeout_s": 1800
+  },
+  "reason": null,
+  "daemon_log": null,
+  "agent_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/runs/evo-add-self-review-dsh-events-dedup.bare_agent.20261231T134638Z.agent.log",
+  "recorded_at": "2026-12-31T13:58:15Z",
+  "agent": "claude",
+  "agent_rc": 0,
+  "agent_is_error": false,
+  "agent_num_turns": 47,
+  "fake_fix": {
+    "tests_modified": [
+      "tests/test_self_review_archive_stats.py"
+    ],
+    "frozen_dir_tampered": false,
+    "frozen_diff": []
+  },
+  "pre_run_modified": [
+    "spec/changes/evo-add-self-review-dsh-events-dedup/tasks.md"
+  ]
+}

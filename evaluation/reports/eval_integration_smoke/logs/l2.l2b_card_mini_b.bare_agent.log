@@ -1,0 +1,1 @@
+{"run_record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/runs/l2b_card_mini_b.bare_agent.20261231T140940Z.json", "verdict": "pass", "card": "l2b_card_mini_b", "arm": "bare_agent", "final_status": null, "hidden_passed": true, "nfr_pass": true, "timed_out": false}

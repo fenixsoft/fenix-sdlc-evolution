@@ -1,0 +1,83 @@
+{
+  "run_id": "evo-add-self-review-dsh-events-dedup.baseline.20261231T133756Z",
+  "arm": "baseline",
+  "spec": "evo-add-self-review-dsh-events-dedup",
+  "group": "S",
+  "patient_commit": "0c54c87b6635bde916dd5870434b7d9521a68940",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "none",
+  "patch_sha256": null,
+  "config_sha256": "481f2f2897b9ed9beaa95c474b7f4127abd4a0823bee2759cd64eabbdf147932",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "done",
+  "daemon_rc": null,
+  "blocked_parked": false,
+  "parked_reason": null,
+  "harness_sha": "0e12dd3",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 1784889,
+    "out": 29417
+  },
+  "cost_usd": null,
+  "wallclock": 513.1,
+  "timeout_s": 7200,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "pass",
+  "scenario_results": [
+    {
+      "scenario": "full-file-regression-existing-behavior",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "companion-and-main-counted-once-probe",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "dsh-companion-contract-tests-pass",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "combined-dedup-and-filter-both-globs-probe",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "orphan-companion-not-in-stale-probe",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "filter-no-false-positive-probe",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 6,
+  "replay_pass_n": 6,
+  "regressed_scenarios": [],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 6,
+    "executed_n": 6,
+    "consumed_n": 6,
+    "status_source": "engine_report.json"
+  },
+  "reason": null,
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/runs/evo-add-self-review-dsh-events-dedup.baseline.20261231T133756Z.daemon.log",
+  "recorded_at": "2026-12-31T13:46:29Z"
+}

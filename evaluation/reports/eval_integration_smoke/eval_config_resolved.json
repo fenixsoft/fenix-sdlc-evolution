@@ -1,12 +1,12 @@
 {
   "name": "eval_integration_smoke",
   "description": "集成冒烟：L1 归档重放 2 格 + L2 需求卡 2 卡 × 两臂 + L3 扰动 gym 1 格 × 2 扰动",
-  "generated_at": "2026-12-31T13:20:11Z",
+  "generated_at": "2026-12-31T13:37:55Z",
   "spec": "add-evaluation-integration-runner",
   "environment": {
     "fenixd_root": "/root/fenixd-eval-pinned",
     "env_file": "/root/fenixd/.fenix/systemd.env",
-    "parallel": 2
+    "parallel": 1
   },
   "budget": {
     "cap_usd": 50.0
@@ -92,5 +92,5 @@
       "timeout": 120
     }
   ],
-  "reports_dir": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798722443/evaluation/reports/eval_integration_smoke"
+  "reports_dir": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/reports/eval_integration_smoke"
 }

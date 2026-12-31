@@ -1,34 +1,117 @@
 {
   "eval": "eval_integration_smoke",
   "dry_run": false,
-  "started_at": "2026-12-31T13:20:11Z",
-  "updated_at": "2026-12-31T13:23:51Z",
-  "finished_at": null,
+  "started_at": "2026-12-31T13:37:55Z",
+  "updated_at": "2026-12-31T14:10:40Z",
+  "finished_at": "2026-12-31T14:10:40Z",
   "budget_capped": false,
   "budget": {
     "cap_usd": 50.0,
-    "cost_total_usd": 0.0,
-    "cost_unknown": 0,
+    "cost_total_usd": 2.360443,
+    "cost_unknown": 5,
     "budget_capped": false
   },
   "layers": [
     {
       "layer": "l1",
       "tool": "run_batch",
-      "status": "layer_error",
-      "record_paths": [],
+      "status": "ok",
+      "record_paths": [
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/runs/evo-add-self-review-dsh-events-dedup.baseline.20261231T133756Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/runs/evo-add-self-review-dsh-events-dedup.bare_agent.20261231T134638Z.json"
+      ],
       "detail": {
-        "rc": 1,
+        "rc": 0,
         "timed_out": false,
-        "batch_dir": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798722443/evaluation/runs/batch_eval_integration_smoke_l1",
-        "ledger_rows": 1,
-        "records": 0,
-        "plan_file": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798722443/evaluation/reports/eval_integration_smoke/plan_l1.json",
-        "wallclock": 220.7,
-        "stderr_tail": "File \"/usr/lib/python3.10/concurrent/futures/thread.py\", line 58, in run\n    result = self.fn(*self.args, **self.kwargs)\n  File \"/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798722443/evaluation/run_batch.py\", line 431, in run_chain\n    row = run_cell(cell, repeat, args, env, ledger, log_dir)\n  File \"/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798722443/evaluation/run_batch.py\", line 412, in run_cell\n    _log_tracking(row, tracking_uri)\nNameError: name 'tracking_uri' is not defined\n"
+        "batch_dir": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/runs/batch_eval_integration_smoke_l1",
+        "ledger_rows": 2,
+        "records": 2,
+        "plan_file": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/reports/eval_integration_smoke/plan_l1.json",
+        "wallclock": 1221.3
+      }
+    },
+    {
+      "layer": "l2",
+      "tool": "l2_card_exec",
+      "status": "ok",
+      "record_paths": [
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/runs/l2b_card_mini.fenix.20261231T135816Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/runs/l2b_card_mini.bare_agent.20261231T140029Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/runs/l2b_card_mini_b.fenix.20261231T140127Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/runs/l2b_card_mini_b.bare_agent.20261231T140940Z.json"
+      ],
+      "cells": [
+        {
+          "cell": "l2b.l2b_card_mini.fenix",
+          "rc": 0,
+          "timed_out": false,
+          "status": "ok",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/runs/l2b_card_mini.fenix.20261231T135816Z.json",
+          "verdict": "pass",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/reports/eval_integration_smoke/logs/l2.l2b_card_mini.fenix.log"
+        },
+        {
+          "cell": "l2b.l2b_card_mini.bare_agent",
+          "rc": 0,
+          "timed_out": false,
+          "status": "ok",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/runs/l2b_card_mini.bare_agent.20261231T140029Z.json",
+          "verdict": "pass",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/reports/eval_integration_smoke/logs/l2.l2b_card_mini.bare_agent.log"
+        },
+        {
+          "cell": "l2b.l2b_card_mini_b.fenix",
+          "rc": 0,
+          "timed_out": false,
+          "status": "ok",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/runs/l2b_card_mini_b.fenix.20261231T140127Z.json",
+          "verdict": "pass",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/reports/eval_integration_smoke/logs/l2.l2b_card_mini_b.fenix.log"
+        },
+        {
+          "cell": "l2b.l2b_card_mini_b.bare_agent",
+          "rc": 0,
+          "timed_out": false,
+          "status": "ok",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/runs/l2b_card_mini_b.bare_agent.20261231T140940Z.json",
+          "verdict": "pass",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/reports/eval_integration_smoke/logs/l2.l2b_card_mini_b.bare_agent.log"
+        }
+      ],
+      "detail": {
+        "cells": 4,
+        "records": 4
+      }
+    },
+    {
+      "layer": "l3",
+      "tool": "run_fault_batch",
+      "status": "ok",
+      "record_paths": [
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/faults/runs/fixture-alpha.api_omission.20261231T141037Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/faults/runs/fixture-alpha.tool_rate_limit.20261231T141038Z.json"
+      ],
+      "detail": {
+        "rc": 0,
+        "timed_out": false,
+        "records": 2,
+        "fault_runs_dir": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/faults/runs",
+        "report_dir": "/mnt/docker-nvme/root/fenix-sdlc-evolution/.claude/worktrees/impl-add-evaluation-integration-runner-1798724005/evaluation/reports/eval_integration_smoke_l3",
+        "wallclock": 1.7
       }
     }
   ],
-  "reports": null,
-  "tracking": null
+  "reports": {
+    "archive_runs": 6,
+    "aggregate_metrics": true,
+    "report_html": true,
+    "report_index": true
+  },
+  "tracking": {
+    "attempted": 6,
+    "written": 4,
+    "duplicate": 2,
+    "skipped": 0,
+    "available": true
+  }
 }
