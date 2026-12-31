@@ -25,7 +25,14 @@
       --fenixd-root /mnt/docker-nvme/root/fenixd-eval-pinned \
       --env-file /root/fenixd/.fenix/systemd.env --parallel 4
   python3 evaluation/run_batch.py --plan ... --dry-run      # 只打印调度表
+  python3 evaluation/run_batch.py --plan ... --finalize-only  # 只跑批末收口（报告链）
 退出码：0 全部格子有账本行 · 1 计划/环境错误 · 2 批次内仍有 infra 格（已重试一次）。
+
+批末收口（SPEC add-eval-observability-report，fail-open）：批次执行完写 summary.json
+后调用报告链——本批 runs 归档 → aggregate_metrics.py → repeatability.py →
+report_html.py → report_index.py；任一步异常只记日志不阻断批次（summary.reports
+登记各步成败）。``--finalize-only`` 跳过格子派发只跑该链（断点续跑后补报告；
+``--runs-root`` / ``--reports-root`` 可覆盖默认落点，供契约测试隔离）。
 
 单元格退出码沿用 run_replay / run_swebench 契约：0 判定过 · 3 判定不过（有效信号）·
 1 基架错误 · 2 infra 失败。基架错误（rc=1）不自动重试（须人看日志），账本如实记录。
@@ -36,6 +43,7 @@ import argparse
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import threading
@@ -45,6 +53,7 @@ from pathlib import Path
 
 EVAL_ROOT = Path(__file__).resolve().parent
 RUNS_DIR = EVAL_ROOT / "runs"
+REPORTS_DIR = EVAL_ROOT / "reports"
 LOG_TAIL_LINES = 4000  # daemon 日志归档尾部行数（全量日志留在沙箱重建前即丢弃）
 
 
@@ -261,25 +270,128 @@ def run_chain(cell: dict, args, env: dict, ledger: Ledger, log_dir: Path, progre
     return rows
 
 
+def _run_step(name: str, cmd: list, timeout_s: int = 900) -> bool:
+    """批末报告链单步执行（fail-open）：失败只记日志，返回是否成功。"""
+    try:
+        p = subprocess.run(cmd, cwd=str(EVAL_ROOT.parent), capture_output=True, text=True,
+                           timeout=timeout_s)
+        if p.returncode != 0:
+            print(f"警告: 批末报告步骤 {name} 退出码 {p.returncode}（不阻断批次）"
+                  f"\n  {p.stderr.strip()[-500:]}", file=sys.stderr)
+            return False
+        return True
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(f"警告: 批末报告步骤 {name} 失败（{e}）；不阻断批次", file=sys.stderr)
+        return False
+
+
+def archive_batch_runs(batch_dir: Path, dest: Path) -> int:
+    """从账本收集本批运行记录归档进报告包（重放原始记录是聚合唯一消费源）。"""
+    ledger = batch_dir / "progress.jsonl"
+    if not ledger.is_file():
+        return 0
+    saved = 0
+    for line in ledger.read_text(encoding="utf-8").splitlines():
+        try:
+            r = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        rec = r.get("run_record")
+        if not rec:
+            continue
+        src = Path(rec)
+        if not src.is_file():
+            continue
+        dest.mkdir(parents=True, exist_ok=True)
+        target = dest / src.name
+        if not target.exists():
+            shutil.copy2(src, target)
+        saved += 1
+    return saved
+
+
+def finalize_reports(plan: dict, plan_path: Path, batch_dir: Path,
+                     reports_root: Path | None = None) -> dict:
+    """批末报告链（SPEC add-eval-observability-report，fail-open）：
+
+    本批 runs 归档 → aggregate_metrics.py（→ reports/<batch>/metrics.json）
+    → repeatability.py（→ reports/<batch>/repeatability.json）
+    → report_html.py（→ reports/<batch>/report.html）
+    → report_index.py（→ reports/index.html）。
+    任一步异常只记日志，不阻断批次。
+    """
+    reports_root = reports_root or REPORTS_DIR
+    name = plan.get("name") or plan_path.stem
+    dest = reports_root / name
+    runs_dest = dest / "runs"
+    steps: dict = {}
+    try:
+        steps["archive_runs"] = archive_batch_runs(batch_dir, runs_dest)
+    except Exception as e:  # noqa: BLE001 — fail-open：报告链任何失败都不阻断批次
+        print(f"警告: 批末报告步骤 archive_runs 失败（{e}）；不阻断批次", file=sys.stderr)
+        steps["archive_runs"] = f"failed: {e}"
+    py = sys.executable
+    steps["aggregate_metrics"] = _run_step(
+        "aggregate_metrics",
+        [py, str(EVAL_ROOT / "aggregate_metrics.py"), "--runs", str(runs_dest),
+         "--out", str(dest / "metrics.json")])
+    steps["repeatability"] = _run_step(
+        "repeatability",
+        [py, str(EVAL_ROOT / "repeatability.py"), "--runs", str(runs_dest),
+         "--out", str(dest / "repeatability.json")])
+    if (dest / "metrics.json").is_file():
+        steps["report_html"] = _run_step(
+            "report_html",
+            [py, str(EVAL_ROOT / "report_html.py"), "--metrics", str(dest / "metrics.json"),
+             "--runs", str(runs_dest), "--out", str(dest / "report.html"), "--batch", name])
+    else:
+        print("警告: metrics.json 未产出，跳过 report_html 渲染", file=sys.stderr)
+        steps["report_html"] = False
+    steps["report_index"] = _run_step(
+        "report_index",
+        [py, str(EVAL_ROOT / "report_index.py"), "--reports-dir", str(reports_root),
+         "--out", str(reports_root / "index.html")])
+    print(f"批末报告链: {json.dumps(steps, ensure_ascii=False)}")
+    return steps
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="消融评测批量驱动（并发调度 / 断点续跑 / infra 重跑一次）")
     ap.add_argument("--plan", required=True, help="批次计划 JSON（含 cells 列表）")
-    ap.add_argument("--fenixd-root", required=True, help="钉扎检出路径（worktree/归档尺/config 模板来源）")
+    ap.add_argument("--fenixd-root", help="钉扎检出路径（worktree/归档尺/config 模板来源）；--finalize-only 时可省")
     ap.add_argument("--env-file", help="KEY=value 环境文件（生产 daemon systemd.env），合并进子进程环境")
     ap.add_argument("--parallel", type=int, default=4)
     ap.add_argument("--timeout", type=int, default=3600, help="单格超时秒（cells 可逐格覆盖）")
     ap.add_argument("--dry-run", action="store_true", help="只打印调度表，不执行")
+    ap.add_argument("--finalize-only", action="store_true",
+                    help="只跑批末收口（账本已有格的 runs 归档 + 报告链），不派发任何格子"
+                         "（断点续跑后单独补报告 / 黑盒契约测试入口）")
+    ap.add_argument("--runs-root", help="运行账本根目录覆盖（缺省 evaluation/runs；测试隔离用）")
+    ap.add_argument("--reports-root", help="报告包根目录覆盖（缺省 evaluation/reports；测试隔离用）")
     ap.add_argument("--allow-remote", action="store_true", help="放行带 remote 的 --fenixd-root（默认拒绝，见隔离联锁）")
     ap.add_argument("--cleanup-branches", action="store_true",
                     help="收口时删除本次批次运行期间新增的 fenix/* 分支（钉扎检出 refs）")
     args = ap.parse_args(argv)
 
-    fenixd_root = Path(args.fenixd_root).resolve()
+    plan_path = Path(args.plan)
     try:
-        plan = load_plan(Path(args.plan))
+        plan = load_plan(plan_path)
     except (OSError, ValueError, json.JSONDecodeError) as e:
         print(f"批次计划不可用: {e}", file=sys.stderr)
         return 1
+    batch_name = plan.get("name") or plan_path.stem
+    runs_root = Path(args.runs_root) if args.runs_root else RUNS_DIR
+    reports_root = Path(args.reports_root) if args.reports_root else REPORTS_DIR
+    batch_dir = runs_root / f"batch_{batch_name}"
+    if args.finalize_only:
+        # 收口专用：不碰沙箱/daemon/分支，跳过 fenixd-root 与 remote 联锁校验；
+        # 退出码恒 0——fail-open 报告链的失败已在 stderr 留痕，不改变批次结论
+        finalize_reports(plan, plan_path, batch_dir, reports_root=reports_root)
+        return 0
+    if not args.fenixd_root:
+        print("--fenixd-root 必填（--finalize-only 除外）", file=sys.stderr)
+        return 1
+    fenixd_root = Path(args.fenixd_root).resolve()
     if not fenixd_root.is_dir():
         print(f"--fenixd-root 不存在: {fenixd_root}", file=sys.stderr)
         return 1
@@ -361,6 +473,10 @@ def main(argv=None) -> int:
     if args.cleanup_branches:
         new_refs = sorted(list_fenix_branches(fenixd_root) - branches_before)
         summary["branches_deleted"] = delete_branches(fenixd_root, new_refs)
+    (batch_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+    # 批末报告链（fail-open）：任何失败只记 stderr，不改变批次退出码
+    summary["reports"] = finalize_reports(plan, plan_path, batch_dir,
+                                          reports_root=reports_root)["steps"]
     (batch_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False))
     if base_err:
