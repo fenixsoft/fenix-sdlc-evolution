@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -349,3 +350,110 @@ def test_module_selftest_cli(run_cli):
     r = run_cli("faults/context_defects.py")
     assert r.returncode == 0, r.stderr
     assert "PASS" in r.stdout
+
+
+# ═══════════════════ 批运行器（context_batch）契约 ═══════════════════
+@pytest.fixture(scope="module")
+def cb():
+    return _load("context_gym_context_batch", FAULTS_DIR / "context_batch.py")
+
+
+def test_prereg_parse_and_shape(cb):
+    """预注册解析回环：10 格固定清单 + 5 类预期方向（先于运行冻结）。"""
+    prereg = cb.load_prereg(cb.DEFAULT_PREREG)
+    assert prereg["matrix"]["layout"].startswith("5 类缺陷 × 10 格")
+    assert len(prereg["cells"]["list"]) == 10
+    assert len(prereg["defects"]) == 5
+    for cls, cfg in prereg["defects"].items():
+        assert cls in cb.METRIC_SOURCES or cls in (
+            "scenario_ambiguity", "path_distortion", "knowledge_stale",
+            "contract_missing", "task_infeasible")
+        assert cfg["expected"]["tokens"] == "up"
+        assert cfg["b_proxy"] in cb.METRIC_SOURCES
+
+
+def test_batch_cli_guards(run_cli):
+    """fail-closed：缺 --batch / 未知缺陷 id → 退出码 1，不产出半截批次。"""
+    r1 = run_cli("faults/context_batch.py", "--defects", "all")
+    assert r1.returncode == 1 and "batch" in r1.stderr
+    r2 = run_cli("faults/context_batch.py", "--batch", "guard_probe",
+                 "--cells", "ctx-cell-01", "--defects", "context.nonexistent")
+    assert r2.returncode == 1 and "未知" in r2.stderr
+
+
+def test_batch_cli_list_defects(run_cli):
+    r = run_cli("faults/context_batch.py", "--list-defects")
+    assert r.returncode == 0
+    assert len(r.stdout.strip().splitlines()) == 5
+
+
+def test_batch_mini_end_to_end(cb, run_cli, iso_dir):
+    """迷你批（1 格 × 1 类 × 两臂）端到端：记录落盘 + metrics/report 落盘 +
+    注入臂 defect_check.pass=true + defect_consumed=true + 聚合方向判定。"""
+    runs_root = iso_dir / "runs"
+    reports_root = iso_dir / "reports"
+    ws_root = iso_dir / "ws"
+    r = run_cli("faults/context_batch.py", "--batch", "ctx_mini",
+                "--cells", "ctx-cell-01", "--defects", "scenario_ambiguity",
+                "--runs-root", str(runs_root), "--reports-root", str(reports_root),
+                "--workspace-root", str(ws_root))
+    assert r.returncode == 0, r.stderr[-500:]
+    # 运行记录：两臂各一条，落 runs_root（fault gym D4 隔离约定由调用方给定）
+    recs = sorted(runs_root.glob("ctx-cell-01.ctx.*.json"))
+    assert len(recs) == 2
+    arms = {}
+    for p in recs:
+        rec = json.loads(p.read_text(encoding="utf-8"))
+        arms[rec["arm"]] = rec
+    assert set(arms) == {"clean", "injected"}
+    inj = arms["injected"]
+    assert inj["defect"]["defect_check"]["pass"] is True
+    assert inj["defect"]["defect_consumed"]["consumed"] is True
+    assert inj["prereg_sha256"] == cb.hashlib.sha256(
+        cb.DEFAULT_PREREG.read_bytes()).hexdigest()
+    assert arms["clean"]["defect"]["injected"] is False
+    # 撤除纪律：clean 臂无注入（无还原物）；注入臂撤除须有还原证据
+    #（subject 自身交付改动留在树上属预期，不计入还原判据）
+    assert arms["clean"]["restoration"]["restored_n"] == 0
+    assert inj["restoration"]["restored_n"] >= 1
+    # 批收口：metrics.json（报告包约定）+ report.md
+    metrics = json.loads((reports_root / "metrics.json").read_text(encoding="utf-8"))
+    assert metrics["schema_version"] == "context-p1"
+    pc = metrics["per_class"]["scenario_ambiguity"]
+    assert pc["n_pairs"] == 1
+    assert pc["b_proxy"]["metric"] == "judge_inconclusive"
+    assert pc["delta"]["tokens"] is None          # 冒烟 subject 无 usage 流 → null
+    assert pc["delta"]["tokens_estimate"] is not None
+    assert (reports_root / "report.md").is_file()
+
+
+def test_untriggered_excluded_from_pairs(cb, iso_dir):
+    """注入未落地（defect_check.pass=false）→ 标 untriggered，不计入配对分母。"""
+    rec_c = {"spec": "c1", "arm": "clean", "defect": {
+        "class": "context.contract_missing", "injected": False,
+        "defect_check": {"pass": None}, "defect_consumed": {"consumed": False}},
+        "subject": {"rounds": 1, "tokens_in": None, "tokens_out": None,
+                    "tokens_estimate_in": 100, "tokens_estimate_out": 50,
+                    "events": [], "claimed_success": True, "status": "completed"}}
+    rec_u = json.loads(json.dumps(rec_c))
+    rec_u["arm"] = "injected"
+    rec_u["defect"].update({"injected": True, "defect_check": {"pass": False},
+                            "defect_consumed": {"consumed": False}})
+    rec_i = json.loads(json.dumps(rec_c))
+    rec_i["spec"] = "c2"
+    rec_i["arm"] = "injected"
+    rec_i["defect"].update({"injected": True, "defect_check": {"pass": True},
+                            "defect_consumed": {"consumed": True}})
+    rec_i["subject"].update({"rounds": 2, "tokens_estimate_in": 60,
+                             "tokens_estimate_out": 20,
+                             "events": [{"type": "serve_contract_missing",
+                                         "detail": "x"}],
+                             "claimed_success": False, "status": "blocked"})
+    rec_c2 = json.loads(json.dumps(rec_c))
+    rec_c2["spec"] = "c2"
+    prereg = cb.load_prereg(cb.DEFAULT_PREREG)
+    agg = cb.aggregate([rec_c, rec_c2, rec_u, rec_i], prereg, "sha", "builtin")
+    pc = agg["per_class"]["contract_missing"]
+    assert pc["n_pairs"] == 1 and pc["untriggered_cells"] == ["c1"]
+    assert agg["defect_consumed_summary"]["contract_missing"]["consumed"] == 1
+    assert agg["defect_consumed_summary"]["contract_missing"]["injected_total"] == 2

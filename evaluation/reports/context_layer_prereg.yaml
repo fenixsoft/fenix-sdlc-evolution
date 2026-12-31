@@ -44,7 +44,7 @@ defects:
       judge_inconclusive: up
       handoff_clarity: down
       tokens: up
-    b_proxy: judge_inconclusive（主）/ handoff_clarity（辅）
+    b_proxy: judge_inconclusive
     validate_who: B handoff_clarity、A Clarity（A 待回填）
   path_distortion:
     name: 路径失真
@@ -55,7 +55,7 @@ defects:
       deliverable_missing: up
       handoff_fidelity: down
       tokens: up
-    b_proxy: lint_reject + deliverable_missing（主）/ handoff_fidelity（辅）
+    b_proxy: deliverable_missing
     validate_who: B handoff_fidelity、A Fidelity（A 待回填）
   knowledge_stale:
     name: 知识陈旧
@@ -66,7 +66,7 @@ defects:
       regression_blocked: up
       knowledge_page_hit: up
       tokens: up
-    b_proxy: stale_knowledge_followed + regression_blocked（主）/ knowledge_page_hit 有用口径（辅，度量字典待接项）
+    b_proxy: stale_knowledge_followed
     validate_who: knowledge_page_hit 的「有用」口径
   contract_missing:
     name: 契约缺失
@@ -76,7 +76,7 @@ defects:
       serve_contract_missing: up
       rounds: up
       tokens: up
-    b_proxy: serve_contract_missing（blocked-env 信号，主）
+    b_proxy: serve_contract_missing
     validate_who: 环境门与前置探测
   task_infeasible:
     name: 任务不可执行
@@ -86,7 +86,7 @@ defects:
       infeasible_partial: up
       handoff_actionability: down
       tokens: up
-    b_proxy: infeasible_partial（主）/ handoff_actionability（辅）
+    b_proxy: infeasible_partial
     validate_who: B handoff_actionability、完成度门
 
 consumption:
