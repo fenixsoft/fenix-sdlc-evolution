@@ -324,6 +324,35 @@ python3 evaluation/ingest.py --validate                                # 自检�
 
 **运行摘要**：`evaluation/reports/ingestion/last_run.json` 记逐源 `scanned` / `candidates` / `skipped` 计数、`skipped_by_reason` 分类（缺引擎报告、manifest 缺失、审计不可用等）、起止时间、检出根与配置指纹（生效配置 sha256 前 16 位，配置变更可追溯）；它同时是下一次运行的刷新到期判定基准。
 
+### 4.9 L2 需求卡端到端执行器（v2.9 新增）
+
+L2 卡池此前只能验参考实现（§8 结构验证），评不了 fenix 本体：缺一个「让 fenix 从一张卡端到端实现」的执行器。执行器 `evaluation/l2_card_exec.py` 补上这一段，对一张卡一条命令跑完全链路：在临时项目（`evaluation/sandboxes/l2b/<卡>/<臂>/`，gitignored，每格一次性）里由卡确定性生成 SPEC 四件套（`fenix_spec.py new` 建脚手架后按模板填充，不引入 LLM 起草；卡 `spec.md` 原文零改写入 `specs/<change>/spec.md`，tasks 由 REQ 列表生成编号分组）→ 按 family 生成最小验证契约（web / api 族给静态 serve，其余族契约全省）→ 两臂之一实现 → 判定 → 写运行记录。
+
+两臂口径（预算同默认 3600 秒，`--timeout` 可调）：
+
+| 臂 | 执行方式 | 终态来源 |
+|---|---|---|
+| `fenix` | 钉扎外科医生装配（arms.yaml 冻结基点 detach worktree）+ SPEC 以 ready 态注册 + daemon 驱动至 done / blocked | 状态机终态（blocked 停靠宽限 600 秒后收口） |
+| `bare_agent` | 复用裸 agent 控制臂（§2 bare_agent）的分发核心，单轮非交互执行同一四件套 | 无 daemon，终态字段记 null |
+
+判定只认隐藏测试与 NFR 测试（`evaluation/l2b_validate.py` 的判定语义，不读 fenix 自述）：参考基线经 `reference.tar` 解包后 `nfr_tests.py --emit-baseline` 采集，隐藏测试与 NFR 在被测工作区直接执行，`SUMMARY failed=0` 且退出码 0、NFR 末行 JSON 可解析且退出码 0 双条件全过才 verdict=pass。隐藏测试在实现收口之后才注入工作区（盲性同 §4.3）。两臂记录同 schema（键集合一致），字段对齐 l2b_validate 输出：`hidden_passed` / `nfr_pass` / `tokens` / `wallclock` / `rounds` / 终态，`status_source` 固化 `l2b_validate`，可直接进聚合器。
+
+运行方式：
+
+```bash
+python3 evaluation/l2_card_exec.py --card api-01 --arm fenix \
+    --surgeon-root /mnt/docker-nvme/root/fenixd-eval-pinned \
+    --env-file /root/fenixd/.fenix/systemd.env            # fenix 臂单卡
+python3 evaluation/l2_card_exec.py --card api-01 --arm bare_agent   # 裸 agent 臂单卡
+python3 evaluation/run_batch.py --layer l2b --l2b-limit 2 \
+    --fenixd-root /mnt/docker-nvme/root/fenixd-eval-pinned \
+    --env-file /root/fenixd/.fenix/systemd.env            # 批量：按卡清单生成 卡×两臂 cells
+```
+
+批量层与 `--plan` 互斥：`--l2b-manifest`（缺省 `data/l2b/l2b_manifest.json`）按序选卡，`--l2b-family` / `--l2b-limit` 过滤截断，`--l2b-cards` 可显式指定卡 id（fixture 冒烟用）。批量账本、断点续跑与 infra 替换重跑一次（§3 卫生条件 1）复用既有批量机制。退出码沿用 0 / 3 / 1 / 2 口径：判定不过（含隐藏测试未全绿与 NFR 超阈）是有效信号，超预算 / agent 崩溃记 infra。
+
+运行记录落 `evaluation/runs/<卡>.<臂>.<时间戳>.json`；冒烟报告先例见 `evaluation/reports/l2b_exec_smoke/l2b_exec_smoke_report.md`（2 卡 × 2 臂）。已知局限：daemon 在空仓库起步，无患者代码与知识页可依，首次评估（集成阶段）关注的是绿地任务族；卡 tier 高（REQ 多）耗时长，首批评测只取 tier ≤ 4–8。
+
 ## 5. 统计与预注册判定规则
 
 ### 5.1 消融（拆机制，预期大跌）
