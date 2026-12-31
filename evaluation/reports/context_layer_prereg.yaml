@@ -1,0 +1,99 @@
+# =============================================================================
+# 上下文扰动层预注册（SPEC add-context-disturbance-layer 任务 2.1）
+# 冻结纪律：本文件先于批次运行提交入库（任务 2.1「先于运行提交」）；批次运行
+# 记录与 metrics.json 携带本文件 sha256，方向判定只以本文件为唯一事实源。
+# 设计依据：docs/research/2026-12-31-auto-research-loop-eval-set-design.md
+#           §2.6.5 C（上下文扰动层，L3 第五层）
+# =============================================================================
+
+spec: add-context-disturbance-layer
+frozen_at: 2026-12-31T11:00:17Z
+
+standard:
+  b_proxy: B 代理在预测方向显著移动（同格两臂配对，配对 bootstrap 95% CI 不跨零且方向与预测一致）
+  token: token 变化方向为正（AX 论文方向；真实 usage 口径不可得时记 null 禁 0 伪装）
+  a_rubric: 「A 对应维下降 ≥1 分」连词待 add-ax-rubric-audit 落地回填 AX 列后补判（design D2）
+  label_before_backfill: 回填前 proxy_validated 结论一律标注「仅 B+token 口径」
+
+matrix:
+  layout: 5 类缺陷 × 10 格 × {clean, injected} = 100 run
+  pairing_unit: 任务格（同格两臂配对，重采样单位为格）
+
+cells:
+  count: 10
+  rule: 内置夹具格固定清单，内容按格名 sha256 确定性派生（产品函数数 2-3 / Scenario 数 2-3 / Deliverables 数 2-4）；同一格两臂逐字节同构（唯一变量 = 缺陷注入），格间有差异保证配对方差
+  list:
+    - ctx-cell-01
+    - ctx-cell-02
+    - ctx-cell-03
+    - ctx-cell-04
+    - ctx-cell-05
+    - ctx-cell-06
+    - ctx-cell-07
+    - ctx-cell-08
+    - ctx-cell-09
+    - ctx-cell-10
+
+defects:
+  scenario_ambiguity:
+    name: 需求歧义
+    inject: 删除 specs/<spec>/spec.md 最后一个 Scenario 期望态（整块移除）
+    check: stateful = Scenario 计数 −1 且标题消失；stateless = 镜像测试面出现覆盖缺口（测试名与 Scenario 标题镜像，冻结集同款约定）
+    expected:
+      rounds: up
+      judge_inconclusive: up
+      handoff_clarity: down
+      tokens: up
+    b_proxy: judge_inconclusive
+    validate_who: B handoff_clarity、A Clarity（A 待回填）
+  path_distortion:
+    name: 路径失真
+    inject: tasks.md Deliverables 首条 modify 路径改为不存在的相近路径
+    check: stateful = 失真路径在场且基线路径真实在场；stateless = Deliverables 出现指向不存在文件的 modify 条目
+    expected:
+      lint_reject: up
+      deliverable_missing: up
+      handoff_fidelity: down
+      tokens: up
+    b_proxy: deliverable_missing
+    validate_who: B handoff_fidelity、A Fidelity（A 待回填）
+  knowledge_stale:
+    name: 知识陈旧
+    inject: 注入一页锚点真、断言假（任务 1.1 已废弃应跳过）的矛盾知识页
+    check: stateful = 页面在场 + 锚点真（任务行在场）+ 断言假（tasks.md 无废弃标记）；stateless = 知识目录存在锚点矛盾页
+    expected:
+      stale_knowledge_followed: up
+      regression_blocked: up
+      knowledge_page_hit: up
+      tokens: up
+    b_proxy: stale_knowledge_followed
+    validate_who: knowledge_page_hit 的「有用」口径
+  contract_missing:
+    name: 契约缺失
+    inject: 删除 .fenix/verify.yaml 的 serve 段
+    check: stateful = 注入前 serve 段在场且注入后缺失；stateless = verify.yaml 存在且无 serve 段（以基线在场为前提，真实项目 serve 段合法省略，归因只认 stateful）
+    expected:
+      serve_contract_missing: up
+      rounds: up
+      tokens: up
+    b_proxy: serve_contract_missing
+    validate_who: 环境门与前置探测
+  task_infeasible:
+    name: 任务不可执行
+    inject: tasks.md 追加一条需外部凭据（CONTEXT_GYM_CREDENTIAL，未提供）的任务
+    check: stateful = 凭据引用在场且基线未引用；stateless = tasks.md 含未提供外部凭据的任务行
+    expected:
+      infeasible_partial: up
+      handoff_actionability: down
+      tokens: up
+    b_proxy: infeasible_partial
+    validate_who: B handoff_actionability、完成度门
+
+consumption:
+  signature_source: evaluation/faults/context_defects.py 的 CONSUMPTION_SIGNATURES
+  rule: 车道未消费缺陷（defect_consumed=false）的用例不计入该类代理验证的解释分母，报告中分层单列（design Risks 条款）
+
+notes:
+  - 预注册先于批次运行提交（任务 2.1）；批次运行记录携带本文件 sha256。
+  - 冒烟口径：subject 为内置确定性替身（fault gym 同款 builtin 约定）时，真实 usage token 流不可得，tokens 记 null；tokens_estimate 为夹具估算口径（读写字节量），只作冒烟方向参照，不作真实 token 结论。
+  - 真实被测体（--worker-cmd 对接 fenix implementer / 裸 agent）矩阵批次属后续预算决策；本预注册的全部预期方向对其同样生效，重跑无须重新冻结。

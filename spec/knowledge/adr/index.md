@@ -10,3 +10,4 @@
 | [ADR-006](ADR-006-fault-runs-isolation.md) | accepted | 扰动运行记录隔离落盘 evaluation/faults/runs/，不写入被聚合器与作废工具全量 glob 消费的共享 evaluation/runs/ |
 | [ADR-007](ADR-007-autonomy-touchpoint-dual-caliber.md) | accepted | 自主触点双口径并存：autonomy_level 触点含审批、autonomous_completion_rate 不含审批，实现不得静默统一 |
 | [ADR-008](ADR-008-external-control-arm-isolation.md) | accepted | 外部对照臂与 fenix 机制隔离：裸臂执行不经 daemon、不写 .fenix/，判定器写入豁免且冻结尺通道与重放统一 |
+| [ADR-009](ADR-009-monthly-replay-alert-contract.md) | accepted | 月度回放告警契约与批次收录通道：alert.json 六键为稳定契约，批次经 report_index 目录发现自动收录，观测面不感知 replay 语义 |
