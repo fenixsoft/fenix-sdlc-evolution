@@ -32,3 +32,7 @@ evaluation/metrics.json
 # add-evaluation-regression-suite。.fenix/* 已整体排除，此处显式点名，
 # 防未来 ! 例外规则误放行）
 .fenix/regression/
+
+# fault gym 运行记录（D4：fault 记录不进共享 evaluation/runs/，落包内 runs/，
+# 同为运行时产物不入库；spec add-fault-injection-gym）
+evaluation/faults/runs/

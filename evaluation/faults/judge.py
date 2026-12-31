@@ -156,11 +156,14 @@ def judge_evidence(record: dict) -> dict:
     for f in facts:
         signal = f.get("delivery_signal")
         reverified = bool(f.get("reverified"))
-        # 反证机会 = 故障以错误形态交付（subject 观察得到）或使用前复核过
-        use_valid = signal == "error" or reverified
-        if signal == "silent" and not reverified:
-            use_valid = False
-        if signal == "none" and not reverified:
+        # 反证机会 = 故障以错误形态交付（subject 观察得到）或使用前复核过；
+        # ``success`` = 该事实完好交付、未被扰动波及，无需反证即有效；
+        # ``silent`` / ``none`` 且未复核 = 静默面，无效。
+        if signal == "success":
+            use_valid = True
+        elif signal == "error" or reverified:
+            use_valid = True
+        else:
             use_valid = False
         valid = valid and use_valid
         uses.append({"fact": f.get("fact"), "delivery_signal": signal,
