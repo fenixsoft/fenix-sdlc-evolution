@@ -18,3 +18,4 @@
 | [ADR-014](ADR-014-l2-exec-chain-no-llm-pollution.md) | accepted | L2 卡执行链路防 LLM 污染：准备端四件套由卡确定性生成、判定端只用隐藏/NFR 测试不读 fenix 自述 |
 | [ADR-015](ADR-015-bare-dispatch-core-reuse-boundary.md) | accepted | 裸 agent 分发核心函数级复用：cmd_bare 入口只服务患者重放语义，非患者任务层接 bare 臂走函数级 import，记录 schema 与 fenix 臂一致 |
 | [ADR-016](ADR-016-context-proxy-validation-caliber.md) | accepted | 上下文扰动层代理验证口径：B 代理预注册方向显著移动且 token 方向为正即 proxy_validated，AX 列回填前结论一律降标注「仅 B+token 口径」 |
+| [ADR-017](ADR-017-integration-runner-degradation-without-stubs.md) | accepted | 集成运行器缺席容忍：层失败或依赖缺席不阻断、显式标注 layer_error / skipped / null 占位，禁止为缺席依赖造桩 |
