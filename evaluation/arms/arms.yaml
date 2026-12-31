@@ -91,6 +91,21 @@ arms:
       削除 full 模式两条并行化/评审车道逼近 vanilla 单线派发形态。
     applicable_task_sets: [全部]
 
+  # ── 裸 agent 控制臂（SPEC add-bare-agent-control-arm）───────────────────────────────────
+  # 「无 fenix」对照：不由 run_replay 驱动（无外科医生检出、无 daemon、无 patch/cfg
+  # 施加），由 evaluation/run_bare.py 在患者沙箱 worktree 内以裸 coding agent 单轮
+  # 非交互执行；判定复用 run_replay --rejudge 裸臂路径（注入冻结尺 + 引擎脱离
+  # daemon 直调）。kind: external → run_batch.py 分派到 run_bare；run_replay --arm
+  # bare_agent 显式拒绝（防误走 daemon 重放路径）。
+  bare_agent:
+    description: 裸 coding agent 对照臂——无 fenix harness（无 daemon/无外科医生/无派发-验证-修复循环），只给 SPEC 四件套与仓库，同预算单轮执行
+    kind: external
+    mechanism_off: [fenixd daemon 全流程, 外科医生车道, 派发-实现-验证-修复循环]
+    agent: claude
+    config_overrides: null
+    patch: null
+    applicable_task_sets: [全部 Path 2（snapshot_manifest 30 条）]
+
   # ── agent prompt 实验臂族（协议 v2.1 §2 / evaluation/agent_prompt/README.md）────────────
   # 判定框架为非劣性（协议 §5.2），不是消融的「差 ≥2」规则。制作基点 da737dd95（与基线同一
   # 钉扎检出），门禁：lint_agent_contracts REQUIRED 全过 + fenixd 全套件 12,105 过
