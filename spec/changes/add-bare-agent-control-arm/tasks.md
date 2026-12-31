@@ -44,4 +44,4 @@
 ## 5. 测试与文档
 
 - [x] 5.1 `tests/test_run_bare.py`：mock agent 下记录 schema 校验；rejudge 路径可消费裸臂记录
-- [ ] 5.2 更新 `evaluation/README.md` 模块表与协议 §2 臂表（`docs/help/guides/ablation-protocol.md`，经 `/fenix-docs` 写作入口修订）
+- [x] 5.2 更新 `evaluation/README.md` 模块表与协议 §2 臂表（`docs/help/guides/ablation-protocol.md`，经 `/fenix-docs` 写作入口修订）
