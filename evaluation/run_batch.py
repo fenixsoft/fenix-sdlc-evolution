@@ -138,6 +138,34 @@ def cell_id(cell: dict) -> str:
     return f"{cell.get('spec') or cell.get('instance')}.{cell.get('arm') or 'swebench'}"
 
 
+_EXTERNAL_ARM_KINDS = ("external",)
+_arm_kind_cache: dict | None = None
+
+
+def arm_kind(arm_name: str) -> str | None:
+    """查 arms.yaml 中臂的 kind（缺省 None = 常规重放臂）。
+
+    臂清单唯一事实源是 arms.yaml；模块级缓存一次装载（批次内臂表不变），
+    读取/解析失败返回 None（回落常规重放路径——未知臂由 run_replay/run_swebench
+    按既有契约显式失败，不在此静默吞掉）。
+    """
+    global _arm_kind_cache
+    if _arm_kind_cache is None:
+        try:
+            import yaml
+
+            data = yaml.safe_load(
+                (EVAL_ROOT / "arms" / "arms.yaml").read_text(encoding="utf-8"))
+            arms = (data or {}).get("arms") if isinstance(data, dict) else None
+            _arm_kind_cache = {
+                name: (a.get("kind") if isinstance(a, dict) else None)
+                for name, a in (arms or {}).items()
+            } if isinstance(arms, dict) else {}
+        except (OSError, ValueError, ImportError):
+            _arm_kind_cache = {}
+    return _arm_kind_cache.get(arm_name)
+
+
 def _archive_artifacts(sandbox: Path, spec: str, dest: Path) -> list:
     """重放产物留痕（沙箱重建前）。只复制存在的文件，返回相对名列表。"""
     saved = []
@@ -145,6 +173,8 @@ def _archive_artifacts(sandbox: Path, spec: str, dest: Path) -> list:
         "verification-report.md": sandbox / "spec" / "changes" / spec / "verification-report.md",
         "STATE.md": sandbox / ".fenix" / "STATE.md",
         "sandbox-config.yaml": sandbox / ".fenix" / "config.yaml",
+        # 判定器落盘的引擎报告（bare_agent 臂的 verdict 证据 / 重放的末轮引擎读数）
+        "verify-report.json": sandbox / ".fenix" / "verify-progress" / spec / "report.json",
     }
     dest.mkdir(parents=True, exist_ok=True)
     for name, src in candidates.items():
@@ -200,9 +230,17 @@ def run_cell(cell: dict, repeat: int, args, env: dict, ledger: Ledger, log_dir: 
                 step_log.write_text(rebuild.stdout + "\n--- stderr ---\n" + rebuild.stderr, encoding="utf-8")
                 ledger.append(row)
                 return row
-            cmd = [sys.executable, str(EVAL_ROOT / "run_replay.py"), "--arm", cell["arm"],
-                   "--spec", spec, "--timeout", str(cell.get("timeout", args.timeout)),
-                   "--fenixd-root", args.fenixd_root] + (["--rerun"] if rerun else [])
+            if arm_kind(cell["arm"]) in _EXTERNAL_ARM_KINDS:
+                # external 臂（如 bare_agent）分派到其专属执行器 run_bare：
+                # 患者沙箱照常 --force 重建（新鲜性），其余臂路径不变
+                cmd = [sys.executable, str(EVAL_ROOT / "run_bare.py"), "--spec", spec,
+                       "--timeout", str(cell.get("timeout", args.timeout)),
+                       "--agent", cell.get("agent", "claude"),
+                       "--fenixd-root", args.fenixd_root] + (["--rerun"] if rerun else [])
+            else:
+                cmd = [sys.executable, str(EVAL_ROOT / "run_replay.py"), "--arm", cell["arm"],
+                       "--spec", spec, "--timeout", str(cell.get("timeout", args.timeout)),
+                       "--fenixd-root", args.fenixd_root] + (["--rerun"] if rerun else [])
         else:
             cmd = [sys.executable, str(EVAL_ROOT / "run_swebench.py"), "--instance", cell["instance"],
                    "--timeout", str(cell.get("timeout", args.timeout)),
@@ -234,7 +272,8 @@ def run_cell(cell: dict, repeat: int, args, env: dict, ledger: Ledger, log_dir: 
         # rc=1 中「外科医生准备失败 / SPEC 注册失败 / 沙箱不完整」属基架瞬时错误
         # （并行 worktree 锁竞争等），标 transient：账本留痕但续跑时重试该格
         transient = proc.returncode == 1 and any(
-            k in text for k in ("外科医生准备失败", "SPEC 注册失败", "沙箱不完整"))
+            k in text for k in ("外科医生准备失败", "SPEC 注册失败", "沙箱不完整",
+                                "沙箱非新鲜"))
         row = {"cell_id": cid, "repeat": repeat, "attempt": attempt, "rerun": rerun,
                "transient": transient,
                "rc": proc.returncode, "stage": "run", "run_record": run_record, "verdict": verdict,
