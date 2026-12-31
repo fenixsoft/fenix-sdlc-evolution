@@ -361,6 +361,190 @@ def _token_total(rec) -> float | None:
     return None
 
 
+# 交接质量代理事件全集（设计稿 §2.6.4 表逐条对应；分子为机械失败事件）。
+# rec_events：运行记录 handoff 对象内的计数字段；state_class_map：STATE
+# _review_rejection_class 取值 → 代理归属（与既有机制冲突 → fidelity；
+# goal-fit / hole → clarity）。STATE 无分类数据的否决次数不得臆测归类，
+# 只进附记（handoff_events.review_rejections_unclassified）。
+HANDOFF_PROXIES = {
+    "handoff_actionability": {
+        "rec_events": ("lint_rejections", "infeasible_partials", "deliverable_missing"),
+        "denominator": "implementer_runs",
+    },
+    "handoff_fidelity": {
+        "rec_events": ("judge_path_corrections", "review_conflict_rejections",
+                       "knowledge_anchor_misses"),
+        "denominator": "specs",
+    },
+    "handoff_clarity": {
+        "rec_events": ("review_goal_fit_rejections", "review_hole_rejections",
+                       "dispute_invocations", "inconclusive_reruns"),
+        "denominator": "specs",
+    },
+}
+# STATE _review_rejection_class → 代理归属（spec-review 否决理由分类）
+REJECTION_CLASS_MAP = {
+    "conflict": "handoff_fidelity",
+    "goal-fit": "handoff_clarity",
+    "hole": "handoff_clarity",
+}
+
+
+def handoff_layer(records=(), state_specs=()) -> dict:
+    """交接质量四代理 + 几何平均 handoff_overall（设计稿 §2.6.4）。
+
+    事件源与分母：
+    - 运行记录 handoff 对象（计数字段见 HANDOFF_PROXIES 常量表；效率维为
+      first_write_tokens / tokens_total；停滞事件 stall_events 为 efficiency
+      附记，不进 efficiency 公式）。handoff 对象在场即声明四维事件通道均已
+      清点（缺省键 = 0，合法零事件 → 1.0）；
+    - STATE 快照：_impl_run_budget_used 进 actionability 分母（implementer
+      run 数）；_inconclusive_attempts 进 clarity 分子（inconclusive judge
+      重跑）并构成 clarity 事件通道；_review_rejection_class 按
+      REJECTION_CLASS_MAP 分类进 fidelity/clarity 分子并构成对应维事件通道，
+      无分类数据的否决只进附记（review_rejections_unclassified，不臆测归类）。
+    - 分母：actionability = 带 handoff 对象的运行记录数 + Σ
+      _impl_run_budget_used；fidelity/clarity = SPEC 数（记录 spec 名去重 +
+      STATE 条目数）。
+    - 通道不在场（无 handoff 对象且无对应 STATE 字段）的代理输出 null
+      （D2 纪律：分母单独可得不等于代理可算，不以 1.0 伪装满分）。
+
+    输出：handoff_actionability / handoff_fidelity / handoff_clarity /
+    handoff_efficiency / handoff_stall_density / handoff_overall（四维等权
+    几何平均；任一维为 0 则整体为 0.0——链式交接短板归零即下游全废（design
+    D3），0 因子判定优先于缺失判定；无 0 维但任一维不可得（null）则整体
+    null，不以部分维度硬合成）+
+    handoff_events / handoff_denominators / handoff_coverage 明细。任一代理
+    无任何数据来源时该代理为 null（D2 纪律），覆盖率登记于 handoff_coverage。
+    """
+    records = list(records)
+    state_specs = list(state_specs)
+    events: dict[str, int] = {}
+    unclassified = 0
+
+    def add_event(key, n):
+        if n:
+            events[key] = events.get(key, 0) + int(n)
+
+    n_handoff_recs = 0
+    fw_tok = total_tok = stall = 0
+    spec_names: set[str] = set()
+    n_tok_recs = 0
+    for r in records:
+        h = r.get("handoff")
+        if isinstance(h, dict):
+            n_handoff_recs += 1
+            for proxy in HANDOFF_PROXIES.values():
+                for key in proxy["rec_events"]:
+                    add_event(key, h.get(key))
+            add_event("stall_events", h.get("stall_events"))
+            fw = h.get("first_write_tokens")
+            tt = h.get("tokens_total")
+            if isinstance(fw, (int, float)) and isinstance(tt, (int, float)):
+                fw_tok += fw
+                total_tok += tt
+                n_tok_recs += 1
+        name = r.get("spec")
+        if name:
+            spec_names.add(str(name))
+
+    impl_runs = n_handoff_recs
+    state_has_class = False
+    state_has_inconclusive = False
+    for s in state_specs:
+        n_budget = _num(s.get("_impl_run_budget_used"))
+        if n_budget is not None and n_budget > 0:
+            impl_runs += int(n_budget)
+        if s.get("_inconclusive_attempts") is not None:
+            state_has_inconclusive = True
+        n_inc = _num(s.get("_inconclusive_attempts"))
+        if n_inc is not None and n_inc > 0:
+            add_event("inconclusive_reruns", n_inc)
+        cls = s.get("_review_rejection_class")
+        n_rej = _num(s.get("_review_rejections")) or 0
+        if isinstance(cls, str) and cls.strip():
+            state_has_class = True
+            target = REJECTION_CLASS_MAP.get(cls.strip().lower())
+            if target:
+                key = {"handoff_fidelity": "review_conflict_rejections",
+                       "handoff_clarity": "review_goal_fit_rejections"}[target]
+                add_event(key, max(n_rej, 1))
+            else:
+                unclassified += max(n_rej, 1)
+        elif n_rej:
+            unclassified += n_rej
+        if s.get("name"):
+            spec_names.add(str(s["name"]))
+    if unclassified:
+        events["review_rejections_unclassified"] = unclassified
+
+    denominators = {"implementer_runs": impl_runs, "specs": len(spec_names)}
+    values: dict[str, float | None] = {}
+    coverage: dict[str, float] = {}
+
+    # 事件通道在场判定：记录 handoff 对象即声明四维事件均已清点（缺省键 = 0，
+    # 合法零事件 → 1.0）；STATE 侧仅 _review_rejection_class /
+    # _inconclusive_attempts 显式字段构成对应维的事件通道——分母单独可得不
+    # 等于代理可算，通道不在场输出 null（D2 纪律，不 1.0 伪装满分）。
+    rec_channel = n_handoff_recs > 0
+    for proxy_name, proxy in HANDOFF_PROXIES.items():
+        n_ev = sum(events.get(k, 0) for k in proxy["rec_events"])
+        den = denominators[proxy["denominator"]]
+        if proxy_name == "handoff_actionability":
+            has_source = rec_channel
+        elif proxy_name == "handoff_fidelity":
+            has_source = rec_channel or state_has_class
+        else:  # clarity
+            has_source = rec_channel or state_has_class or state_has_inconclusive
+        values[proxy_name] = _ratio2(1.0, n_ev, den) if has_source else None
+        coverage[proxy_name] = 1.0 if has_source else 0.0
+
+    # handoff_efficiency = 1 − Σ(首次写文件前 token)/Σ(token)（上下文浪费率）
+    if n_tok_recs > 0 and total_tok > 0:
+        values["handoff_efficiency"] = round(1 - fw_tok / total_tok, 4)
+        coverage["handoff_efficiency"] = 1.0
+    else:
+        values["handoff_efficiency"] = None
+        coverage["handoff_efficiency"] = 0.0
+
+    # 停滞事件密度（efficiency 附记，不进公式）：停滞事件 / implementer run 数
+    values["handoff_stall_density"] = (
+        round(events.get("stall_events", 0) / impl_runs, 4) if impl_runs else None)
+
+    values["handoff_overall"] = _geo_mean([
+        values["handoff_actionability"], values["handoff_fidelity"],
+        values["handoff_clarity"], values["handoff_efficiency"]])
+    out = dict(values)
+    out["handoff_events"] = events
+    out["handoff_denominators"] = denominators
+    out["handoff_coverage"] = coverage
+    return out
+
+
+def _ratio2(base, numerator, denominator):
+    """1 − 事件率：分母 > 0 返回 round(1 − n/d, 4)，钳制到 [0, 1]（事件率
+    超 1 即失败事件多于分母单元——链式短板归零语义，取 0；负值会使几何
+    平均出 NaN，不保留）；分母 0 且无事件 → None。"""
+    if denominator and denominator > 0:
+        return round(min(1.0, max(0.0, base - numerator / denominator)), 4)
+    return None
+
+
+def _geo_mean(values):
+    """四维等权几何平均；任一维为 0 → 0.0（短板归零，优先于缺失判定——
+    0 因子下整体必为 0，与其它维取值无关）；任一维 None（且无 0 维）→ None，
+    不以部分维度硬合成。"""
+    vals = list(values)
+    if any(v == 0 for v in vals if v is not None):
+        return 0.0
+    if any(v is None for v in vals):
+        return None
+    prod = 1.0
+    for v in vals:
+        prod *= max(float(v), 0.0)
+    return round(math.copysign(abs(prod) ** (1 / len(vals)), prod), 4)
+
+
 def v3_sections(records=(), state_specs=(), alerts=None) -> dict:
     """组装 v3 输出四段：outcome_layer / product_layer / guardrails / diagnostics。
 
