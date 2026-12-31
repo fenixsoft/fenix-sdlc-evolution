@@ -460,6 +460,11 @@
   - 建议：落地修复并闭环：为 strata-qwen4 补 provider 注册或从链条目移除，确认热加载后同指纹告警自动复位；并给「模型链不可用」类告警加修复到期跟踪（如 24h 未处理自动升级提醒人工）。
 
 ### 可改进
+- **[arbiter:run-meta] 长批次跨 run 接力无框架托管**
+  - 影响：所有含长批次执行面的 SPEC（meta-eval 敏感度批量、月度回放、集成运行器等）在「单轮 turn cap + daemon 排水 + impl 预算」三重约束下只能靠实现者自装信号 handler 与孤儿进程侥幸接力，批次早夭→重派→再早夭循环烧预算至冻结；排水对中间层的误杀属框架编排缺陷，修复散落在各 spec 分支无法沉淀。
+  - 证据：①分支提交 89ca02e：daemon 编排排水向进程树广播 SIGTERM 时 run_batch/run_replay 均有受控收口、唯独 run_meta_eval 中间层被误杀（exit 143），修复由实现者在 spec 分支自行完成而非框架代码；②a3 转录（archive/...-1798757192-a3.jsonl 尾部）申报「孤儿批次进程仍存活（3 个进程），下轮接力」，本调查时点 ps 已无该进程——孤儿进程接力不可依赖；③STATE 计数：_impl_run_budget_used=4/4、_redispatch_same_cause_streak=1，四次尝试全部耗在批次接力形态上；④评估域 knowledge 页自述长批次形态普遍（meta-eval 批量、月度回放、集成运行器）。；触发 run_id=arbiter-run-meta-eval-sensitivity-batch-1798760352（签名 run-meta-eval-sensitivity-batch::impl_budget_exhausted，来源 chain-handoff:escalation-alert）
+  - 调查评估：触发信号 impl_budget_exhausted（spec=run-meta-eval-sensitivity-batch）：'run-meta-eval-sensitivity-batch' 实现尝试预算耗尽（4/4），已冻结等待人工裁决。Arbiter 调查判定为框架缺口——修复涉及框架代码或产品面变更，超出处置白名单，记 todo 由自进化统一立项。
+  - 建议：框架级批次托管机制：impl run 派生长批次时向框架登记（进程表 + 排水白名单 + 受控收口契约统一覆盖 run_batch/run_replay/run_meta_eval 全部中间层），框架在排水时按登记保活或受控暂停、run 结束后由下一轮经幂等 seed_ledger 协议自动接力；或提供框架侧「批次委托」编排通道，把长批次从 agent 生命周期解耦为框架管理的作业对象。该修复涉及框架代码（B5 域），需自进化立项。
 - **[arbiter:run-meta] spec-fix 现状断言无核验门**
   - 影响：spec-fix 车道产出的任务书修订可携带与仓库现实不符的现状断言直达实现车道：误导实现者（本例被实现者实证驳回，未致伪完成，但消耗了实现预算中的辨伪轮次）、诱发 deliverable-dispute 争议面、削弱任务书作为完成口径权威源的可信度；若无诚实实现者拦截，将直接产出伪完成交付物。
   - 证据：主树提交 72d0b3b（spec-fix）向 run-meta-eval-sensitivity-batch tasks.md 4.1 注入「现有 evaluation/runs/*.json 已满足（wo_blocked_env_gate 16 / weak_oracle_planner 7 / wo_completion_gate 5）」注解；三处独立证据否定：①a3 归档转录 findings（.fenix/runs/archive/impl-run-...-1798757192-a3.jsonl 行 665）按 _record_executed 有效口径实测 5/2/3；②本调查探针主树 evaluation/ 全树 0 条 wo_* 记录；③分支账本快照 13 行主臂 5/10。同形态前例：0a2e41e 与 f291442 同日多次改口径，spec_amendment_inflight 告警记录在飞期间框架外修订风险。；触发 run_id=arbiter-run-meta-eval-sensitivity-batch-1798760352（签名 run-meta-eval-sensitivity-batch::impl_budget_exhausted，来源 chain-handoff:escalation-alert）
