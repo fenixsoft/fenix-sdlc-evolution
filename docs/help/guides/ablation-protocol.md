@@ -1,6 +1,6 @@
 # 消融实验协议（fenixd 机制级自证）
 
-> 状态：**v2.6**（2026-12-31，§4.5 新增上下文扰动层（L3 第五层）；v2.5 同日新增 §4.4 月度回放回归检测；v2.4 同日新增 §4.3 参考 SPEC 金标对照；v2.3 同日新增 §4.2 L2 路 A 派生任务包；v2.2 同日新增 §4.1 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
+> 状态：**v2.6**（2026-12-31，§4.5 新增上下文扰动层（L3 第五层）、§4.6 新增 L4 私有金丝雀、§4.7 新增发布门；v2.5 同日新增 §4.4 月度回放回归检测；v2.4 同日新增 §4.3 参考 SPEC 金标对照；v2.3 同日新增 §4.2 L2 路 A 派生任务包；v2.2 同日新增 §4.1 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
 > 目录/命令/字段名以 `evaluation/` 实现为准。v2.1 修订动机见 §0.1（尺子零灵敏度缺陷）与 §1.1（基点错位）。
 > 冒烟证据：`evaluation/smoke_report.md`（12-04，v2 尺子）· `evaluation/runs/batch_resmoke_v21/`（12-14，v2.1 尺子重冒烟）· `evaluation/reports/fault_gym_smoke/`（12-31，L3 扰动冒烟）· `evaluation/reports/l2a_derivation/`（12-31，L2 路 A 派生）· `evaluation/reports/reference_spec_gold/`（12-31，金标对照首批，n=0 基架验证）· `evaluation/reports/context_layer_p1/`（12-31，上下文扰动层首批，冒烟口径）。
 
@@ -198,7 +198,7 @@ python3 evaluation/replay_job.py --month 2026-12 --from-runs # 用既有运行�
 
 回放与回归判定：每格先经 `build_sandboxes.py --only` 增量沙箱就绪（完整且新鲜则跳过；上月回放残留 STATE 注册的陈旧沙箱自动 `--force` 重建），再由 `run_replay.py --arm baseline` 回放，判定复用 §0.1 冻结尺（不重写判定器）。`verdict=fail`（冻结期望 pass 集未在重放全保持）的格进回归清单；framework-error / ruler-invalid / ruler-mismatch / infra 属非有效信号，报告单列、不计回归；infra（rc=2）按 §3 卫生条件 1 替换重跑一次。重放判定不过 ≠ 基架失败（与 §4 判定同口径）。
 
-告警阈值与产物：`regressed_n > 0` 即触发告警。批次目录 `evaluation/reports/replay_<YYYY-MM>/` 落四件：`alert.json`（最小 schema：month / era / sampled / regressed / regressed_n / generated_at，专门告警消费属观测面 v2 发布门面板，承接前由人工月检）、`report.md`（按 `evaluation/reports/replay_template.md` 模板填充，含抽样清单与池 manifest sha256）、`report.html` 与 `metrics.json`（两者在场使 `report_index.py` 的目录发现自动把该月收录进跨批索引）。era 取池 manifest `anchor_date` 区间标注，用于提示 §7 的患者树时代漂移风险。
+告警阈值与产物：`regressed_n > 0` 即触发告警。批次目录 `evaluation/reports/replay_<YYYY-MM>/` 落四件：`alert.json`（最小 schema：month / era / sampled / regressed / regressed_n / generated_at，作为发布门（§4.7）与观测面发布门面板的 replay 侧输入）、`report.md`（按 `evaluation/reports/replay_template.md` 模板填充，含抽样清单与池 manifest sha256）、`report.html` 与 `metrics.json`（两者在场使 `report_index.py` 的目录发现自动把该月收录进跨批索引）。era 取池 manifest `anchor_date` 区间标注，用于提示 §7 的患者树时代漂移风险。
 
 ### 4.5 上下文扰动层（v2.6 新增，L3 第五层）
 
@@ -259,6 +259,40 @@ python3 evaluation/faults/context_batch.py --list-defects   # 五类缺陷目录
 指引见报告 §4）。已知局限：冒烟 subject 为确定性替身而非真实运行；真实
 网关矩阵批次属后续预算决策。
 
+### 4.6 L4 私有金丝雀（v2.6 新增）
+
+「同分布抽出后移出开发可见范围」的最后一段尺（评测集设计稿 §4 L4）：20–30 格私有金丝雀从 L1/L2 池抽出，只在发布门运行，开发可见的评测批次与进化过程不得触碰；轮出者并入可见池。管理入口 `evaluation/canary.py` 的三个子命令：
+
+| 子命令 | 行为 |
+| --- | --- |
+| `sample --quarter YYYY-Qn` | 三源池按层（来源 × 族/组）占比分配（最大余数法）：L1 取 `data/path2/snapshot_manifest.json` 的组标签，L2 取 `data/l2a/l2a_manifest.json` 任务族与 `data/l2b/l2b_manifest.json` 卡族；层内以季度种子 `sha256("<季度>\|<池 manifest sha256>\|<id>")` 十六进制排名取前 k（与 §4.4 抽样同款确定性口径），落 `evaluation/canary/set.json`（规模缺省 24） |
+| `rotate --quarter YYYY-Qn` | 季度轮换 1/3：轮出名额 ceil(active/3) 按层分配（与入场同一分配法，防止全局排名偏斜到单层）后层内种子排名选出，轮出者标记 `released`（`released_quarter` + `release_reason=rotate`），同层从池补位；集合规模不变、各族比例 ±1 格；层内候选不足时余量从其余层补齐并留痕 |
+| `release --ids <id,...>` | 显式轮出标记（泄漏、人工处置），`--reason` 记原因、`--refill` 同层补位维持规模；已 released 的成员重复标记幂等不改写历史 |
+
+ID/哈希防火墙纪律（design D1）：`set.json` 入库但只含成员 ID、来源、层标签、内容哈希（`content_sha256`，锚定池条目/任务包目录/卡目录内容，供漂移检测）与轮换标记元数据，不含任务内容；池内容本体留在各池 manifest，不进金丝雀面。金丝雀集重建须显式 `--force`（不得静默重抽），跨源 ID 冲突与池不足建集均拒绝（rc=1）。轮出者标记 `released` 后并入可见池，可复用进开发可见评测批次。
+
+### 4.7 发布门（v2.6 新增）
+
+候选 harness 提交的发布判定（评测集设计稿 §4 L4「私有金丝雀只在发布门运行」）：`evaluation/release_gate.py --batch <批次> --canary-results <目录或文件> [--replay-alert <路径>] [--l0-results <目录或文件>]` 对三路输入做机械判定，输出 pass/fail 报告。
+
+三路输入（缺任一路即 fail，不猜不补）：
+
+| 输入 | 来源 | 装载方式 |
+| --- | --- | --- |
+| 金丝雀 | `evaluation/canary/set.json` 的 active 成员 × 其运行结果（`--canary-results`，运行记录目录/文件，与 `evaluation/runs/` 同形） | 必需；有效判定（pass/fail）覆盖不足集合规模 → 标注 `insufficient` 并 fail |
+| replay | 月度回放告警 `alert.json`（§4.4） | `--replay-alert` 显式路径，缺省自动发现 `evaluation/reports/replay_*/alert.json` 最新一份；缺席 → fail（`missing_input:replay`） |
+| L0 | SWE-bench 外部锚运行结果 | `--l0-results` 显式路径；缺席 → fail（`missing_input:l0`） |
+
+门判定口径（design D2，噪声带以 §5.3 可重复性子研究实测底线为基准）：
+
+- 格级 verdict 一致率 5/6 → 翻转带 1/6：各源回归格数超过 `max(1, floor(n × 1/6))` 即 fail（单格翻转在任何规模下不单独触发；金丝雀 / replay / L0 三源同口径）。
+- 场景保持率组内 SD 0.102 → 连续指标带宽 2σ：金丝雀保持率均值跌幅 > 0.204 即 fail（保持率数据缺席为 advisory「—」，不 0 伪装）。
+- 非有效信号（framework-error / ruler-invalid / ruler-mismatch / infra）不计分母、如实单列为覆盖缺口（与 §4 判定口径一致）。
+
+fail-closed 语义：输入缺失、覆盖不足、回归超带、保持率超带都是 `gate: fail`；门 fail 是有效信号（退出码 3，报告照常落盘），基架错误（set.json 缺失/损坏、参数非法）为退出码 1，与 §4「重放判定不过 ≠ 基架失败」同构。
+
+报告落位（design D3）：`evaluation/reports/gate/<批次>/gate_report.json`，不写共享 `evaluation/runs/`（沿 fault gym 私有目录先例，防聚合双口径污染）；schema 见 `evaluation/reports/release_gate_schema.json`；报告强制携带本批次可检出的最小效应（MDE：verdict 面 1 格、保持率面 0.204，设计稿 §6.4「报告模板强制写」口径）。观测面 `report_html.py` 渲染发布门面板（v3 区块）：自动发现 reports 根下 `gate/*/gate_report.json` 最新一份（`--gate-report` 显式覆盖），无门报告或字段缺口显「—」（§5.4 口径纪律）。
+
 ## 5. 统计与预注册判定规则
 
 ### 5.1 消融（拆机制，预期大跌）
@@ -295,7 +329,7 @@ python3 evaluation/faults/context_batch.py --list-defects   # 五类缺陷目录
 
 - 区块集（顶栏含 schema 分辨率徽标与数据新鲜度、护栏条、Core 4 四卡、自主级别 A0–A4 五卡、产品层雷达占位、臂对照表 + `<details>` 抽屉、诊断折叠区）。臂对照表行 = 格，列 = 臂 + 配对 CI（复用 §5.1 的配对 bootstrap 口径，种子 42）。
 - 口径纪律：缺口显「—」不显 0（null / 缺字段一律「—」，禁止 0 伪装）；数值 tabular-nums；对 v2.1 与 v3 schema 均可渲染（schema 版本从 `metrics.json` 的 `schema_version` 字段读取，缺省 v2.1）；单文件 < 2MB（runs 过大时抽屉自动降级为每格摘要，仍超限则拒绝产出）。
-- v3 区块（纵向趋势、发布门面板、基准健康）不在当前范围；护栏与自主级别在 v3 字段接通前显「—」占位。
+- 发布门面板属 v3 区块，已随 §4.7 交付（`report_html.py` 读最新门报告渲染发布门区块，缺口显「—」）；纵向趋势与基准健康仍不在当前范围；护栏与自主级别在 v3 字段接通前显「—」占位。
 
 ## 6. 分期
 

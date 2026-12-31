@@ -13,8 +13,8 @@ SPEC: add-eval-observability-report（评测集程序 §13.2 清单交付单元�
   --out <report.html>        纯 HTML+CSS 单文件（零 JS、零动画；交互只用
                              ``<details>``，D1 纯静态）
 
-区块集（设计稿 §12.3 v0 集；v2/v3 区块——纵向趋势、发布门面板、基准健康——
-不在本 SPEC 范围）：
+区块集（设计稿 §12.3 v0 集；v3 发布门面板随 add-canary-release-gate 交付，
+§13.4.6 观测面增量口径）：
   顶栏     项目 / 批次 / 臂徽标 / schema 分辨率徽标 / 数据新鲜度
   护栏条   伪修复率 / 误修率（v3 ``guardrails``；v2.1 缺段 → 「—」）+
            尺不匹配格数 / 停靠格数（v2.1 period_level 在场即显）
@@ -22,6 +22,8 @@ SPEC: add-eval-observability-report（评测集程序 §13.2 清单交付单元�
   自主五卡 A0–A4 自主级别五卡（v3 ``outcome_layer.*.autonomy_level`` 接通前
            全部显「—」占位）
   雷达占位 产品层雷达占位区块（v3 ``product_layer`` 恒 null，接通前纯占位）
+  发布门   v3 发布门面板（读 ``--gate-report`` 或 reports 根下
+           ``gate/*/gate_report.json`` 最新一份；无门报告/字段缺口显「—」）
   臂对照表 行 = 格（spec），列 = 臂 + 配对 CI；单元格 = 首跑 verdict /
            rounds / token
   抽屉     ``<details>`` 内嵌 runs JSON（按 arm 分片；超 ``--max-embed-bytes``
@@ -392,6 +394,109 @@ def render_radar_placeholder() -> str:
             '（product_layer 接通前恒 null）——雷达视图待数据接通后呈现。</div></section>')
 
 
+# ── v3 发布门面板（SPEC add-canary-release-gate 任务 2.3） ──────────────────
+
+GATE_ANCHORS = ("gate.judgment", "gate.candidate", "gate.batch", "gate.generated_at",
+                "gate.canary.active_n", "gate.canary.regressed", "gate.canary.retention",
+                "gate.replay", "gate.l0", "gate.reasons", "gate.mde")
+
+
+def load_gate_report(explicit: str | None, metrics_path: Path) -> dict | None:
+    """门报告装载：--gate-report 显式路径优先；缺省自动发现
+    ``<reports 根>/gate/*/gate_report.json`` 最新一份（generated_at 排序，
+    目录名兜底平局）。缺失/损坏 → None（面板缺口显「—」，不判错）。"""
+    paths = [Path(explicit)] if explicit else \
+        sorted((metrics_path.parent.parent / "gate").glob("*/gate_report.json"))
+    best = None
+    for p in paths:
+        try:
+            d = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+            print(f"警告: 门报告读取失败 {p}: {e}", file=sys.stderr)
+            continue
+        if isinstance(d, dict) and d.get("kind") == "release_gate":
+            key = (str(d.get("generated_at") or ""), p.parent.name)
+            if best is None or key > best[0]:
+                best = (key, d)
+    return best[1] if best else None
+
+
+def render_release_gate(gate: dict | None) -> str:
+    """发布门面板（v3 区块）：读最新门报告渲染；无报告或字段缺口一律
+    「—」（§5.4 口径纪律，禁 0 伪装）。"""
+    if gate is None:
+        cells = "".join(f'<td data-field="{a}">{EM_DASH}</td>' for a in GATE_ANCHORS)
+        note = ('<div class="note" data-field="gate.absent">尚无门报告'
+                '（release_gate.py 产出后自动呈现）。</div>')
+        body = (f'<table class="grid" id="gate-table"><tbody><tr>{cells}</tr></tbody></table>'
+                f'{note}')
+        return (f'<section class="panel" id="release-gate"><h2>发布门 Release Gate</h2>'
+                f'{body}</section>')
+
+    def g(*path):
+        return dig(gate, *path)
+
+    judgment = str(gate.get("gate") or "").strip()
+    cls = "v-pass" if judgment == "pass" else ("v-fail" if judgment == "fail" else "")
+    judgment_html = (f'<span class="{cls}" data-field="gate.judgment">'
+                     f'{esc(judgment or EM_DASH)}</span>')
+
+    def part(*frag):
+        return " · ".join(x for x in frag if x) or EM_DASH
+
+    active_n, covered_n = g("canary", "active_n"), g("canary", "covered_n")
+    active_txt = (f"{active_n} / {covered_n}"
+                  if isinstance(active_n, int) and isinstance(covered_n, int) else EM_DASH)
+    reg_n, reg_allowed = g("canary", "regressed_n"), g("canary", "allowed_regressions")
+    regressed_txt = (f"{reg_n}（容许 {reg_allowed}）"
+                     if isinstance(reg_n, int) and reg_allowed is not None else EM_DASH)
+    mean = g("canary", "retention", "mean")
+    mean_txt = (f"{fmt(mean)}（限 {fmt(g('canary', 'retention', 'drop_limit'))}）"
+                if isinstance(mean, (int, float)) else EM_DASH)
+    rep_month = g("replay", "month")
+    rep_n, rep_allowed = g("replay", "regressed_n"), g("replay", "allowed_regressions")
+    replay_txt = (part(str(rep_month), f"回归 {rep_n} / 容许 {rep_allowed}")
+                  if rep_month or isinstance(rep_n, int) else EM_DASH)
+    l0_n, l0_reg = g("l0", "valid_n"), g("l0", "regressed_n")
+    l0_allowed = g("l0", "allowed_regressions")
+    l0_txt = (part(f"n={l0_n}", f"回归 {l0_reg} / 容许 {l0_allowed}")
+              if isinstance(l0_n, int) else EM_DASH)
+    reasons = gate.get("reasons")
+    reasons_txt = "、".join(str(x) for x in reasons) if reasons else EM_DASH
+    mde_verdict, mde_ret = g("mde", "verdict"), g("mde", "retention")
+    mde_txt = part(f"保持率 {fmt(mde_ret)}", str(mde_verdict)) if \
+        (mde_ret is not None or mde_verdict) else EM_DASH
+
+    cells = "".join([
+        f'<td data-field="gate.judgment-cell">{judgment_html}</td>',
+        f'<td data-field="gate.candidate">{esc(fmt(gate.get("candidate")))}</td>',
+        f'<td data-field="gate.batch">{esc(fmt(gate.get("batch")))}</td>',
+        f'<td data-field="gate.generated_at">{esc(fmt(gate.get("generated_at")))}</td>',
+        f'<td class="num" data-field="gate.canary.active_n">{esc(active_txt)}</td>',
+        f'<td class="num" data-field="gate.canary.regressed">{esc(regressed_txt)}</td>',
+        f'<td class="num" data-field="gate.canary.retention">{esc(mean_txt)}</td>',
+        f'<td data-field="gate.replay">{esc(replay_txt)}</td>',
+        f'<td data-field="gate.l0">{esc(l0_txt)}</td>',
+        f'<td data-field="gate.reasons">{esc(reasons_txt)}</td>',
+        f'<td data-field="gate.mde">{esc(mde_txt)}</td>',
+    ])
+    regressed_list = g("canary", "regressed")
+    note = ""
+    if isinstance(regressed_list, list) and regressed_list:
+        shown = "、".join(f"`{c}`" for c in regressed_list[:12])
+        note = (f'<div class="note" data-field="gate.canary.regressed-list">'
+                f'回归格（{len(regressed_list)}）：{esc(shown)}</div>')
+    head = "".join(f"<th>{t}</th>" for t in ("判定", "候选", "门批次", "门报告生成",
+                                             "金丝雀 活跃/覆盖", "金丝雀回归（容许）",
+                                             "保持率均值（2σ 限）", "replay（月/回归）",
+                                             "L0（n/回归）", "fail 原因",
+                                             "MDE 可检出效应"))
+    body = (f'<table class="grid" id="gate-table"><thead><tr>{head}</tr></thead>'
+            f'<tbody><tr>{cells}</tr></tbody></table>{note}')
+    return (f'<section class="panel" id="release-gate"><h2>发布门 Release Gate</h2>'
+            f'{body}</section>')
+
+
 def render_arm_table(metrics: dict, records: list, arms: list, b_iters: int) -> str:
     """臂对照表：表体行 = 格（spec）；列头 = 臂 + 配对 CI。"""
     best = latest_first_run(records)
@@ -515,7 +620,8 @@ def freshness_text(metrics_path: Path, records: list) -> str:
         return EM_DASH
 
 
-def render_page(metrics: dict, records: list, args, drawer_mode_note: str = "") -> str:
+def render_page(metrics: dict, records: list, args, drawer_mode_note: str = "",
+                gate: dict | None = None) -> str:
     schema = str(metrics.get("schema_version") or "v2.1")   # D3：缺省 v2.1
     spec_level = dig(metrics, "spec_level")
     arms = sorted(spec_level.keys()) if isinstance(spec_level, dict) and spec_level else \
@@ -537,6 +643,7 @@ def render_page(metrics: dict, records: list, args, drawer_mode_note: str = "") 
 {render_core4(metrics, records, arms)}
 {render_autonomy(metrics, arms)}
 {render_radar_placeholder()}
+{render_release_gate(gate)}
 {render_arm_table(metrics, records, arms, args.b_iters)}
 {drawers}
 {render_diagnostics(metrics, records, schema)}
@@ -556,6 +663,9 @@ def main(argv=None) -> int:
     ap.add_argument("--max-embed-bytes", type=int, default=800_000,
                     help="单臂抽屉 JSON 内嵌上限字节（超限降级为每格摘要）")
     ap.add_argument("--b-iters", type=int, default=10_000, help="配对 bootstrap 重采样次数")
+    ap.add_argument("--gate-report",
+                    help="发布门报告 JSON（缺省自动发现 reports 根下 gate/*/ 最新一份；"
+                         "无门报告 → 面板缺口显「—」）")
     args = ap.parse_args(argv)
     args.metrics_path = Path(args.metrics)
 
@@ -567,13 +677,15 @@ def main(argv=None) -> int:
         print(f"错误: metrics.json 不可用: {e}", file=sys.stderr)
         return 2
     records = load_records(Path(args.runs) if args.runs else None)
+    gate = load_gate_report(args.gate_report, args.metrics_path)
 
     note = ""
-    page = render_page(metrics, records, args)
+    page = render_page(metrics, records, args, gate=gate)
     # 文件大小护栏：> 2MB 先降抽屉为摘要，再超限去内嵌 JSON，仍超限判错退出
     if len(page.encode("utf-8")) > MAX_REPORT_BYTES:
         args.max_embed_bytes = 0
-        page = render_page(metrics, records, args, note="（超 2MB：抽屉已降级为摘要）")
+        page = render_page(metrics, records, args, note="（超 2MB：抽屉已降级为摘要）",
+                           gate=gate)
         if len(page.encode("utf-8")) > MAX_REPORT_BYTES:
             print("错误: 降级摘要后报告仍 > 2MB，拒绝产出（放宽 --max-embed-bytes 或分批）",
                   file=sys.stderr)
