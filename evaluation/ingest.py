@@ -342,6 +342,85 @@ def write_last_run(path: Path, summary: dict) -> None:
     tmp.replace(path)
 
 
+def load_audit_index(audit_path: Path) -> dict | None:
+    """读 benchmark_audit 审计报告 → {候选键: 审计条目} 索引。
+
+    容错解析（design D2 松耦合：报告 schema 以 add-benchmark-audit-cadence
+    实际交付为准，此处按宽松键面探测）：顶层 dict 的 ``results`` / ``tasks``
+    / ``cards`` / ``entries`` 任一列表字段（或顶层即列表）逐条读取；每条以
+    ``task_id`` / ``spec`` / ``id`` / ``name`` 在场键登记索引。文件缺失或
+    不可解析返回 None（调用方计 audit_unavailable 降级跳过）。
+    """
+    if not audit_path.is_file():
+        return None
+    try:
+        data = json.loads(audit_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"警告: 审计报告不可解析，退役阶段跳过: {audit_path} ({exc})",
+              file=sys.stderr)
+        return None
+    entries: list = []
+    if isinstance(data, list):
+        entries = data
+    elif isinstance(data, dict):
+        for key in ("results", "tasks", "cards", "entries"):
+            if isinstance(data.get(key), list):
+                entries = data[key]
+                break
+    index: dict = {}
+    for e in entries:
+        if not isinstance(e, dict):
+            continue
+        for k in ("task_id", "spec", "id", "name"):
+            v = e.get(k)
+            if isinstance(v, str) and v:
+                index[v] = e
+    return index
+
+
+def apply_retirement(candidates: list[dict], retire_cfg: dict, repo_root: Path,
+                     skipped: dict[str, int]) -> tuple[dict, dict[str, int], list[dict]]:
+    """依据审计报告对候选打 retired 标记（design D5）→ (retire_stage, skipped, 候选)。
+
+    报告缺失/不可解析 → 退役阶段跳过，计 ``skipped_by_reason.audit_unavailable``，
+    不报错（design D2）。命中条目 action 在配置 actions 集 → ``retired: true``
+    并附审计报告引用；退休条目保留在清单中不删除。候选与报告都已存在时的
+    命中是幂等的（重复 --retire 重写同一结论）。
+    """
+    audit_rel = retire_cfg.get("audit_report", "")
+    audit_path = (repo_root / audit_rel) if audit_rel else None
+    actions = {str(a).strip().lower() for a in retire_cfg.get("actions", [])}
+    retire_stage = {"ran": False, "audit_report": audit_rel or None, "marked": 0}
+    if audit_path is None:
+        return retire_stage, skipped, candidates
+    index = load_audit_index(audit_path)
+    if index is None:
+        skipped["audit_unavailable"] = skipped.get("audit_unavailable", 0) + 1
+        return retire_stage, skipped, candidates
+    retire_stage["ran"] = True
+    for c in candidates:
+        if c.get("retired"):
+            continue  # 既有退役结论保留（粘滞，人工审阅定夺）
+        entry = None
+        for key in (c.get("id"), c.get("spec"), c.get("task_id")):
+            if key and index.get(key):
+                entry = index[key]
+                break
+        if entry is None:
+            continue
+        action = str(entry.get("action") or entry.get("verdict") or "").strip().lower()
+        if action in actions:
+            c["retired"] = True
+            c["retire_ref"] = {
+                "report": audit_rel,
+                "entry": entry.get("task_id") or entry.get("spec")
+                or entry.get("id") or entry.get("name"),
+                "action": action,
+            }
+            retire_stage["marked"] += 1
+    return retire_stage, skipped, candidates
+
+
 def load_candidates(path: Path) -> list[dict]:
     """读现有全量清单（缺失/损坏容错：空清单 + stderr 警告）。"""
     if not path.is_file():
@@ -433,8 +512,8 @@ def main(argv=None) -> int:
     if args.validate:
         return validate_mode(args)
 
-    if not args.source:
-        print("错误: 需要 --source（或 --validate）", file=sys.stderr)
+    if not args.source and not args.retire:
+        print("错误: 需要 --source（或 --retire / --validate）", file=sys.stderr)
         return 2
 
     config, fingerprint = load_config(Path(args.config))
@@ -451,7 +530,17 @@ def main(argv=None) -> int:
     fresh: list[dict] = []
     scanned = 0
 
-    if args.source == "archive":
+    if args.source == "l2a":
+        manifest = Path(args.manifest) if args.manifest else (
+            REPO_ROOT / config["sources"]["l2a"]["manifest"])
+        if not manifest.is_file():
+            error = f"l2a manifest 缺失: {manifest}"
+            skipped["manifest_missing"] = skipped.get("manifest_missing", 0) + 1
+            print(f"错误: {error}", file=sys.stderr)
+        else:
+            fresh, scanned, skipped_l2a = scan_l2a_source(manifest)
+            skipped.update(skipped_l2a)
+    elif args.source == "archive":
         if not args.fenixd_root:
             error = "--source archive 需要 --fenixd-root"
             print(f"错误: {error}", file=sys.stderr)
@@ -465,15 +554,8 @@ def main(argv=None) -> int:
                 fresh, scanned, skipped = scan_archive_source(
                     root, config["sources"]["archive"]["archive_dir"])
     else:
-        manifest = Path(args.manifest) if args.manifest else (
-            REPO_ROOT / config["sources"]["l2a"]["manifest"])
-        if not manifest.is_file():
-            error = f"l2a manifest 缺失: {manifest}"
-            skipped["manifest_missing"] = skipped.get("manifest_missing", 0) + 1
-            print(f"错误: {error}", file=sys.stderr)
-        else:
-            fresh, scanned, skipped_l2a = scan_l2a_source(manifest)
-            skipped.update(skipped_l2a)
+        # 仅 --retire（无 --source）：不扫描新源，只对既有清单重跑退役阶段
+        pass
 
     refresh_due = compute_refresh_due(prev_report, cadence)
 
@@ -503,6 +585,10 @@ def main(argv=None) -> int:
     write_candidates(out_path, merged, refresh_due=refresh_due)
 
     retire_stage = {"ran": False, "audit_report": None, "marked": 0}
+    if args.retire:
+        retire_stage, skipped, merged = apply_retirement(
+            merged, config["retire"], REPO_ROOT, skipped)
+        write_candidates(out_path, merged, refresh_due=refresh_due)
 
     summary = {
         "schema": LAST_RUN_SCHEMA,
@@ -510,14 +596,14 @@ def main(argv=None) -> int:
         "error": None,
         "started_at": started_at,
         "finished_at": utc_now_iso(),
-        "sources": [{
+        "sources": ([{
             "source": args.source,
             "fenixd_root": fenixd_root,
             "scanned": scanned,
             "candidates": len(fresh),
             "skipped": sum(v for k, v in skipped.items()
                            if k != "audit_unavailable"),
-        }],
+        }] if args.source else []),
         "skipped_by_reason": skipped,
         "fenixd_root": fenixd_root,
         "config_fingerprint": fingerprint,
@@ -533,7 +619,7 @@ def main(argv=None) -> int:
         "source": args.source,
         "scanned": scanned,
         "candidates": len(fresh),
-        "skipped": summary["sources"][0]["skipped"],
+        "skipped": (summary["sources"][0]["skipped"] if summary["sources"] else 0),
         "skipped_by_reason": skipped,
         "refresh_due": refresh_due,
         "retired_marked": retire_stage["marked"],
