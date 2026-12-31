@@ -14,7 +14,7 @@
 ## Capabilities
 
 ### New Capabilities
-- `ax-audit: AX 交接质量量表审计
+- `ax-audit`：AX 交接质量量表审计
 
 ### Modified Capabilities
 
