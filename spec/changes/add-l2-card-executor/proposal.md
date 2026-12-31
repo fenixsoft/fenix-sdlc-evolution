@@ -8,7 +8,7 @@ L2 需求卡（SPEC 08）产出了卡与验证器，但评测集缺少「让 fen
 
 - 新增 `evaluation/l2_card_exec.py`：对一张卡——建临时项目（空仓库）→ 由 `spec.md` 生成 proposal / design / specs / tasks（经 `fenix_spec.py new` + 模板填充）→ 注册并以钉扎外科医生 daemon 跑到 done / blocked（预算与超时对齐 run_replay）→ `l2b_validate.py` 对产出跑隐藏测试与 NFR → 写运行记录 `<card>.fenix.<ts>.json`。
 - `bare_agent` 臂对同一张卡经 `run_bare.py` 执行，记录同 schema。
-- `run_batch.py --layer l2b` 接入；2 卡 × 2 臂冒烟报告。
+- `run_batch.py` 新增 `--layer l2b` 参数接入（与现有 `--plan` 参数互斥：带 `--layer l2b` 时按 `data/l2b/l2b_manifest.json` 生成分派 cells，不再要求 `--plan`）；2 卡 × 2 臂冒烟报告。
 
 ## Capabilities
 

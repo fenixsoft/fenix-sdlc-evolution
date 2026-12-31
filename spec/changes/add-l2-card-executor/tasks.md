@@ -13,6 +13,8 @@
   kind: new
 - path: tests/fixtures/l2b_card_mini/card.yaml
   kind: new
+- path: tests/fixtures/l2b_card_mini_b/card.yaml
+  kind: new
 - path: docs/help/guides/ablation-protocol.md
   kind: modify
 ```
@@ -28,10 +30,10 @@
 
 ## 3. fixture 与冒烟
 
-- [ ] 3.1 构造 `tests/fixtures/l2b_card_mini/`（含 card.yaml / spec.md / hidden_tests.py / nfr_tests.py / reference.tar）
+- [ ] 3.1 构造两张 fixture 卡 `tests/fixtures/l2b_card_mini/` 与 `tests/fixtures/l2b_card_mini_b/`（各含 card.yaml / spec.md / hidden_tests.py / nfr_tests.py / reference.tar；结构参照 `l2b_validate.py --self-check` 内置迷你卡）
 - [ ] 3.2 对 2 张 fixture 卡跑 2 臂冒烟，写 `evaluation/reports/l2b_exec_smoke/l2b_exec_smoke_report.md`
 
 ## 4. 测试与文档
 
 - [ ] 4.1 `tests/test_l2_card_exec.py`：记录 schema / 两臂键集合一致 / 判定来源为 l2b_validate
-- [ ] 4.2 协议 §4 L2 执行器小节
+- [ ] 4.2 协议 §4 L2 执行器小节（`docs/help/guides/ablation-protocol.md`，经 `/fenix-docs` 写作入口修订）
