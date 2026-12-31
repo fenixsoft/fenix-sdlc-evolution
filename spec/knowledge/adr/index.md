@@ -15,3 +15,5 @@
 | [ADR-011](ADR-011-canary-set-content-firewall.md) | accepted | 金丝雀集形态防火墙：set.json 入库只存 ID 与哈希及轮换元数据，任务内容留在池 manifest 不进金丝雀面 |
 | [ADR-012](ADR-012-release-gate-report-location.md) | accepted | 发布门报告落 evaluation/reports/gate/<批次>/ 不入共享 runs/；schema 固定 12 必填键，观测面目录发现取最新门批次 |
 | [ADR-013](ADR-013-mlflow-local-tracking-store.md) | accepted | 评测运行库选 MLflow 本地 sqlite 存储：幂等以 record run_id 作 tag 承载（服务端 run_id 不可指定）、默认 URI 锚仓库根、写入 fail-open 且进程内串行化 |
+| [ADR-014](ADR-014-l2-exec-chain-no-llm-pollution.md) | accepted | L2 卡执行链路防 LLM 污染：准备端四件套由卡确定性生成、判定端只用隐藏/NFR 测试不读 fenix 自述 |
+| [ADR-015](ADR-015-bare-dispatch-core-reuse-boundary.md) | accepted | 裸 agent 分发核心函数级复用：cmd_bare 入口只服务患者重放语义，非患者任务层接 bare 臂走函数级 import，记录 schema 与 fenix 臂一致 |
