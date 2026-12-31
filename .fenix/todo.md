@@ -424,12 +424,14 @@
 
 ### 浪费
 - **敏感度批次 5 条 run 连败，实现预算只剩 1 次**
+  - 自进化：问题成立 / 建议部分合理 / — 不需要
   - 影响：评测集灵敏度与特异性批次 SPEC（run-meta-eval-sensitivity-batch）窗口内 5 条实现 run 全部失败：批次墙钟窗 3 小时 35 分（run_metrics 的 duration_seconds=12907.9s，为 implementer 组中位 1560.1s 的 8.3 倍）连烧 3 次；SPEC 至今停在 implementing、11 个任务全部未勾，impl_run_budget（每 SPEC 允许的实现 run 轮数，本项目配置 4 次）已记用 3 次，只剩最后 1 次重试额度，距预算耗尽一步之遥；全臂 134 格中仅 5 格拿到真实执行数据。
   - 证据：失败样本 run-meta-…-1798719337-a1/a2 与 1798726336-a1 同报「Max turns (600) reached — turn extension budget exhausted (2/2) | remaining_tasks=11」（600 轮上限、两轮扩轮耗尽、剩 11 任务）；1798726336-a2/a3 报「Exit code: -9」（SIGKILL，进程被强杀信号）且三连 run 的 duration_seconds 同为 12907.943s（同一墙钟窗孪生终止）；STATE.md 记 _impl_run_budget_used=3、error=实现者申报未完成（status=partial）：4.1、_cost_usd=$2.35、_tokens_in=123 万；窗口末第 4 轮尝试 run-meta-…-1798739245-a1 在跑（runs 统计「在跑/无终态： 1」）。
   - 调查评估：在执行 run-meta-eval-sensitivity-batch SPEC 任务 4.1（运行 $300–400 预算的全臂批次）时暴露。已核实：两个失败批次分支（fenix/run-meta-eval-sensitivity-batch-1798719337 与 -1798726336）各有 8–10 个实质提交（臂 patch/预注册/运行器/测试/报告），失败前并非空转，且批次账本快照使第 4 轮能收编遗产分支续做（salvage 提交 5d771c9）；SPEC 级 _impl_diagnosis 自述根因为「bigmodel API 限流饥饿（并发 ≥3 路触发 provider 4xx 冷却 → daemon 重派循环夭折）」叠加单 run 时间预算约束。a2/a3 的 SIGKILL 来源证据不足，只能写形态层：三连 run 同墙钟窗终止、kill 发起方（编排收尾清理 / OOM / 人工）未记录、多假说并存，不据其下单一根因结论。与存量工作关系：账本快照与断点续做是本 run 内已生效的自救机制，但「单 run 轮预算 vs 批次格数」的匹配没有任何派单前约束。结论：主要损失是小时级墙钟与 3/4 实现预算的消耗，批次拆分粒度需要预检机制。
   - 建议：立项「批次型任务派单预检」：SPEC 任务含 ≥100 格批量运行时，实现 run 派单前按轮上限与格数估算所需轮数，超限自动拆分为多 run 或强制实现者先落账本断点再分批；同时给 run_metrics 增记 kill 发起方（SIGKILL 来源进程），使 Exit code -9 可归因。
 
 - **28 件丢弃/空 run 缺逐件原因分布，无法审计**
+  - 自进化：问题部分成立 / 建议合理 / — 不需要
   - 影响：窗口内 158 个 run 中 28 件（17.7%）落入「丢弃/空」终态（run 结果为空或不可用而弃置的终态分类），数量是失败 run（9 件）的 3 倍，但日志与聚合层面找不齐它们的逐件丢弃原因——可回收样本仅 4 条，17.7% 的浪费规模只能看到冰山一角，无法评估是否需要治理。
   - 证据：数据摘要 runs 统计记「丢弃/空： 28」；fenix-harness.log 窗口内「并行出题未产出可用场景 'add-eval-observability-report'（status=discarded）— 按既有串行出题路径执行」共 4 条，集中于 2026-12-31T08:47–08:57Z，与验证阻塞窗（07:48–08:49Z，见失误条第 1 条）同窗；该日志（覆盖自 2026-12-04）此关键词全史亦仅 15 条。
   - 调查评估：在处置 add-eval-observability-report 的出题（为验证生成场景条目的步骤）时暴露。已核实：4 条 status=discarded 记录的时间窗与 prepare 门阻塞窗重合，提示至少这批丢弃是「应用不可达 → 并行出题产物不可用 → 弃置并回退串行重出」的下游重复劳动；其余 24 件的终态与原因在可达证据（harness 日志、数据摘要聚合行）中无逐件记录，未核实，不做占比推断。根因评估：丢弃本身有设计好的串行回退（非纯空转），真正的缺口是可观测性——run 终态聚合只有计数、没有丢弃原因分布，使占比 17.7% 的终态类无法审计。与存量关系：消融评测域已有 runs 归档与跨批索引（evaluation/reports 链），但 daemon run 层丢弃件不落归因字段，两者不重复。结论：先补观测面，再谈治理立项。
@@ -437,18 +439,21 @@
 
 ### 失误
 - **验证契约语法门扫入沙箱悬空软链，5 spec 阻塞 61 分钟**
+  - 自进化：问题成立 / 建议部分合理 / — 不需要
   - 影响：验证契约 prepare 门（spec 进入验证前先跑的机械准备检查，定义在 .fenix/verify.yaml）把 evaluation/ 全树按文件名扫入 ast.parse 语法检查，撞上患者沙箱（消融评测的患者隔离环境，运行时产物不入库）内指向已清空 _surgeon/baseline/ 轨道的 60 条悬空 .py 软链，read_text 抛 FileNotFoundError 使该门对任何 spec 必然失败：5 个 spec 的验证被阻塞 61 分钟（07:48–08:49Z），期间 35 轮 fail-fast（本轮场景执行数=0 的快速失败）与 4 条出题丢弃，直到当日 16:52 CST 契约修复才解封；所幸 5 个 spec 晚间全部走到 pushed，无交付损失。
   - 证据：报错原文「FileNotFoundError: 'evaluation/sandboxes/add-code-review-agent-and-quality-tab/.fenix/__init__.py'」；本回合复核该软链现物仍悬空（目标 _surgeon/baseline/…20261214T150123Z 不存在）；harness 日志按 spec 计数各 7 轮失败（add-metrics-v3-outcome-product-layers、add-eval-observability-report、author-l2-greenfield-requirement-cards、add-fault-injection-gym、add-l2-featurebench-derivation）；修复提交 be18c6b（12-31 16:52 CST「admin: 修正验证契约 prepare 扫描范围——排除患者沙箱与符号链接」，verify.yaml +11/-4），现行 verify.yaml 已含 skip sandboxes 与 is_symlink 守卫；Administrator 处置记录（admin_alerts.json 1490 行附近）留有悬空链 120 条（.py 60 条）的 find -xtype l 计数。
   - 调查评估：在处置 add-metrics-v3-outcome-product-layers 验证 blocked（tester_run 未发生）时暴露。已核实单一根因：prepare 门起草于 2026-12-04（当时 evaluation/ 下只有交付脚本），2026-12-14 起沙箱布局进入 evaluation/sandboxes/（.gitignore 明示运行时产物不入库），悬空软链成为「只要残渣存在就必失败」的永久源——属契约扫描范围与运行时产物布局的结构性漂移，非一次性手误；排除 sandboxes 后 27 个交付 .py 全部语法健康（处置记录实证）。与存量关系：当次已由 be18c6b 根治（排除 sandboxes/ + is_symlink 免疫），患者只读纪律下悬空链不清理属预期，与知识域 patient-sandbox.md「运行时生成不入库」口径一致；另两笔同根因 Administrator 召唤按「有效契约不碰」纪律只修一次、其余转验证确认，处置面无重复劳动。结论：失误当日已闭环，残余价值是把教训固化成契约编写规范。
   - 建议：契约无需再修；把「交付物门禁必须声明扫描范围并免疫符号链接/gitignore 产物」沉淀为验证契约编写规范（经 /fenix-docs 或知识域补页），并在今后新增 prepare 类契约时默认套用该模板。
 
 - **admin 处置用非法 choice_id 收尾，执行未生效且记录相悖**
+  - 自进化：问题成立 / 建议合理 / ✓ 值得立项 · 处理：待处理 · 删除：否
   - 影响：Administrator run（管理员处置 agent）对 add-evaluation-integration-runner 交付物争议的裁决整体正确，但最后一步交框架执行的处置选项 choice_id='manual_fixed_reverify' 不在该信号（manual-intervention，人工介入类信号）的合法选项集内，执行被拒并留 ERROR——而处置记录的「最终结果」段却声明已走 reset_verification（BLOCKED→TESTING 重验直通道）完成，记录与执行事实相悖，需人工对照日志才能发现；spec 实际当日闭环（22:23 笔误修正、22:24 合并、22:42 verification-report 入库），直接损失为 1 次处置循环失效加一条误导性留痕。
   - 证据：admin_alerts.json 2443–2472 行记 action_taken=manual_fixed_reverify 与 error「非法 choice_id 'manual_fixed_reverify'（不在信号 'manual-intervention' 的选项集内）」及「choice 执行未生效」；相悖证据为同记录 summary 自述「choice 交框架后经 reset_verification 走 BLOCKED→TESTING 重验直通道」；git 侧 9acaf4b（22:23 admin 声明笔误修正）、55772a6（22:24 合并）、938f664（22:42 verification-report 入库）证明 spec 当日闭环。
   - 调查评估：在处置 add-evaluation-integration-runner 的 deliverable-dispute（实现 run 对交付物守卫缺件提出的异议）时暴露。已核实：choice 执行失败为框架执行器留痕实证；spec 最终解锁经由哪条路径（框架按预检自动复位，还是重试了合法 choice）在可达证据中未核实，故不写单一归因。执行层失误可确定的部分是 Administrator 在未对齐合法选项集的情况下自拟了语义化 choice_id；选项集究竟是未随派单上下文透出还是透出未被消费，二者未核实，建议需同时覆盖两侧。与存量关系：框架侧已有执行期校验（拒绝非法 choice 并留痕），缺口在写入期无预校验，且处置记录「最终结果」段不做与执行回执的一致性核对。结论：低成本但值得防复发的人机接口缺陷。
   - 建议：Administrator 派单上下文内嵌该信号的合法 choices 列表（id + label + desc），写入侧对 choice_id 做选项集预校验；处置记录落盘前用执行回执回填「最终结果」，回执失败时如实改写为「未生效 + 待重试」而非宣称完成。
 
 - **harness 项目 14 角色模型链备用候选未注册空挂**
+  - 自进化：问题成立 / 建议部分合理 / — 不需要
   - 影响：fenix-harness 项目（daemon 托管的 harness 自研项目，区别于本项目 fenix-sdlc-evolution）全部 14 个角色的模型链第二候选写成 strata-qwen4，而该名不在已注册 provider（bigmodel.cn、deepseek）之列——在 429 限流高发日，这条备用降级车道实为死条目，主候选冷却时角色链无有效退路；框架已按指纹逐角色发升级告警并给出修复指引，但窗口内 14 条告警全部仍是 handled=false（未处理），修复未确认落地。
   - 证据：/root/fenixd/.fenix/admin_alerts.json 2636–2685 行记 14 条「模型链配置错误」告警（administrator/arbiter/code-fix 等 14 角色，原始链条目 ['bigmodel.cn', 'strata-qwen4']，created 2026-12-31T14:35Z，handled=false）；本项目 .fenix/config.yaml 与 /root/fenixd/.fenix/config.yaml 均无 strata 引用；同窗本项目 spec-review 车道报「链上全部 1 个候选处于冷却/不可用（未启动进程）」（07:47Z 合并召唤信号 evidence）。
   - 调查评估：在排查当日日志 ERROR 聚合（数据摘要第 4 节 14 条 provider 未注册样本）时暴露。已核实：告警为框架配置体检自动产出，指纹、原始链条目与修复指引（编辑该项目 .fenix/config.yaml 的 agents.models.<角色>.provider 或经 Dashboard 修正）俱全；/root/fenix-harness/.fenix/config.yaml 现检索 strata 0 命中，与告警仍 open 相矛盾——配置可能在其他加载层或告警未复位，未核实，结论只写到「告警在案、修复未确认落地」的形态层。与存量工作关系：框架的未注册 provider 检测、指纹去重与热加载复位提示已覆盖发现面，缺口是修复闭环——告警发出后没有跟踪到落地的机制。结论：配置失误叠加闭环缺口，修复本身是分钟级动作。
@@ -456,18 +461,21 @@
 
 ### 可改进
 - **provider 限流饥饿无系统性对策，全天仅一次候选切换**
+  - 自进化：问题成立 / 建议部分合理 / — 不需要
   - 影响：主 provider bigmodel.cn 的 429 限流贯穿全天：62 个 run 合计约 4 小时 9 分（14967.2 秒）的 API 停滞等待，implementer、planner-judge、planner-plan 三车道日停滞总量超 30 分钟告警阈值（约 73/44/91 分钟），敏感度批次实现 run 自证「并发 ≥3 路触发 4xx 冷却 → daemon 重派循环夭折」致 134 格批次仅 5 格拿到真实数据；而编排层全天仅执行 1 次 provider switched（车道候选环切换），07:47Z 更出现「链上全部 1 个候选处于冷却、未启动进程」的派发死局——降级机制在最需要的时刻没有形成纵深。
   - 证据：数据摘要车道级日汇总（implementer 4387.3s/18 run、planner-judge 2651.3s/12 run、planner-plan 5467.2s/17 run，合计 62 run 14967.2s，均为车道分量口径）；编排救回痕迹「provider switched=1」（spec-review add-diagnostics-aggregation，07:43Z，原因=429）；07:54Z 合并召唤信号 evidence 含 model-chain-unavailable（模型链全候选不可用的派发归因）与「all 1 candidates in switch/4xx cooldown」；run-meta-eval-sensitivity-batch 的 _impl_diagnosis 原文「bigmodel API 限流饥饿（并发 ≥3 路触发 provider 4xx 冷却→daemon 重派循环夭折）」。
   - 调查评估：在复盘敏感度批次连败与车道停滞日汇总时暴露。已核实：停滞量化出自框架 run_metrics 聚合的车道分量（非整晚总量口径），429 触发的一次成功切换与多处链耗尽并存；fenix-harness 项目第二候选未注册（见失误第 3 条）使部分角色本就只有一条活候选。根因评估：候选切换触发面只认 4xx/429，长停滞（planner-plan 单次最长 539.4s）不触发轮换；impl 车道对 provider 配额无并发节流，批次型任务并发 ≥3 即饥饿。与存量关系：编排候选环与冷却机制已存在（当日 1 次切换即其工作痕迹），缺口在触发面与节流策略，非机制缺失。结论：小时级/日的量级，值得 SPEC 立项。
   - 建议：立项「限流感知派发」：为 impl/planner 车道加 provider 配额预算与并发节流（4xx 冷却期自动降并发至串行）；把候选切换触发面从 4xx 扩展到长停滞（单 run 累计停滞超阈值即轮换候选）；车道停滞日汇总超阈值时对次日批次类 SPEC 自动降并发派单。
 
 - **确定性失败走满廉价重试预算，升级拖延 61 分钟**
+  - 自进化：问题部分成立 / 建议不合理 / — 不需要
   - 影响：验证环境阻塞（应用不可达，验证环境无法进入导致场景执行数为 0 的失败分类）命中 infra-retry 廉价重试车道（不计 env 冻结轮、不呼叫 admin 的直接重派通道）后，对同一确定性根因（悬空软链，见失误第 1 条）连续廉价重派：5 个 spec 各 7 轮、合计 35 轮 fail-fast、场景执行数全为 0，从首现 07:48Z 拖到 08:49Z 才自动呼叫 Administrator，每轮都完整空跑验证前置链。
   - 证据：fenix-harness.log 按 spec 计数 7×5=35 条「应用不可达」ERROR（UTC 07 时 7 条、08 时 30 条）；每条后伴随 WARNING「命中 infra-retry 廉价重试车道：不计 env 冻结轮、不呼叫 admin，直接重派验证」；升级发生于 08:49:42Z（「验证环境阻塞（应用不可达）第 1 轮，自动呼叫 Administrator 处置」）。
   - 调查评估：在处置验证阻塞风暴时暴露。已核实：35 轮失败指纹完全一致（同一 FileNotFoundError 路径），即失败是确定性的、重试成功概率为零，而廉价车道的设计前提（环境瞬态故障）在本案不成立。根因评估：廉价重试车道缺「同指纹连续失败即升级」的短路条件，只能等轮次或时间预算耗尽。与存量关系：升级链本身工作正常（07:54Z 与 08:49Z 各触发一次合并召唤，升级条件为同指纹 ≥2 次且间隔 ≤5 分钟），缺口仅在重试车道不消费该指纹信号提前止损。结论：小改动，当日即有 35 轮空转的实证收益。
   - 建议：给 infra-retry 廉价车道加指纹短路：同一失败指纹连续 ≥3 次重派仍失败即跳过剩余重试预算、直接触发环境阻塞升级，预计可将同类阻塞的升级时延从小时级压到分钟级。
 
 - **终态 run 过程性催办无老化出口，催办噪声累积**
+  - 自进化：问题成立 / 建议部分合理 / — 不需要
   - 影响：告警台账对已终态 run 的过程性观察缺乏自动老化出口：3 条 run_stall_budget_warning（run 过程 API 停滞超预算的观察类告警）指向 2026-12-13~15 的历史 run，run 早已终态、无进行中浪费面，却持续产生超 24 小时的催办噪声，占据当日 Administrator 处置的核查面（该次处置附带核查 5 条超 24h 催办，其中 3 条即此类陈旧 stall 观察）。
   - 证据：Administrator 处置记录（admin_alerts.json 2466 行处置时间线第 8 步）：「3 条 run_stall_budget_warning（run code-review-1797008573/1797094816/1797181445）核实为 2026-12-13~15 历史 run 的过程性停滞观察，run 均已终态、无进行中浪费面」，并自建议「为终态 run 的 stall 观察记录加自动归档」；另 2 条催办为 stray 首现提示，已由 307fabf 等提交收口。
   - 调查评估：在处置 add-evaluation-integration-runner 争议的附带催办核查时暴露。已核实：该观察出自 Administrator 处置留痕（引用具体 run id 与核查结论），属既有证据转述而非新推断；告警台账已有指纹去重与 24h 滚动静默窗，但对「对象 run 已终态」这一老化条件不感知。根因评估：告警生命周期未挂接 run 生命周期，属可观测性卫生缺口。与存量关系：admin 噪声治理此前已有合并召唤与节流成果（07:54Z 信号合并即一例），本条是其自然延伸，未见重复立项。结论：低成本、高确定性的台账改进。
