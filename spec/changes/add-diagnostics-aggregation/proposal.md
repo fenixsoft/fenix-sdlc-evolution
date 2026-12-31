@@ -8,6 +8,7 @@
 
 - 新增 `evaluation/diagnostics.py`：车道→阶段映射的 token 归因；按调用的 system prompt / 工具定义 / 累积上下文 token 拆分（从 run jsonl usage 事件）；门命中率（声明 lint / 完成度门 / 交付物门 / 零变更 / blocked-env）；flaky_rate；`oracle_strength_dist`（断言八分类简化版：弱 / 中 / 强）；批次噪声底线。
 - `aggregate_metrics.py` 的 `diagnostics` 段接入。
+- `run_batch.py` 的 `_archive_artifacts` 增沙箱 run jsonl 转录归档（`<run>.artifacts/runs/`），补诊断层的 per-run usage 事件输入面。
 
 ## Capabilities
 
@@ -21,6 +22,7 @@
 ## Impact
 
 - evaluation/aggregate_metrics.py
+- evaluation/run_batch.py
 - docs/help/reference/metrics-dictionary.md
 - tests/
 
