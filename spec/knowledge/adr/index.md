@@ -12,3 +12,5 @@
 | [ADR-008](ADR-008-external-control-arm-isolation.md) | accepted | 外部对照臂与 fenix 机制隔离：裸臂执行不经 daemon、不写 .fenix/，判定器写入豁免且冻结尺通道与重放统一 |
 | [ADR-009](ADR-009-monthly-replay-alert-contract.md) | accepted | 月度回放告警契约与批次收录通道：alert.json 六键为稳定契约，批次经 report_index 目录发现自动收录，观测面不感知 replay 语义 |
 | [ADR-010](ADR-010-task-ingestion-candidate-boundary.md) | accepted | 评测任务摄入只产 L1 候选、入集走人工审阅；外部 fenixd 检出只读，评测任务内容不落 spec/knowledge/ 与 _inbox/（污染防火墙） |
+| [ADR-011](ADR-011-canary-set-content-firewall.md) | accepted | 金丝雀集形态防火墙：set.json 入库只存 ID 与哈希及轮换元数据，任务内容留在池 manifest 不进金丝雀面 |
+| [ADR-012](ADR-012-release-gate-report-location.md) | accepted | 发布门报告落 evaluation/reports/gate/<批次>/ 不入共享 runs/；schema 固定 12 必填键，观测面目录发现取最新门批次 |
