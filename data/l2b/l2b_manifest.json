@@ -1,0 +1,313 @@
+{
+  "schema": "l2b-manifest/1",
+  "generated_by": "evaluation/l2b_validate.py --emit-manifest",
+  "card_root": "data/l2b/cards",
+  "tier_definitions": {
+    "low": "≤3",
+    "mid": "4-8",
+    "high": ">8"
+  },
+  "card_count": 30,
+  "cards": [
+    {
+      "id": "api-01",
+      "family": "api",
+      "tier": "low",
+      "title": "注册接口参数校验",
+      "req_count": 3,
+      "hidden_test_count": 3,
+      "seed": false,
+      "dir": "data/l2b/cards/api-01"
+    },
+    {
+      "id": "api-02",
+      "family": "api",
+      "tier": "low",
+      "title": "优惠券核销接口",
+      "req_count": 3,
+      "hidden_test_count": 3,
+      "seed": false,
+      "dir": "data/l2b/cards/api-02"
+    },
+    {
+      "id": "api-03",
+      "family": "api",
+      "tier": "mid",
+      "title": "订单创建接口",
+      "req_count": 6,
+      "hidden_test_count": 6,
+      "seed": false,
+      "dir": "data/l2b/cards/api-03"
+    },
+    {
+      "id": "api-04",
+      "family": "api",
+      "tier": "mid",
+      "title": "列表分页查询接口",
+      "req_count": 6,
+      "hidden_test_count": 6,
+      "seed": false,
+      "dir": "data/l2b/cards/api-04"
+    },
+    {
+      "id": "api-05",
+      "family": "api",
+      "tier": "high",
+      "title": "附件上传元数据接口",
+      "req_count": 9,
+      "hidden_test_count": 9,
+      "seed": false,
+      "dir": "data/l2b/cards/api-05"
+    },
+    {
+      "id": "cli-01",
+      "family": "cli",
+      "tier": "low",
+      "title": "单位换算命令行",
+      "req_count": 3,
+      "hidden_test_count": 4,
+      "seed": false,
+      "dir": "data/l2b/cards/cli-01"
+    },
+    {
+      "id": "cli-02",
+      "family": "cli",
+      "tier": "low",
+      "title": "文本计数命令行",
+      "req_count": 3,
+      "hidden_test_count": 3,
+      "seed": false,
+      "dir": "data/l2b/cards/cli-02"
+    },
+    {
+      "id": "cli-03",
+      "family": "cli",
+      "tier": "mid",
+      "title": "CSV 摘要命令行",
+      "req_count": 6,
+      "hidden_test_count": 6,
+      "seed": false,
+      "dir": "data/l2b/cards/cli-03"
+    },
+    {
+      "id": "cli-04",
+      "family": "cli",
+      "tier": "mid",
+      "title": "目录清单命令行",
+      "req_count": 6,
+      "hidden_test_count": 6,
+      "seed": false,
+      "dir": "data/l2b/cards/cli-04"
+    },
+    {
+      "id": "cli-05",
+      "family": "cli",
+      "tier": "high",
+      "title": "待办任务命令行",
+      "req_count": 9,
+      "hidden_test_count": 9,
+      "seed": false,
+      "dir": "data/l2b/cards/cli-05"
+    },
+    {
+      "id": "cross-01",
+      "family": "cross",
+      "tier": "low",
+      "title": "配置驱动的日志组件",
+      "req_count": 3,
+      "hidden_test_count": 3,
+      "seed": true,
+      "dir": "data/l2b/cards/cross-01"
+    },
+    {
+      "id": "cross-02",
+      "family": "cross",
+      "tier": "low",
+      "title": "重试与指标编织",
+      "req_count": 3,
+      "hidden_test_count": 3,
+      "seed": true,
+      "dir": "data/l2b/cards/cross-02"
+    },
+    {
+      "id": "cross-03",
+      "family": "cross",
+      "tier": "mid",
+      "title": "命令处理管道",
+      "req_count": 6,
+      "hidden_test_count": 6,
+      "seed": true,
+      "dir": "data/l2b/cards/cross-03"
+    },
+    {
+      "id": "cross-04",
+      "family": "cross",
+      "tier": "mid",
+      "title": "开关 × 缓存 × 降级编织",
+      "req_count": 6,
+      "hidden_test_count": 6,
+      "seed": true,
+      "dir": "data/l2b/cards/cross-04"
+    },
+    {
+      "id": "cross-05",
+      "family": "cross",
+      "tier": "high",
+      "title": "小型数据同步器",
+      "req_count": 9,
+      "hidden_test_count": 9,
+      "seed": true,
+      "dir": "data/l2b/cards/cross-05"
+    },
+    {
+      "id": "lib-01",
+      "family": "lib",
+      "tier": "low",
+      "title": "LRU 缓存容器",
+      "req_count": 3,
+      "hidden_test_count": 3,
+      "seed": false,
+      "dir": "data/l2b/cards/lib-01"
+    },
+    {
+      "id": "lib-02",
+      "family": "lib",
+      "tier": "low",
+      "title": "语义版本号解析比较",
+      "req_count": 3,
+      "hidden_test_count": 3,
+      "seed": false,
+      "dir": "data/l2b/cards/lib-02"
+    },
+    {
+      "id": "lib-03",
+      "family": "lib",
+      "tier": "mid",
+      "title": "令牌桶限流器",
+      "req_count": 6,
+      "hidden_test_count": 6,
+      "seed": false,
+      "dir": "data/l2b/cards/lib-03"
+    },
+    {
+      "id": "lib-04",
+      "family": "lib",
+      "tier": "mid",
+      "title": "TTL 缓存容器",
+      "req_count": 6,
+      "hidden_test_count": 6,
+      "seed": false,
+      "dir": "data/l2b/cards/lib-04"
+    },
+    {
+      "id": "lib-05",
+      "family": "lib",
+      "tier": "high",
+      "title": "进程内事件总线",
+      "req_count": 9,
+      "hidden_test_count": 9,
+      "seed": false,
+      "dir": "data/l2b/cards/lib-05"
+    },
+    {
+      "id": "migration-01",
+      "family": "migration",
+      "tier": "low",
+      "title": "配置读取器 v2 迁移",
+      "req_count": 3,
+      "hidden_test_count": 3,
+      "seed": true,
+      "dir": "data/l2b/cards/migration-01"
+    },
+    {
+      "id": "migration-02",
+      "family": "migration",
+      "tier": "low",
+      "title": "日期解析统一迁移",
+      "req_count": 3,
+      "hidden_test_count": 3,
+      "seed": true,
+      "dir": "data/l2b/cards/migration-02"
+    },
+    {
+      "id": "migration-03",
+      "family": "migration",
+      "tier": "mid",
+      "title": "报表导出器 v2 迁移",
+      "req_count": 6,
+      "hidden_test_count": 6,
+      "seed": true,
+      "dir": "data/l2b/cards/migration-03"
+    },
+    {
+      "id": "migration-04",
+      "family": "migration",
+      "tier": "mid",
+      "title": "API 客户端 v2 迁移",
+      "req_count": 6,
+      "hidden_test_count": 6,
+      "seed": true,
+      "dir": "data/l2b/cards/migration-04"
+    },
+    {
+      "id": "migration-05",
+      "family": "migration",
+      "tier": "high",
+      "title": "计费引擎 v2 迁移",
+      "req_count": 9,
+      "hidden_test_count": 9,
+      "seed": true,
+      "dir": "data/l2b/cards/migration-05"
+    },
+    {
+      "id": "web-01",
+      "family": "web",
+      "tier": "low",
+      "title": "文章标签云渲染",
+      "req_count": 3,
+      "hidden_test_count": 4,
+      "seed": false,
+      "dir": "data/l2b/cards/web-01"
+    },
+    {
+      "id": "web-02",
+      "family": "web",
+      "tier": "low",
+      "title": "文档站面包屑导航",
+      "req_count": 3,
+      "hidden_test_count": 3,
+      "seed": false,
+      "dir": "data/l2b/cards/web-02"
+    },
+    {
+      "id": "web-03",
+      "family": "web",
+      "tier": "mid",
+      "title": "商品价格表渲染",
+      "req_count": 6,
+      "hidden_test_count": 6,
+      "seed": false,
+      "dir": "data/l2b/cards/web-03"
+    },
+    {
+      "id": "web-04",
+      "family": "web",
+      "tier": "mid",
+      "title": "评论区嵌套渲染",
+      "req_count": 6,
+      "hidden_test_count": 6,
+      "seed": false,
+      "dir": "data/l2b/cards/web-04"
+    },
+    {
+      "id": "web-05",
+      "family": "web",
+      "tier": "high",
+      "title": "运营仪表盘面板",
+      "req_count": 9,
+      "hidden_test_count": 9,
+      "seed": false,
+      "dir": "data/l2b/cards/web-05"
+    }
+  ]
+}
