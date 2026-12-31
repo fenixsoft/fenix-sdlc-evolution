@@ -1,0 +1,13 @@
+id: l2b_card_mini_b
+family: lib
+tier: low
+title: 自检迷你大写化
+req_ids: [REQ-1]
+nfr:
+  workload_time_max_ratio: 5.0
+  workload_slack_ms: 200
+iso5055_baseline:
+  security:
+    critical_findings: 0
+  maintainability:
+    smell_density_per_kloc: 0.0
