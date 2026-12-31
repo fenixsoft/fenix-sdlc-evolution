@@ -482,9 +482,13 @@ def gate_hit_rates(records=(), state_history=None, hook_audit=(),
     else:
         out["declaration_lint"] = None
 
-    # gates 声明式通道三门（对象在场即清点，缺省键 = 0 → 合法 0.0 率）
+    # gates 声明式通道三门（对象在场即清点，缺省键 = 0 → 合法 0.0 率；
+    # 键恒在场，无通道输出 null——消费方零键探测）
     for gate, key in GATE_COUNT_KEYS.items():
-        if gate == "declaration_lint" or not n_gated:
+        if gate == "declaration_lint":
+            continue
+        if not n_gated:
+            out[gate] = None
             continue
         hits = sum(int(r["gates"].get(key) or 0) for r in gated)
         out[gate] = {"hits": hits, "total": n_gated,
