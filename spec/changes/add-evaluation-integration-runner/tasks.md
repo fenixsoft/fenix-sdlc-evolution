@@ -1,0 +1,37 @@
+# Tasks: add-evaluation-integration-runner — 评测集集成运行器
+
+## Deliverables
+
+```yaml
+- path: evaluation/run_evaluation.py
+  kind: new
+- path: evaluation/eval_config.yaml
+  kind: new
+- path: evaluation/reports/eval_integration_smoke/eval_config_resolved.json
+  kind: new
+- path: evaluation/reports/eval_integration_smoke/eval_integration_smoke_metrics.json
+  kind: new
+- path: evaluation/reports/eval_integration_smoke/eval_integration_smoke_report.html
+  kind: new
+- path: tests/test_run_evaluation.py
+  kind: new
+- path: evaluation/README.md
+  kind: modify
+- path: docs/help/guides/ablation-protocol.md
+  kind: modify
+```
+
+## 1. 运行器
+
+- [ ] 1.1 新建 `evaluation/run_evaluation.py`：解析 `evaluation/eval_config.yaml` → 计划（层 × 臂 × 格）→ 依次调用 run_batch（L1）/ l2_card_exec（L2）/ run_fault_batch（L3）→ aggregate_metrics → report_html + report_index → tracking；`--dry-run` 只打印计划
+- [ ] 1.2 预算护栏：按运行记录 cost_usd 累计，超 cap 跳过后续格并标注 budget_capped；层失败标 layer_error 不阻断
+
+## 2. 配置与冒烟
+
+- [ ] 2.1 写 `evaluation/eval_config.yaml`（冒烟：L1 2 格 / L2 2 卡 / L3 1 格 × baseline + bare_agent，cap 合理）
+- [ ] 2.2 运行冒烟，产出 `evaluation/reports/eval_integration_smoke/` 下 `eval_config_resolved.json`、`eval_integration_smoke_metrics.json`、`eval_integration_smoke_report.html`
+
+## 3. 测试与文档
+
+- [ ] 3.1 `tests/test_run_evaluation.py`：dry-run / 预算护栏（mock 记录）/ 报告区块
+- [ ] 3.2 README 模块表与协议「一次评估的运行」小节
