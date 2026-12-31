@@ -24,6 +24,6 @@
 
 ## 2. 执行与报告
 
-- [ ] 2.1 运行 10 卡批次并出 `evaluation/reports/reference_spec_gold/reference_spec_gold_metrics.json` 与 `reference_spec_gold_report.md`
-- [ ] 2.2 经 `/fenix-docs` 写作入口修订 `docs/help/guides/ablation-protocol.md`：新增 §2.6 D 参考 SPEC 金标对照 小节（两臂口径、选卡规则、null 口径、差值与 CI 解读；章节号随修订时文档实际编号，不预先锚死）
-- [ ] 2.3 `evaluation/README.md` 模块表登记 `evaluation/reference_spec_compare.py`（模块职责 + 用法 + `reports/reference_spec_gold/` 目录约定）
+- [x] 2.1 运行 10 卡批次并出 `evaluation/reports/reference_spec_gold/reference_spec_gold_metrics.json` 与 `reference_spec_gold_report.md`
+- [x] 2.2 经 `/fenix-docs` 写作入口修订 `docs/help/guides/ablation-protocol.md`：新增 §2.6 D 参考 SPEC 金标对照 小节（两臂口径、选卡规则、null 口径、差值与 CI 解读；章节号随修订时文档实际编号，不预先锚死）
+- [x] 2.3 `evaluation/README.md` 模块表登记 `evaluation/reference_spec_compare.py`（模块职责 + 用法 + `reports/reference_spec_gold/` 目录约定）
