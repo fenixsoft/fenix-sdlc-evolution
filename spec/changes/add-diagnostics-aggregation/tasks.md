@@ -23,5 +23,5 @@
 
 ## 2. 测试与字典
 
-- [ ] 2.1 `tests/test_diagnostics.py`：和等于总 / 分类 / 命中率 / null 口径 / 转录在场与缺席两态
-- [ ] 2.2 经 `/fenix-docs` 写作入口更新度量字典：登记诊断字段口径、来源与状态（对齐 add-metrics-v3 度量字典 v3 的登记方式）
+- [x] 2.1 `tests/test_diagnostics.py`：和等于总 / 分类 / 命中率 / null 口径 / 转录在场与缺席两态
+- [x] 2.2 经 `/fenix-docs` 写作入口更新度量字典：登记诊断字段口径、来源与状态（对齐 add-metrics-v3 度量字典 v3 的登记方式）
