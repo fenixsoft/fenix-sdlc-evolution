@@ -335,12 +335,16 @@ def cmd_bare(spec: str, sandbox_path: str | None, timeout_s: int, agent: str,
         print(f"沙箱不完整: {reason}", file=sys.stderr)
         return 1
     try:
-        dirty = run_git(["status", "--porcelain"], cwd=str(sandbox))
+        # 只查已跟踪文件改动（-uno）：沙箱按设计携带 untracked 注入物
+        #（spec/changes/<spec>/ 四件套等），整树 porcelain 会把注入物误判为脏；
+        # 已跟踪文件有改动 = 上一运行残留，拒绝并要求重建。
+        dirty = run_git(["status", "--porcelain", "--untracked-files=no"],
+                        cwd=str(sandbox))
     except (RuntimeError, OSError) as e:
         print(f"沙箱 git 状态不可读: {e}", file=sys.stderr)
         return 1
     if dirty.strip():
-        print(f"沙箱非新鲜（工作树有未提交改动），拒绝裸臂运行——"
+        print(f"沙箱非新鲜（已跟踪文件有未提交改动），拒绝裸臂运行——"
               f"先 build_sandboxes.py --only {spec} --force 重建", file=sys.stderr)
         return 1
     cfg_file = sandbox / ".fenix" / "config.yaml"

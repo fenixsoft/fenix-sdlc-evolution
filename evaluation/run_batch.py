@@ -513,9 +513,12 @@ def main(argv=None) -> int:
         new_refs = sorted(list_fenix_branches(fenixd_root) - branches_before)
         summary["branches_deleted"] = delete_branches(fenixd_root, new_refs)
     (batch_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
-    # 批末报告链（fail-open）：任何失败只记 stderr，不改变批次退出码
+    # 批末报告链（fail-open）：任何失败只记 stderr，不改变批次退出码。
+    # （fix：finalize_reports 返回值本就是步骤结果 dict，此前误下标 ["steps"]
+    # 令每个含格批次在收尾 KeyError 崩溃——add-eval-observability-report 引入
+    # 的回归，bare_agent_smoke 批次实测暴露后按返回值原样消费修复。）
     summary["reports"] = finalize_reports(plan, plan_path, batch_dir,
-                                          reports_root=reports_root)["steps"]
+                                          reports_root=reports_root)
     (batch_dir / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False))
     if base_err:
