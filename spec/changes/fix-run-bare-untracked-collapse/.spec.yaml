@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2027-01-01
+locale: zh
+mode: fast-track
+title: 裸臂沙箱残留误判修复
+title_en: Fix bare-arm false residue from collapsed untracked dirs
