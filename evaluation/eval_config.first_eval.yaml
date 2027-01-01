@@ -15,7 +15,7 @@ budget:
 environment:
   fenixd_root: /root/fenixd-eval-pinned
   env_file: /root/fenixd/.fenix/systemd.env
-  parallel: 2
+  parallel: 4
 
 layers:
   - id: l1
