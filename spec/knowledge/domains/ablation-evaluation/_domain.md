@@ -1,5 +1,5 @@
 # 消融评测
-> 最后更新：2027-01-01 13:13 UTC+8
+> 最后更新：2027-01-01 19:30 UTC+8
 
 把「fenixd 某机制是否真的有用」变成可复现测量的实验基架域：历史任务冻结为
 患者沙箱，消融臂对外科医生施加机制开关，裸 agent 控制臂提供「无 fenix」
@@ -61,3 +61,4 @@ dev 子集配对评测，PACE 序贯接受门（护栏一票否决 + e-process �
 | [序贯接受规则与机器人维护者](pace-robot-maintainer.md) | 轮询 fenix pending 候选物化补丁臂跑 dev 子集配对评测，PACE e-process 序贯门 + 非劣 + 护栏一票否决出 accept/reject/hold，dry-run 缺省零核心耦合 | 2027-01-01 09:49 |
 | [裸臂基线残留盘点](bare-arm-residue-fix.md) | untracked 盘点 `-uall` 逐文件列举 + 白名单前缀递归放行：整目录未跟踪不误判，越界文件仍拒绝运行 | 2027-01-01 11:25 |
 | [裸臂沙箱环境自洽](bare-arm-sandbox-env.md) | 子进程 env 显式注入 IS_SANDBOX=1 不依赖父环境继承，父值一律覆盖为 1，任意 shell 启动裸臂均可运行 | 2027-01-01 13:13 |
+| [L2 NFR 扫描排除口径](l2-nfr-scan-scope.md) | 判定子进程统一注入 L2B_NFR_EXCLUDE_DIRS 排除 .fenix/.claude/node_modules/.git 并摘悬空软链，排除集与摘链单源共享、两臂同口径 | 2027-01-01 19:30 |

@@ -22,3 +22,4 @@
 | [ADR-018](ADR-018-evaluation-llm-provider-injection-seam.md) | accepted | evaluation LLM 调用统一经 provider 注入缝（--judge-stub 离线桩 / --provider-cmd 生产缝），工具不内嵌 SDK，tests 全桩不触网络 |
 | [ADR-019](ADR-019-robot-maintainer-zero-core-coupling.md) | accepted | 机器人维护者零核心耦合：对 fenix 只走既有 HTTP 接口、prediction 从草稿 `## Prediction` 围栏解析、写操作 dry-run 缺省显式 --live |
 | [ADR-020](ADR-020-robot-maintainer-reuse-arm-batch.md) | accepted | 机器人维护者候选评测复用既有臂与批次机制：草稿物化为补丁臂（robot_arms.yaml）经 run_batch --plan 配对执行，不新建运行器，无法物化标 unmaterialized |
+| [ADR-021](ADR-021-l2-nfr-scan-exclusion-injection.md) | accepted | L2 NFR 扫描排除集经 L2B_NFR_EXCLUDE_DIRS 环境变量由判定侧单源注入，评测卡内容不动；判定启动前摘悬空软链双保险 |
