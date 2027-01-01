@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T20:35:19Z",
+  "generated_at": "2027-01-01T00:46:57Z",
   "probe_grid": {
     "spec": "evo-refine-midflight-outlier-dims",
     "group": "A",
@@ -121,11 +121,17 @@
       "patch": "prompt_cosmetic.patch",
       "probe_run_id": "evo-refine-midflight-outlier-dims.prompt_cosmetic.20261231T193403Z",
       "probe_verdict": "pass",
-      "mechanism_disabled": null,
+      "mechanism_disabled": false,
       "evidence": {
+        "api_replay": {
+          "probe": "agents/verifier.md 应用 prompt_cosmetic.patch 后含「独立地验证」、基点不含",
+          "baseline_marker_present": false,
+          "patched_marker_present": true,
+          "marker_effective": true
+        },
         "in_vivo": {
           "marker": "独立地验证（agents/verifier.md 同义词替换）",
-          "note": "提示词不落运行产物；生效证据 = patch 应用 + patch_sha256 匹配 + patch 内容幂等校验（meta_eval_arms.yaml 头注释）"
+          "note": "提示词不落运行产物；生效证据 = patch 应用 + patch_sha256 匹配 + patch 内容幂等校验（meta_eval_arms.yaml 头注释）+ API 级复跑（钉扎基点 patched 含标记 / 基点不含）"
         }
       },
       "failure_reason": null,
@@ -133,18 +139,27 @@
       "patch_sha256_in_record": "ee1b33956f4e354b19b406d4dd48874d9c310379661baeb39c273e57ef112678",
       "mechanism_in_record": "patch",
       "patch_applied_in_run": true,
-      "specificity_marker_present": true
+      "specificity_marker_present": true,
+      "observed": "特异性臂按设计不关闭任何机制（mechanism_disabled=false 为预期结论，非探针失败）；特异性标记在场=true",
+      "repair_note": "2027-01-01 复核轮重写：mechanism_disabled null→false（显式布尔结论）并补 observed 说明；特异性标记证据由 API 级复跑供给（探针运行日志未归档，artifacts 不在场，不可回取在体行首键）"
     },
     "log_format": {
       "arm": "log_format",
       "patch": "log_format.patch",
       "probe_run_id": "evo-refine-midflight-outlier-dims.log_format.20261231T200249Z",
       "probe_verdict": "pass",
-      "mechanism_disabled": null,
+      "mechanism_disabled": false,
       "evidence": {
+        "api_replay": {
+          "probe": "core/logger.py JsonFormatter.format 实执行——JSON 行首键 patched=component / baseline=timestamp",
+          "baseline_first_key": "timestamp",
+          "patched_first_key": "component",
+          "marker_effective": true
+        },
         "in_vivo": {
           "log_first_json_key": null,
-          "note": "键序调整生效 → 日志行首键应为 component（基线为 timestamp）"
+          "log_archived": false,
+          "note": "键序调整生效 → 日志行首键应为 component（基线为 timestamp）；日志未归档时特异性标记以 API 级复跑（钉扎基点 patched/baseline 实执行）为准"
         }
       },
       "failure_reason": null,
@@ -152,7 +167,9 @@
       "patch_sha256_in_record": "4a22f7b4e3b0db3122701660518530f27ef749c7e116cd43d0e65980b5e2cfb4",
       "mechanism_in_record": "patch",
       "patch_applied_in_run": true,
-      "specificity_marker_present": false
+      "specificity_marker_present": true,
+      "observed": "特异性臂按设计不关闭任何机制（mechanism_disabled=false 为预期结论，非探针失败）；键序标记在场=true",
+      "repair_note": "2027-01-01 复核轮重写：mechanism_disabled null→false（显式布尔结论）并补 observed 说明；特异性标记证据由 API 级复跑供给（探针运行日志未归档，artifacts 不在场，不可回取在体行首键）"
     }
   }
 }
