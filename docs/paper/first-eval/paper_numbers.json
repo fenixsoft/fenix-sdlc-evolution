@@ -1,0 +1,138 @@
+{
+ "L1": {
+  "n": 20,
+  "a_pass": 15,
+  "b_pass": 0,
+  "mean": 0.75,
+  "lo": 0.55,
+  "hi": 0.95,
+  "a_wall": 2189,
+  "b_wall": 1854,
+  "a_tok": 6522615,
+  "b_tok": 11442215
+ },
+ "L2": {
+  "n": 12,
+  "a_pass": 7,
+  "b_pass": 9,
+  "mean": -0.167,
+  "lo": -0.417,
+  "hi": 0.0,
+  "a_wall": 528,
+  "b_wall": 282,
+  "a_tok": 2080315,
+  "b_tok": 613569
+ },
+ "fam": [
+  [
+   "api",
+   1,
+   2,
+   1,
+   2
+  ],
+  [
+   "cli",
+   0,
+   2,
+   2,
+   2
+  ],
+  [
+   "cross",
+   1,
+   2,
+   1,
+   2
+  ],
+  [
+   "lib",
+   2,
+   2,
+   2,
+   2
+  ],
+  [
+   "migration",
+   1,
+   2,
+   1,
+   2
+  ],
+  [
+   "web",
+   2,
+   2,
+   2,
+   2
+  ]
+ ],
+ "groups_baseline": {
+  "A": [
+   5,
+   7
+  ],
+  "R": [
+   4,
+   7
+  ],
+  "S": [
+   6,
+   6
+  ]
+ },
+ "groups_bare": {
+  "A": [
+   0,
+   7
+  ],
+  "S": [
+   0,
+   6
+  ],
+  "R": [
+   0,
+   7
+  ]
+ },
+ "l3": {
+  "rec": 4,
+  "n": 4,
+  "ev": 2,
+  "mis": 0,
+  "pf": 0,
+  "fb": 0
+ },
+ "oracle": {
+  "weak": 11,
+  "medium": 0,
+  "strong": 402,
+  "unclassified": 0,
+  "n_scenarios": 413
+ },
+ "period": {
+  "total_runs": 70,
+  "infra_failures": 1,
+  "rerun_count": 2,
+  "verdict_pass": 31,
+  "verdict_fail": 37,
+  "frozen_pass_n_zero": 0,
+  "verdict_ruler_mismatch": 0,
+  "verdict_ruler_invalid": 0,
+  "verdict_framework_error": 1,
+  "blocked_parked": 2,
+  "daemon_final_status_dist": {
+   "None": 46,
+   "done": 18,
+   "testing": 4,
+   "blocked": 1,
+   "implementing": 1
+  }
+ },
+ "cost": {
+  "cap_usd": 800.0,
+  "cost_total_usd": 324.0799,
+  "cost_unknown": 37,
+  "budget_capped": false
+ }
+}
