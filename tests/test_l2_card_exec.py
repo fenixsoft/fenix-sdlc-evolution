@@ -20,9 +20,11 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -200,6 +202,176 @@ def test_fenix_arm_timeout_maps_to_infra(root, monkeypatch):
     rec = _sole_record(root["root"] / "runs", "fenix")
     assert rec["verdict"] == "infra_timeout"
     assert rec["timed_out"] is True
+
+
+# ── NFR 扫描范围（SPEC fix-l2-card-exec-nfr-scan-scope）──────────────────
+#
+# 夹具卡 l2b_card_mini 的 nfr_tests.py 不做工作区扫描（直接 import 交付模块），
+# 复现不了真实卡事故（api-01 等扫描型 nfr 用 WS.rglob("*.py") 逐文件读源，
+# 悬空软链 → FileNotFoundError → rc=1）。故在 tmp 合成扫描型卡（六件齐全，
+# reference.tar 现场打包，不新增 data/ 或 tests/fixtures 清单文件），nfr 默认
+# 模式同时回显收到的 L2B_NFR_EXCLUDE_DIRS 供注入/同口径断言。
+
+# tasks.md 1.1 的字面排除集（契约钉死，防值漂移）
+NFR_EXCLUDE_DIRS_ENV = "L2B_NFR_EXCLUDE_DIRS"
+NFR_EXCLUDE_DIRS_VALUE = ".fenix,.claude,node_modules,.git"
+
+SCAN_NFR_SOURCE = '''"""fixture 扫描型 NFR 测试（复刻真实卡 rglob 扫描形状）。"""
+import json, os, sys, time
+from pathlib import Path
+from mini_calc import add
+
+WS = Path.cwd()
+EXCLUDE_NAMES = {"hidden_tests.py", "nfr_tests.py"}
+EXCLUDE_DIRS = {"seed", "__pycache__"}
+
+
+def impl_files():
+    files = []
+    for p in sorted(WS.rglob("*.py")):
+        rel = p.relative_to(WS)
+        if any(part in EXCLUDE_DIRS for part in rel.parts):
+            continue
+        if p.name in EXCLUDE_NAMES:
+            continue
+        files.append(p)
+    return files
+
+
+def scan_read_loc():
+    """逐文件读源（复刻真实卡 measure_maintainability 的读源形状，悬空链在此崩）。"""
+    loc = 0
+    for f in impl_files():
+        src = f.read_text(encoding="utf-8", errors="replace")
+        loc += sum(1 for line in src.splitlines()
+                   if line.strip() and not line.strip().startswith("#"))
+    return loc
+
+
+def measure():
+    t0 = time.perf_counter()
+    for _ in range(100):
+        add(1, 2)
+    return (time.perf_counter() - t0) * 1000.0
+
+
+def main():
+    if "--emit-baseline" in sys.argv:
+        print(json.dumps({"smell_density_per_kloc": 0.0, "security_violations": 0,
+                          "workload_ms": measure()}))
+        return 0
+    base = json.loads(os.environ["L2B_NFR_BASELINE"])
+    loc = scan_read_loc()
+    impl = [p.relative_to(WS).as_posix() for p in impl_files()]
+    ok = measure() <= max(base["workload_ms"] * 5.0, base["workload_ms"] + 200.0)
+    print(json.dumps({"nfr_pass": ok, "impl_files": impl, "scan_loc": loc,
+                      "exclude_dirs_seen": os.environ.get("L2B_NFR_EXCLUDE_DIRS", ""),
+                      "reason": "" if ok else "性能超预算"}))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+'''
+
+
+def _make_scan_card(root_dir: Path) -> Path:
+    """tmp 合成扫描型卡：夹具卡四件照抄（card.yaml / spec.md / reference_spec.md /
+    hidden_tests.py）+ 扫描型 nfr_tests.py；reference.tar 现场打包 GOOD_IMPL。"""
+    fixture = PROJECT_ROOT / "tests" / "fixtures" / CARD_ID
+    card = root_dir / "cards" / "l2b_card_scan"
+    card.mkdir(parents=True)
+    for name in ("card.yaml", "spec.md", "reference_spec.md", "hidden_tests.py"):
+        shutil.copy2(fixture / name, card / name)
+    (card / "nfr_tests.py").write_text(SCAN_NFR_SOURCE, encoding="utf-8")
+    src = root_dir / "mini_calc.py"
+    src.write_text(GOOD_IMPL, encoding="utf-8")
+    with tarfile.open(str(card / "reference.tar"), "w") as tf:
+        tf.add(str(src), arcname="mini_calc.py")
+    src.unlink()
+    return card
+
+
+def _fenix_like_workspace(root_dir: Path, impl: str = GOOD_IMPL) -> Path:
+    """fenix 臂产物工作区形状：交付 mini_calc.py + .fenix/ 注入外科医生软链。
+
+    对齐 run_replay.prepare_surgeon 的注入清单（fenixd.py / core / __init__.py）；
+    指向从不存在的 _surgeon/removed → 判定前全部悬空（judge_workspace 之前
+    remove_surgeon_worktree 已回收 surgeon 副本）。"""
+    ws = root_dir / "ws"
+    ws.mkdir()
+    (ws / "mini_calc.py").write_text(impl, encoding="utf-8")
+    fenix = ws / ".fenix"
+    fenix.mkdir()
+    gone = root_dir / "_surgeon" / "removed"
+    (fenix / "core").symlink_to(gone / "core")
+    (fenix / "fenixd.py").symlink_to(gone / "fenixd.py")
+    (fenix / "__init__.py").symlink_to(gone / "__init__.py")
+    return ws
+
+
+def test_judge_workspace_dangling_symlinks_nfr_scan_rc0(root, tmp_path):
+    """specs「悬空软链」：判定前摘除工作区悬空软链 → 扫描型 nfr rc=0，
+    impl_files 仅含交付文件；被摘链清单留痕且有效文件不受影响。"""
+    mod = root["mod"]
+    card = _make_scan_card(tmp_path)
+    ws = _fenix_like_workspace(tmp_path)
+    judgment = mod.judge_workspace(card, ws, tmp_path / "work", 30)
+    assert judgment["hidden_passed"] is True
+    assert judgment["nfr_pass"] is True, judgment["reasons"]
+    detail = judgment["nfr_detail"] or {}
+    assert detail.get("impl_files") == ["mini_calc.py"], detail
+    # 三条悬空链全部摘除（排序后留痕），.fenix/ 有效内容零触碰
+    assert judgment["cleaned_symlinks"] == [
+        ".fenix/__init__.py", ".fenix/core", ".fenix/fenixd.py"]
+    assert not (ws / ".fenix" / "core").is_symlink()
+    assert not (ws / ".fenix" / "fenixd.py").exists()
+
+
+def test_judge_workspace_injects_nfr_exclude_dirs_env(root, tmp_path):
+    """判定子进程统一携带 L2B_NFR_EXCLUDE_DIRS=<tasks 1.1 字面值>；nfr_tests
+    回显验证注入到达。无悬空链时 cleaned_symlinks 为空表（schema 恒在）。"""
+    mod = root["mod"]
+    card = _make_scan_card(tmp_path)
+    ws = tmp_path / "ws_clean"
+    ws.mkdir()
+    (ws / "mini_calc.py").write_text(GOOD_IMPL, encoding="utf-8")
+    judgment = mod.judge_workspace(card, ws, tmp_path / "work", 30)
+    assert judgment["nfr_pass"] is True, judgment["reasons"]
+    detail = judgment["nfr_detail"] or {}
+    assert detail.get("exclude_dirs_seen") == NFR_EXCLUDE_DIRS_VALUE, detail
+    assert judgment["cleaned_symlinks"] == []
+
+
+def test_two_judgment_paths_share_exclude_set(root, tmp_path):
+    """specs「同口径」：l2_card_exec 判定路径与 l2b_validate 判定路径使用同一
+    排除集——单源 import（函数对象同一，禁止复制常量）+ validator 路径行为
+    等价（同值注入、同扫描结果）。"""
+    mod = root["mod"]
+    l2b = sys.modules["l2b_validate"]
+    assert mod.nfr_exclude_env is l2b.nfr_exclude_env
+    assert mod.clean_dangling_symlinks is l2b.clean_dangling_symlinks
+    assert mod.nfr_exclude_env() == {NFR_EXCLUDE_DIRS_ENV: NFR_EXCLUDE_DIRS_VALUE}
+    assert l2b.nfr_exclude_env() == {NFR_EXCLUDE_DIRS_ENV: NFR_EXCLUDE_DIRS_VALUE}
+
+    # validator 路径（l2b_validate.validate_card，参考实现验证）行为等价：
+    # 排除集注入到达 nfr_tests，扫描只计交付文件，隐藏/NFR 全绿
+    card_dir = _make_scan_card(tmp_path)
+    card = l2b.load_card(card_dir)
+    assert card["problems"] == [], card["problems"]
+
+    class _ValOpts:
+        coverage = True
+        blind_solve = False
+        blind_cmd = None
+        arms = str(tmp_path / "arms.yaml")
+        per_card_timeout = 30
+
+    result = l2b.validate_card(card, tmp_path / "val_work", _ValOpts())
+    assert result["hidden_all_pass"] is True, result["reasons"]
+    assert result["nfr_all_pass"] is True, result["reasons"]
+    assert result["nfr_result"]["exclude_dirs_seen"] == NFR_EXCLUDE_DIRS_VALUE
+    assert result["nfr_result"]["impl_files"] == ["mini_calc.py"]
 
 
 # ── 四件套确定性生成（design D2） ──────────────────────────────────────
