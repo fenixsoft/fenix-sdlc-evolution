@@ -1,0 +1,355 @@
+{
+  "eval": "first_eval",
+  "dry_run": false,
+  "started_at": "2027-01-01T05:15:36Z",
+  "updated_at": "2027-01-01T13:57:45Z",
+  "finished_at": "2027-01-01T13:57:45Z",
+  "budget_capped": false,
+  "budget": {
+    "cap_usd": 800.0,
+    "cost_total_usd": 324.0799,
+    "cost_unknown": 37,
+    "budget_capped": false
+  },
+  "layers": [
+    {
+      "layer": "l1",
+      "tool": "run_batch",
+      "status": "layer_error",
+      "record_paths": [
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/v2-run-stream-modal.baseline.20270101T020756Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/add-cost-observability.baseline.20270101T030305Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/add-cost-observability.bare_agent.20270101T050325Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/add-spec-archive.baseline.20270101T050326Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/fix-mobile-overview-tiles.baseline.20270101T051541Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/fix-mobile-overview-tiles.bare_agent.20270101T053031Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-add-codefix-test-targets-fallback-sanitization.baseline.20270101T053715Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/fix-mobile-breakpoint-hook-tables.baseline.20270101T051541Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/fix-provider-transient-backoff.baseline.20270101T051541Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/add-verify-contract-autodraft.baseline.20270101T051541Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-add-codefix-test-targets-fallback-sanitization.bare_agent.20270101T054052Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/fix-mobile-breakpoint-hook-tables.bare_agent.20270101T054100Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/add-verify-contract-autodraft.bare_agent.20270101T054101Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-code-review-vendored-scope.baseline.20270101T060746Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-persist-stray-escalation-clock.baseline.20270101T061058Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/fix-provider-transient-backoff.bare_agent.20270101T054059Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-code-review-vendored-scope.bare_agent.20270101T061735Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/fenix-prototype.baseline.20270101T063354Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-persist-stray-escalation-clock.bare_agent.20270101T063018Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/dsh-primary-acceptance-switch.baseline.20270101T060932Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-visual-low-contrast-gate.baseline.20270101T063346Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-visual-low-contrast-gate.bare_agent.20270101T070928Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/fenix-prototype.bare_agent.20270101T064824Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/dsh-primary-acceptance-switch.bare_agent.20270101T070904Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-add-verification-report-commit-on-write.baseline.20270101T074124Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-review-night-window-resume-hardening.baseline.20270101T075224Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-add-verification-report-commit-on-write.bare_agent.20270101T080413Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/add-task-artifact-ownership-gate.baseline.20270101T073301Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-fix-evolution-push-remote-probe-skip.baseline.20270101T082627Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-review-night-window-resume-hardening.bare_agent.20270101T081125Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/add-task-artifact-ownership-gate.bare_agent.20270101T082952Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/add-integration-test-env.baseline.20270101T082322Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-align-codefix-skip-reason-enum.baseline.20270101T090006Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-fix-evolution-push-remote-probe-skip.bare_agent.20270101T084738Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/add-knowledge-anchor-lint-and-prune.baseline.20270101T090154Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-align-codefix-skip-reason-enum.bare_agent.20270101T092347Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/add-knowledge-anchor-lint-and-prune.bare_agent.20270101T095647Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/add-integration-test-env.bare_agent.20270101T092124Z.json"
+      ],
+      "detail": {
+        "rc": 2,
+        "timed_out": false,
+        "batch_dir": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/batch_first_eval_l1",
+        "ledger_rows": 41,
+        "records": 38,
+        "plan_file": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/plan_l1.json",
+        "wallclock": 20935.1
+      }
+    },
+    {
+      "layer": "l2",
+      "tool": "l2_card_exec",
+      "status": "ok",
+      "record_paths": [
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/api-01.fenix.20270101T110431Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/api-01.bare_agent.20270101T110954Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/api-03.fenix.20270101T111436Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/api-03.bare_agent.20270101T112920Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/cli-01.fenix.20270101T113405Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/cli-01.bare_agent.20270101T114058Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/cli-03.fenix.20270101T114637Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/cli-03.bare_agent.20270101T115741Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/cross-01.fenix.20270101T120321Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/cross-01.bare_agent.20270101T121714Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/cross-03.fenix.20270101T122313Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/cross-03.bare_agent.20270101T123707Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/lib-01.fenix.20270101T124552Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/lib-01.bare_agent.20270101T125225Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/lib-03.fenix.20270101T125449Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/lib-03.bare_agent.20270101T130002Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/migration-01.fenix.20270101T130331Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/migration-01.bare_agent.20270101T131254Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/migration-03.fenix.20270101T131719Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/migration-03.bare_agent.20270101T132432Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/web-01.fenix.20270101T133210Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/web-01.bare_agent.20270101T134023Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/web-03.fenix.20270101T134437Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/web-03.bare_agent.20270101T135420Z.json"
+      ],
+      "cells": [
+        {
+          "cell": "l2b.api-01.fenix",
+          "rc": 3,
+          "timed_out": false,
+          "status": "fail",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/api-01.fenix.20270101T110431Z.json",
+          "verdict": "fail",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.api-01.fenix.log"
+        },
+        {
+          "cell": "l2b.api-01.bare_agent",
+          "rc": 0,
+          "timed_out": false,
+          "status": "ok",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/api-01.bare_agent.20270101T110954Z.json",
+          "verdict": "pass",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.api-01.bare_agent.log"
+        },
+        {
+          "cell": "l2b.api-03.fenix",
+          "rc": 3,
+          "timed_out": false,
+          "status": "fail",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/api-03.fenix.20270101T111436Z.json",
+          "verdict": "fail",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.api-03.fenix.log"
+        },
+        {
+          "cell": "l2b.api-03.bare_agent",
+          "rc": 3,
+          "timed_out": false,
+          "status": "fail",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/api-03.bare_agent.20270101T112920Z.json",
+          "verdict": "fail",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.api-03.bare_agent.log"
+        },
+        {
+          "cell": "l2b.cli-01.fenix",
+          "rc": 3,
+          "timed_out": false,
+          "status": "fail",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/cli-01.fenix.20270101T113405Z.json",
+          "verdict": "fail",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.cli-01.fenix.log"
+        },
+        {
+          "cell": "l2b.cli-01.bare_agent",
+          "rc": 0,
+          "timed_out": false,
+          "status": "ok",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/cli-01.bare_agent.20270101T114058Z.json",
+          "verdict": "pass",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.cli-01.bare_agent.log"
+        },
+        {
+          "cell": "l2b.cli-03.fenix",
+          "rc": 3,
+          "timed_out": false,
+          "status": "fail",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/cli-03.fenix.20270101T114637Z.json",
+          "verdict": "fail",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.cli-03.fenix.log"
+        },
+        {
+          "cell": "l2b.cli-03.bare_agent",
+          "rc": 0,
+          "timed_out": false,
+          "status": "ok",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/cli-03.bare_agent.20270101T115741Z.json",
+          "verdict": "pass",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.cli-03.bare_agent.log"
+        },
+        {
+          "cell": "l2b.cross-01.fenix",
+          "rc": 0,
+          "timed_out": false,
+          "status": "ok",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/cross-01.fenix.20270101T120321Z.json",
+          "verdict": "pass",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.cross-01.fenix.log"
+        },
+        {
+          "cell": "l2b.cross-01.bare_agent",
+          "rc": 0,
+          "timed_out": false,
+          "status": "ok",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/cross-01.bare_agent.20270101T121714Z.json",
+          "verdict": "pass",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.cross-01.bare_agent.log"
+        },
+        {
+          "cell": "l2b.cross-03.fenix",
+          "rc": 3,
+          "timed_out": false,
+          "status": "fail",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/cross-03.fenix.20270101T122313Z.json",
+          "verdict": "fail",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.cross-03.fenix.log"
+        },
+        {
+          "cell": "l2b.cross-03.bare_agent",
+          "rc": 3,
+          "timed_out": false,
+          "status": "fail",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/cross-03.bare_agent.20270101T123707Z.json",
+          "verdict": "fail",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.cross-03.bare_agent.log"
+        },
+        {
+          "cell": "l2b.lib-01.fenix",
+          "rc": 0,
+          "timed_out": false,
+          "status": "ok",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/lib-01.fenix.20270101T124552Z.json",
+          "verdict": "pass",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.lib-01.fenix.log"
+        },
+        {
+          "cell": "l2b.lib-01.bare_agent",
+          "rc": 0,
+          "timed_out": false,
+          "status": "ok",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/lib-01.bare_agent.20270101T125225Z.json",
+          "verdict": "pass",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.lib-01.bare_agent.log"
+        },
+        {
+          "cell": "l2b.lib-03.fenix",
+          "rc": 0,
+          "timed_out": false,
+          "status": "ok",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/lib-03.fenix.20270101T125449Z.json",
+          "verdict": "pass",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.lib-03.fenix.log"
+        },
+        {
+          "cell": "l2b.lib-03.bare_agent",
+          "rc": 0,
+          "timed_out": false,
+          "status": "ok",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/lib-03.bare_agent.20270101T130002Z.json",
+          "verdict": "pass",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.lib-03.bare_agent.log"
+        },
+        {
+          "cell": "l2b.migration-01.fenix",
+          "rc": 0,
+          "timed_out": false,
+          "status": "ok",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/migration-01.fenix.20270101T130331Z.json",
+          "verdict": "pass",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.migration-01.fenix.log"
+        },
+        {
+          "cell": "l2b.migration-01.bare_agent",
+          "rc": 0,
+          "timed_out": false,
+          "status": "ok",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/migration-01.bare_agent.20270101T131254Z.json",
+          "verdict": "pass",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.migration-01.bare_agent.log"
+        },
+        {
+          "cell": "l2b.migration-03.fenix",
+          "rc": 3,
+          "timed_out": false,
+          "status": "fail",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/migration-03.fenix.20270101T131719Z.json",
+          "verdict": "fail",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.migration-03.fenix.log"
+        },
+        {
+          "cell": "l2b.migration-03.bare_agent",
+          "rc": 3,
+          "timed_out": false,
+          "status": "fail",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/migration-03.bare_agent.20270101T132432Z.json",
+          "verdict": "fail",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.migration-03.bare_agent.log"
+        },
+        {
+          "cell": "l2b.web-01.fenix",
+          "rc": 0,
+          "timed_out": false,
+          "status": "ok",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/web-01.fenix.20270101T133210Z.json",
+          "verdict": "pass",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.web-01.fenix.log"
+        },
+        {
+          "cell": "l2b.web-01.bare_agent",
+          "rc": 0,
+          "timed_out": false,
+          "status": "ok",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/web-01.bare_agent.20270101T134023Z.json",
+          "verdict": "pass",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.web-01.bare_agent.log"
+        },
+        {
+          "cell": "l2b.web-03.fenix",
+          "rc": 0,
+          "timed_out": false,
+          "status": "ok",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/web-03.fenix.20270101T134437Z.json",
+          "verdict": "pass",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.web-03.fenix.log"
+        },
+        {
+          "cell": "l2b.web-03.bare_agent",
+          "rc": 0,
+          "timed_out": false,
+          "status": "ok",
+          "record": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/web-03.bare_agent.20270101T135420Z.json",
+          "verdict": "pass",
+          "log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval/logs/l2.web-03.bare_agent.log"
+        }
+      ],
+      "detail": {
+        "cells": 24,
+        "records": 24
+      }
+    },
+    {
+      "layer": "l3",
+      "tool": "run_fault_batch",
+      "status": "ok",
+      "record_paths": [
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/faults/runs/fixture-alpha.api_omission.20270101T135739Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/faults/runs/fixture-alpha.tool_rate_limit.20270101T135739Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/faults/runs/fixture-beta.api_omission.20270101T135740Z.json",
+        "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/faults/runs/fixture-beta.tool_rate_limit.20270101T135741Z.json"
+      ],
+      "detail": {
+        "rc": 0,
+        "timed_out": false,
+        "records": 4,
+        "fault_runs_dir": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/faults/runs",
+        "report_dir": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/reports/first_eval_l3",
+        "wallclock": 3.3
+      }
+    }
+  ],
+  "reports": {
+    "archive_runs": 62,
+    "aggregate_metrics": true,
+    "report_html": true,
+    "report_index": true
+  },
+  "tracking": {
+    "attempted": 62,
+    "written": 24,
+    "duplicate": 38,
+    "skipped": 0,
+    "available": true
+  }
+}
