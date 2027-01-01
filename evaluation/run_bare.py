@@ -17,7 +17,9 @@ SPEC: add-bare-agent-control-arm（tasks 1.1–1.3）。
   - 无 harness 状态：不写 STATE.md，tokens 从 CLI 输出（``--output-format
     json`` 的 usage 事件）统计，统计不可得时记 null（记录仍合法）；
   - CLAUDE_CONFIG_DIR 隔离：每 run 独立空配置目录，不加载宿主 ~/.claude 的
-    CLAUDE.md / skills / agents（裸臂不携带宿主 harness 面）。
+    CLAUDE.md / skills / agents（裸臂不携带宿主 harness 面）；
+  - 沙箱环境自洽：子进程 env 显式设 IS_SANDBOX=1，不依赖父 shell 继承
+    （root/sudo 下 bypassPermissions 的前置条件，fix-run-bare-sandbox-env）。
 
 用法:
   python3 evaluation/run_bare.py --spec <spec> [--sandbox <path>] \\
@@ -195,6 +197,11 @@ def run_bare_agent(sandbox: Path, spec: str, timeout_s: int, agent: str,
     log_f = open(log_path, "wb")
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     env.update(extra_env)
+    # 沙箱环境自洽（fix-run-bare-sandbox-env）：claude CLI 在 root/sudo 下以
+    # bypassPermissions 运行必须见 IS_SANDBOX=1，否则拒启
+    # （--dangerously-skip-permissions cannot be used with root/sudo privileges）。
+    # 显式设置而非依赖父环境继承（D1），父 env 既有值一律覆盖；dsh 分支同样生效。
+    env["IS_SANDBOX"] = "1"
     started = time.monotonic()
     timed_out = False
     try:
