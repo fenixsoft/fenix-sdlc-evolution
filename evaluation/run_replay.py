@@ -98,6 +98,8 @@ def load_arms():
         raise KeyError(f"arms.yaml 的 arms 段缺失或非映射: {ARMS_YAML}")
     meta_arms = _load_meta_eval_arms(arms)
     arms.update(meta_arms)
+    robot_arms = _load_robot_arms(arms)
+    arms.update(robot_arms)
     return data.get("surgeon_base_commit"), arms
 
 
@@ -118,6 +120,29 @@ def _load_meta_eval_arms(base_arms: dict) -> dict:
     if not isinstance(arms, dict):
         return {}
     # 臂名冲突以 arms.yaml 为准（meta 视图不得覆盖唯一事实源的同名臂）
+    return {k: v for k, v in arms.items() if k not in base_arms}
+
+
+# 机器人维护者候选臂视图（SPEC add-pace-acceptance-and-robot-maintainer D4）：
+# evo 候选草稿经 robot_maintainer.materialize 物化为 patch 臂，臂定义登记在
+# evaluation/robot_maintainer/robot_arms.yaml（runtime 生成，patch 为绝对路径）。
+# 装载时并入臂清单，与 arms.yaml 臂同 schema 消费；文件不存在（未运行维护者
+# 的项目常态）或解析失败时静默跳过——候选臂缺席只影响维护者 dev 批次本身，
+# 不得阻断既有臂装载。合并序在 meta 视图之后，臂名冲突仍以 arms.yaml 为准。
+ROBOT_ARMS_YAML = EVAL_ROOT / "robot_maintainer" / "robot_arms.yaml"
+
+
+def _load_robot_arms(base_arms: dict) -> dict:
+    """装载机器人维护者候选臂视图（不存在/形态异常 → 空表，静默跳过）。"""
+    if not ROBOT_ARMS_YAML.is_file():
+        return {}
+    try:
+        data = yaml.safe_load(ROBOT_ARMS_YAML.read_text(encoding="utf-8"))
+    except yaml.YAMLError:
+        return {}
+    arms = data.get("arms") if isinstance(data, dict) else None
+    if not isinstance(arms, dict):
+        return {}
     return {k: v for k, v in arms.items() if k not in base_arms}
 
 
