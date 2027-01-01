@@ -461,21 +461,25 @@
 
 ### 可改进
 - **[arbiter:run-meta] 解冻通道与 impl 预算闸门无联动（预算耗尽冻结的解冻秒级复发，处置动作空转）**
+  - 自进化：问题成立 / 建议合理 / ✓ 值得立项 · 处理：待处理 · 删除：否
   - 影响：Arbiter 与人工对 impl_budget_exhausted 冻结的解冻处置在 used>=budget 时必然空转：每次解冻触发一次派发预检、秒级再冻结、再入处置链，烧处置链与 Arbiter run 预算且不推进 spec；下游依赖 spec 连带阻塞周期被拉长。上轮 Arbiter 因台账误读 used=0 解冻漏配预算面，若解冻结果有预算面校验提示即可避免。
   - 证据：core/state_machine.py:3478 unfreeze_spec 只清重启重验计数/error/frozen_until，不校验 _impl_run_budget_used 与有效预算的关系；core/pm_engine/budget.py:1225 派发前闸门 used>=budget 即冻结。实证：00:57:33.853 上一轮 Arbiter 解冻（unfrozen=True, unfreeze_status=ready）→ 00:57:35.149 spec_ready → 00:57:35.287 状态机写回 blocked/frozen（日志 43942/43948/43950），解冻到再冻结 138ms，零派发；.fenix/arbiter_ledger.jsonl id=arb-ledger-1798765053853-5f6b 的解冻处置因此完全无效。；触发 run_id=arbiter-run-meta-eval-sensitivity-batch-1798765055（签名 run-meta-eval-sensitivity-batch::impl_budget_exhausted，来源 chain-handoff:escalation-alert）
   - 调查评估：触发信号 impl_budget_exhausted（spec=run-meta-eval-sensitivity-batch）：'run-meta-eval-sensitivity-batch' 实现尝试预算耗尽（4/4），已冻结等待人工裁决。Arbiter 调查判定为框架缺口——修复涉及框架代码或产品面变更，超出处置白名单，记 todo 由自进化统一立项。
   - 建议：unfreeze_spec 在 _frozen_signal_type=impl_budget_exhausted 且 used>=有效预算时：解冻结果返回预算面提示（WARNING 留痕，提示需配套 budget_override/人工重置），或在解冻动作面上提供一次性派发豁免；同时解冻回执（side 返回值）携带 used/budget 快照，供 Arbiter/人工核对面板显示，防再次误读。
 - **[arbiter:run-meta] 实现者归因读取陈旧 worktree 结果文件污染（stale result-file poisoning）**
+  - 自进化：问题成立 / 建议合理 / ✓ 值得立项 · 处理：待处理 · 删除：否
   - 影响：实现/修复车道全部多轮 SPEC：任一轮 partial 申报后其 worktree 若未清理，其内结果文件即成毒源；后续每轮 success 收尾在本轮 worktree 清理后被归因器 glob 误采信 stale partial，被误判为同因失败连续重派，3 轮后误触熔断冻结转人工（本 case 实际发生，约 31 分钟 LLM 预算空转且 SPEC 停摆）。runner 层（本轮 worktree fresh 读取）与 engine 归因层（glob 读取）口径分裂使误判在常规观测面不可见。
   - 证据：两源互证：① 机制代码 core/pm_engine/engine.py `_read_implementer_result`（:2992，worktree 优先、仅 spec stamp 校验、无 mtime/轮次新鲜度校验）+ core/worktree_manager/queries.py `find_implementer_worktree`（:1284，impl-<spec>-* glob 取目录 mtime 最新）；② 实证 .fenix/logs/fenix-harness.log 行 43705/43767/43873：三轮（2027-01-01T00:32/00:38/00:50）归因 diagnosis 与残留文件 .claude/worktrees/impl-run-meta-eval-sensitivity-batch-1798739245/.fenix-run-result.json 的 summary 逐字符一致（含陈旧「269 passed」字样），而三轮 agent 层 terminal=success（同日志 43701/43763 及轮 3 转录）、主树共享结果文件 .fenix/.fenix-run-result.json 为 status=success。；触发 run_id=arbiter-run-meta-eval-sensitivity-batch-1798764631（签名 run-meta-eval-sensitivity-batch::redispatch_loop_detected，来源 chain-handoff:escalation-alert）
   - 调查评估：触发信号 redispatch_loop_detected（spec=run-meta-eval-sensitivity-batch）：'run-meta-eval-sensitivity-batch' 连续 3 轮以同一归因（指纹 7b618cbb110a）判失败重派，达熔断阈值——已冻结转人工处置，不再自动重派。Arbiter 调查判定为框架缺口——修复涉及框架代码或产品面变更，超出处置白名单，记 todo 由自进化统一立项。
   - 建议：① 归因读取对结果文件增加 run_started_at mtime 新鲜度校验（对齐 core/agent_runner/result_gate.py `_check_artifact_json_file` 既有 D2 机制与复用 worktree 豁免口径）；② 结果文件 schema 增加 run_id 字段，engine 归因层 fail-closed 校验仅采信本轮 run_id 的申报；③ partial 非收敛保留 worktree 时同步使其结果文件失效（改名迁移至 run 归档或空置）；④ runner 层终态与 engine 归因层判定分裂时做交叉校验，分裂即告警并以 runner 层 gate 结果仲裁。
 - **[arbiter:run-meta] 长批次跨 run 接力无框架托管**
+  - 自进化：问题成立 / 建议合理 / ✓ 值得立项 · 处理：待处理 · 删除：否
   - 影响：所有含长批次执行面的 SPEC（meta-eval 敏感度批量、月度回放、集成运行器等）在「单轮 turn cap + daemon 排水 + impl 预算」三重约束下只能靠实现者自装信号 handler 与孤儿进程侥幸接力，批次早夭→重派→再早夭循环烧预算至冻结；排水对中间层的误杀属框架编排缺陷，修复散落在各 spec 分支无法沉淀。
   - 证据：①分支提交 89ca02e：daemon 编排排水向进程树广播 SIGTERM 时 run_batch/run_replay 均有受控收口、唯独 run_meta_eval 中间层被误杀（exit 143），修复由实现者在 spec 分支自行完成而非框架代码；②a3 转录（archive/...-1798757192-a3.jsonl 尾部）申报「孤儿批次进程仍存活（3 个进程），下轮接力」，本调查时点 ps 已无该进程——孤儿进程接力不可依赖；③STATE 计数：_impl_run_budget_used=4/4、_redispatch_same_cause_streak=1，四次尝试全部耗在批次接力形态上；④评估域 knowledge 页自述长批次形态普遍（meta-eval 批量、月度回放、集成运行器）。；触发 run_id=arbiter-run-meta-eval-sensitivity-batch-1798760352（签名 run-meta-eval-sensitivity-batch::impl_budget_exhausted，来源 chain-handoff:escalation-alert）
   - 调查评估：触发信号 impl_budget_exhausted（spec=run-meta-eval-sensitivity-batch）：'run-meta-eval-sensitivity-batch' 实现尝试预算耗尽（4/4），已冻结等待人工裁决。Arbiter 调查判定为框架缺口——修复涉及框架代码或产品面变更，超出处置白名单，记 todo 由自进化统一立项。
   - 建议：框架级批次托管机制：impl run 派生长批次时向框架登记（进程表 + 排水白名单 + 受控收口契约统一覆盖 run_batch/run_replay/run_meta_eval 全部中间层），框架在排水时按登记保活或受控暂停、run 结束后由下一轮经幂等 seed_ledger 协议自动接力；或提供框架侧「批次委托」编排通道，把长批次从 agent 生命周期解耦为框架管理的作业对象。该修复涉及框架代码（B5 域），需自进化立项。
 - **[arbiter:run-meta] spec-fix 现状断言无核验门**
+  - 自进化：问题成立 / 建议合理 / — 不需要
   - 影响：spec-fix 车道产出的任务书修订可携带与仓库现实不符的现状断言直达实现车道：误导实现者（本例被实现者实证驳回，未致伪完成，但消耗了实现预算中的辨伪轮次）、诱发 deliverable-dispute 争议面、削弱任务书作为完成口径权威源的可信度；若无诚实实现者拦截，将直接产出伪完成交付物。
   - 证据：主树提交 72d0b3b（spec-fix）向 run-meta-eval-sensitivity-batch tasks.md 4.1 注入「现有 evaluation/runs/*.json 已满足（wo_blocked_env_gate 16 / weak_oracle_planner 7 / wo_completion_gate 5）」注解；三处独立证据否定：①a3 归档转录 findings（.fenix/runs/archive/impl-run-...-1798757192-a3.jsonl 行 665）按 _record_executed 有效口径实测 5/2/3；②本调查探针主树 evaluation/ 全树 0 条 wo_* 记录；③分支账本快照 13 行主臂 5/10。同形态前例：0a2e41e 与 f291442 同日多次改口径，spec_amendment_inflight 告警记录在飞期间框架外修订风险。；触发 run_id=arbiter-run-meta-eval-sensitivity-batch-1798760352（签名 run-meta-eval-sensitivity-batch::impl_budget_exhausted，来源 chain-handoff:escalation-alert）
   - 调查评估：触发信号 impl_budget_exhausted（spec=run-meta-eval-sensitivity-batch）：'run-meta-eval-sensitivity-batch' 实现尝试预算耗尽（4/4），已冻结等待人工裁决。Arbiter 调查判定为框架缺口——修复涉及框架代码或产品面变更，超出处置白名单，记 todo 由自进化统一立项。
@@ -507,6 +511,7 @@
 
 ### 浪费
 - **评测批次7格被截断误判fail折损约2.5小时当量补跑**
+  - 自进化：问题成立 / 建议合理 / — 不需要
   - 影响：first_eval（第一次评估的 L1 批，即 20 格分层基线批）有 7 个格因非判定性中断被记为有效 fail 而进入人工补跑清单：1 格裸臂环境缺陷（IS_SANDBOX 未注入导致 claude CLI 拒绝 root 下 bypassPermissions）、3 格并行度切换误杀、3 格主机级重启截断伪影；按 P1 同格参照 wallclock（1834–7190 秒/格）折算约 2.5 小时以上串行当量的重跑消耗，实际以 4 路并行自 22:00 补跑至次日 00:10 重聚合收口。若无人识别伪影，3 格截断 fail 将直接污染评测 pass 率。
   - 证据：docs/research/2026-12-31-auto-research-loop-eval-set-design.md 第 768/770/771 行（提交 e8e3e1c、427b872、a72b57e 逐一入库）：第 770 行记「切换 kill 了 2 个在飞 bare 格（9 min 进度，rc=-15，非 infra）→ L1 批后补跑清单累计 4 格」，第 771 行记 05:40:43Z（13:40 本地）主机级 fenixd 全量重启截断 3 个 R 组 baseline 格（fix-mobile-breakpoint-hook-tables、add-verify-contract-autodraft、fix-provider-transient-backoff，P1 同格均 pass）→ 补跑清单累计 7 格；22:00 补跑批 first_eval_rerun 共 8 格（另含 dsh-primary.baseline）由提交 10ba366 启动、e89a9f1 重聚合（70 条记录）收口。
   - 调查评估：在处置 first_eval L1 批运行时暴露。已核实事实：三个文档行的补跑清单累计口径经 git show 核对一致（1→2 路切换杀 1 格、2→4 路切换杀 2 格、主机重启截断 3 格、IS_SANDBOX 缺陷 1 格）；截断 3 格被记 verdict=fail（有效失败）而非 infra（基础设施类失败，可自动重跑），属判定面缺口（见 improvements 对应条目）。根因分层：IS_SANDBOX 为实现缺陷，已由 SPEC fix-run-bare-sandbox-env 根治并蒸馏成知识页 bare-arm-sandbox-env，不再立项；切换误杀与主机重启截断属「批量评测格对非判定性中断无豁免」的系统性缺口，靠人工巡检才识别为伪影。与存量工作关系：impl 车道的排水误杀已有既有条目「[arbiter:run-meta] 长批次跨 run 接力无框架托管」在案（daemon 排水面），本条是评测车道的损失记录，不重复。结论：损失已由补跑消化、最终数据面干净（n=20/12 配对），残余价值在判定面与编排面修复，分别由 improvements 与 mistakes 条目承接。
@@ -514,6 +519,7 @@
 
 ### 失误
 - **评测并行度切换直接终止在飞格3格进度归零**
+  - 自进化：问题成立 / 建议部分合理 / — 不需要
   - 影响：评测并行度两轮提升（1→2 路、2→4 路）各直接终止了在飞格进程：13:10 切 2 路时杀掉 add-spec-archive.baseline（仅 2 分钟进度）、13:19 升 4 路时杀掉 2 个在飞 bare 格（各 9 分钟进度，rc=-15 即 SIGTERM 强杀退出码），3 格进度归零全部进补跑清单，每格重跑按 P1 参照为 30 分钟级 wallclock 与相应 token——而等待自然收口最多只需约 9 分钟。
   - 证据：docs/research/2026-12-31-auto-research-loop-eval-set-design.md 第 768 行（提交 e8e3e1c）原文「副作用：切换时 kill 了在飞的 add-spec-archive.baseline（仅 2 min），账本记 framework-error（非 infra 不自动重跑）」；第 770 行（提交 427b872）原文「切换 kill 了 2 个在飞 bare 格（9 min 进度，rc=-15，非 infra）」与教训原文「切换并行度应等在飞格自然收口，或给 run_batch 加 drain 信号」。
   - 调查评估：在处置 first_eval Phase 2 并行度提升（用户指令授权升路）时暴露。已核实事实：两轮切换的误杀记录与补跑清单口径均在文档与提交中可回溯；被杀格账本记 framework-error（非 infra），不进自动重跑。根因：操作面按「立即生效」终止在飞进程，而编排面 run_batch（L1 批并发调度器）没有 drain（排水，即等在飞作业自然收口再切换的信号机制）原语可用——执行选择了最快路径、系统没提供优雅路径，属执行失误与编排缺口复合，主责记执行侧（等待成本远低于重跑）。与存量工作关系：判定面缺口由 improvements 的 run_replay 条目覆盖；impl 车道同类排水问题已有既有 arbiter 条目，本条是评测车道 run_batch 面，不重复。结论：教训已记录在案，执行规程可立即改，编排修复随 improvements 立项。
@@ -521,24 +527,28 @@
 
 ### 可改进
 - **token预算告警滞后一档超支66%且升级无人核销**
+  - 自进化：问题成立 / 建议部分合理 / — 不需要
   - 影响：SPEC run-meta-eval-sensitivity-batch（评测集灵敏度与特异性检验批次）的 spec 级 input token 预算 50M（.fenix/config.yaml 第 21 行 token_budget_millions 全局默认）最终累计用到 83.18M（166%，超支 66%）、成本 $54.13；预算告警直到用量已达 124.7% 才同秒齐发 95% 与 100% 两档，此后批次又多烧约 20.8M input token，两条升级至今无人处置，将随超 24 小时机制空转催办。
   - 证据：admin_alerts.json 中告警 7339452245d1（token 预算 95% 档 major 升级）与 5f83850e840b（100% 档 warning 升级）created 同为 2026-12-31T23:39:11.9xZ、evidence 均 ratio=124.7%（62.34M/50M），均 handled=false；STATE.md 该 spec 现值 _tokens_in=83177214、_cost_usd=54.13、status: pushed；告警自述「本告警不自动冻结 spec」，choices 含 raise_budget/ignore/freeze_stop_loss 三个选项但从未被消费；台账中无 80% warn 档对应条目。
   - 调查评估：在处置该批次 SPEC 任务 4.1（全臂批量运行）时暴露。已核实事实：台账仅两档告警且同秒齐发、数据同为 124.7%，说明预算检查按 run 收尾节拍运行，单个长 run（本窗口 Max-turn 失败件达 600 轮级）一次即可跨过整档阈值；告警纯建议性（不自动冻结），批次在超预算状态下继续消费至 166% 后自然收口，全程无人拉过任何选项。根因：检查节拍与长批次消耗速率不匹配（滞后不可避免但可注记）+ 预算面纯告警无默认动作（超支既无止损也无知情确认）+ 升级在 spec 终态后无核销。与存量工作关系：核销缺口与既有条目「终态 run 过程性催办无老化出口」同族（该条管 run 级观察老化）但对象不同，建议合并立项；批次 token 预算未按格数定标（知识页 meta-eval-batch 只定了 $300–400 金额面），可与既有「[arbiter:run-meta] 长批次跨 run 接力无框架托管」的派单预检建议联动。结论：本轮超支本身属批次合理消耗（最终交付完成），真实损失是观测与闭环双缺口，证据链完整可立项。
   - 建议：立项「spec 预算告警实时化」：预算检查挂 run 收尾钩子并对跨档情形只发最高档、注记「已跨 N 档 + 滞后时长」；批次型 spec 派单前按格数/臂数预估 token 预算写入 SPEC；升级核销机制与「终态 run 过程性催办无老化出口」条目同批落地。
 
 - **同会话attempt指标归并失败run被标成功收尾**
+  - 自进化：问题成立 / 建议合理 / ✓ 值得立项 · 处理：待处理 · 删除：否
   - 影响：本窗口初筛离群行 8 条中 3 条（同一 run 家族）全部失真：a1/a2 两条 Max-turn（600 轮上限耗尽、剩 11 任务）失败 run 在摘要第 6 节被标「成功收尾」，三条 cost_usd 完全相同（31.13436400000001，为 implementer 组中位 7.04 的 4.4 倍）——真实形态是三次尝试共用一个 CLI 会话接力续跑，该金额是会话累计成本被按 attempt 三重计数，失败 attempt 的真实轮数（601/600）被 a3 的 349 轮覆盖、在任何取指标索引的观测面不可见。
   - 证据：三份 run 档案 .fenix/runs/archive/impl-run-meta-eval-sensitivity-batch-1798757192-a1/-a2/-a3.jsonl 的 session_id（CLI 会话标识）同为 b0c23375-68a2-435e-a3b3-25e5c00c25df（同会话续跑）；a3 的 result 事件 total_cost_usd=31.13436400000001（会话累计值），a1/a2 档案 run_metrics 行无 cost 字段（input_tokens=0，usage_missing 即用量缺失注记）；core/dashboard/data/runs.py 的 load_run_metric 用 _strip_run_attempt_suffix 把 -a1/-a2/-a3 归一到基础 run_id、指标索引同名字段后行胜出；数据摘要第 2 节把 a1/a2 列为失败样本、第 6 节却标成功收尾，同页自相矛盾。
   - 调查评估：在复盘该批次 SPEC 失败链（其机制缺口已有既有 arbiter 条目在案，本条不涉）时暴露的独立观测面缺陷。已核实事实：归并设计在源码注记中是「一次 run = 逻辑整体，含多 attempt」的有意行为，但初筛离群按 attempt 文件逐条输出时复制了同一份归并值，失败 attempt 的过程指标与终态被最后成功 attempt 静默覆盖。根因：指标索引按基础 run_id 归并 + 摘要按 attempt 文件展开，两层口径未对齐。与存量工作关系：无既有条目覆盖，本窗口 8 条离群行中 3 条皆此形态，是离群初筛最主要的失真源；第 2 节与第 6 节的矛盾即两视图未对齐的直接证据。结论：观测面缺陷、证据链完整，值得立项修复。
   - 建议：指标索引按完整 attempt id 分键，或初筛离群对同基多 attempt 输出单行合并注记（成本标「会话累计」、终态逐 attempt 列出失败/成功）；摘要第 2 节与第 6 节对同族 run 的终态标签做一致性对账后再落笔。
 
 - **run_replay漏判关停截断伪影为有效fail**
+  - 自进化：问题成立 / 建议合理 / — 不需要
   - 影响：复发敞口：任何主机级重启或 daemon 关停都会把在飞评测格记成 verdict=fail（有效失败、非 infra、不进自动重跑），若无人核查伪影即直接污染评测 pass 率；本次 3 个 R 组 baseline 格在 25 分钟处被截断（P1 同格参照均 pass，2735/1834/4657 秒），靠人工识别后手工补跑才保住数据面。
   - 证据：evaluation/run_replay.py 第 1287 行附近仅把「daemon 非零退出且未达终态」判 infra_daemon_exit（infra 收口、rc=2 可重跑），优雅关停（rc=0 且 final_status=testing）落到 judge() 被判有效 fail；框架侧 [shutdown-interrupted] 截断标记已存在（core/agent_runner/runner.py 第 742 行守卫、maintenance_runs.py 第 506 行前缀）但 run_replay 判定面不消费；docs 巡检第 771 行（提交 a72b57e）已显式列为「评测器改进项（下轮立 SPEC）：run_replay 应把 daemon 日志含 terminated by daemon shutdown/shutdown-interrupted 识别为 infra 截断（rc=2 可替换重跑），而非判 fail」。
   - 调查评估：在处置 first_eval L1 批的主机级 fenixd 全量重启事件（05:40:43Z，全部 13 个 fenixd 同毫秒 Shutting down；重启根因未定、多假说并存——外部 pkill/另一会话/框架级重启，文档已排除 supervisor 重启请求、OOM 与操作者本人工具调用，本条不对重启本身下单一归因）时暴露。已核实事实：运行面标记与判定面脱节，截断格走 judge() 记有效 fail，伪影只能靠人工比对 P1 同格识别。根因：run_replay 的 infra 判据只有「daemon 非零退出」一种形态，未覆盖优雅关停形态，属判定面单点缺口。与存量工作关系：评审员已在 docs 显式登记该改进项，本条是把它转成可立项台账而非重复发现；与 waste 条目（损失记录）、mistakes 条目（切换误杀）互补，三面合成批量评测对中断的完整处置链。结论：证据充分、修复面明确（单点判据加用例），可直接起草 SPEC。
   - 建议：run_replay 判定前读 daemon 日志与 run 记录的 shutdown-interrupted / terminated by daemon shutdown 标记，命中即按 infra 收口（rc=2）进既有自动重跑协议；补用例锁定「优雅关停截断必须判 infra 而非 fail」。
 
 - **自愈类升级无事实核销已挂28.6小时空转催办**
+  - 自进化：问题成立 / 建议合理 / ✓ 值得立项 · 处理：待处理 · 删除：否
   - 影响：stale_code_dangling_timeout（daemon 持旧代码悬空超时后自动触发规划性重启的升级信号，升级即台账中需人工确认的高优告警）两例至今 handled=false，第一例已挂 28.6 小时并触发「超 24h 未处理」催办——而其描述的动作（规划性重启）框架早已自动执行完毕（排水窗 300 秒、supervisor 拉起新进程、零人工介入），催办没有任何可做之事，纯占 Administrator 核查面。
   - 证据：admin_alerts.json 两例 created 2026-12-31T13:25:04.891Z（21:25 本地）与 2026-12-31T21:29:48.546Z（05:29 本地）均 handled=false；.fenix/restart_history.jsonl 记 2026-12-31T21:29:48.560Z 重启（与第二例同秒）；docs 巡检（提交 3b1f19e）原文「排水窗 300s 后 supervisor 于 21:34:56Z 拉起新进程……零人工介入」；数据摘要第 3 节「[超24h] 已登记 28.6 小时未处理」即第一例。
   - 调查评估：在 daemon 自愈重启事件后暴露（非 SPEC 工作流）。已核实事实：升级描述的重启动作已有执行留痕（restart_history 与巡检记录互证），处置动作实质已完成但台账无「事实已闭环」核销通道，只能等人工点掉；第一例（13:25:04Z）是否有对应重启执行未在 restart_history（现存仅 2 条，疑有轮转）核实，标注未核实、不影响缺口判定。根因：升级台账的生命周期不感知对象事实（重启已执行、spec 已终态等），核销完全依赖人工。与存量工作关系：与既有条目「终态 run 过程性催办无老化出口」同族——该条管 run 级过程观察的老化归档，本条把同一思路扩到升级级（对象是已自愈的运维升级），建议两条合并立项、一个批次落地；本窗口 token 预算两例未核销升级（见同级条目）是同一缺口的第二形态。结论：低成本台账改进，催办噪声每次占用处置核查面，值得落地。
