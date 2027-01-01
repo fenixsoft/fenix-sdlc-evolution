@@ -204,8 +204,10 @@ def is_url(repo: str) -> bool:
 
 
 def ensure_repo(repo: str, ref: str | None, timeout: int):
-    """克隆钉扎：返回 (clone_dir, pinned_commit)。缓存命中（URL 形态）时
-    rev-parse 探测完整性，残骸删掉重克隆自愈（同 run_swebench.repo_cache）。"""
+    """克隆钉扎：返回 (clone_dir, pinned_commit)。缓存命中探测完整性：URL
+    形态 rev-parse + 补代理配置；本地路径还须含源仓当前 HEAD（tmp 路径编号
+    轮转会同键撞历史缓存）。残骸/陈旧删掉重克隆自愈（同
+    run_swebench.repo_cache）。"""
     name = repo_name(repo)
     if is_url(repo):
         clone_dir = SANDBOX_BASE / "_repos" / name
@@ -218,14 +220,28 @@ def ensure_repo(repo: str, ref: str | None, timeout: int):
         clone_dir = SANDBOX_BASE / "_local" / f"{name}-{tag}"
     if clone_dir.is_dir():
         probe = run_git(["rev-parse", "--git-dir"], clone_dir, check=False)
-        if probe.returncode == 0:
+        stale = ""
+        if probe.returncode == 0 and not is_url(repo):
+            # 本地路径源内容可变（pytest tmp 编号轮转 / 原地重建）：同一
+            # 路径摘要键可能命中历史缓存（上一代仓史），派生/钉扎检出拿到
+            # 错代提交。缓存含源仓当前 HEAD 才算有效，缺失即陈旧 → 重克隆
+            # 自愈（URL 缓存经 origin fetch 增量跟进，无此问题）。
+            h = run_git(["rev-parse", "HEAD"], src, check=False).stdout.strip()
+            if h and run_git(["cat-file", "-e", f"{h}^{{commit}}"],
+                             clone_dir, check=False).returncode != 0:
+                stale = h[:12]
+        if probe.returncode == 0 and not stale:
             print(f"[clone] 缓存命中: {clone_dir}", file=sys.stderr)
             if is_url(repo):  # 历史缓存可能缺代理配置（惰性取块必需）
                 proxy = resolve_proxy()
                 run_git(["config", "http.proxy", proxy], clone_dir)
                 run_git(["config", "https.proxy", proxy], clone_dir)
-        else:  # 半成品残骸（clone 被强杀等）：删掉重克隆自愈
-            print(f"[clone] 缓存残骸，重克隆: {clone_dir}", file=sys.stderr)
+        else:  # 半成品残骸（clone 被强杀等）/ 陈旧缓存：删掉重克隆自愈
+            if stale:
+                print(f"[clone] 缓存陈旧（缺源仓 HEAD {stale}），重克隆: "
+                      f"{clone_dir}", file=sys.stderr)
+            else:
+                print(f"[clone] 缓存残骸，重克隆: {clone_dir}", file=sys.stderr)
             shutil.rmtree(clone_dir, ignore_errors=True)
     if not clone_dir.is_dir():
         clone_dir.parent.mkdir(parents=True, exist_ok=True)
