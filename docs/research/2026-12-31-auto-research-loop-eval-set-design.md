@@ -777,3 +777,81 @@ L0 外部锚（anchors）      ── SWE-bench Verified 子集（已有 30）+ 
   - **L3（扰动 gym）**：4/4 recovered、0 misfix、0 pseudo_fix、0 fabrication（api.omission 两格 evidence_valid=false 不计分母——agent 在使用受影响事实前无机会观察反证，符合 SSCBench 纪律）。
   - 诊断：oracle 强度 strong 402 / weak 11（413 场景）；blocked_env 门命中 1/62。
 - 22:00 · 启动 L1 补跑批 `first_eval_rerun`（8 格，parallel=4，runs-root 指向 first_eval/runs 以便重聚合）：v2-run-stream-modal.bare / add-spec-archive.bare+baseline / add-cost-observability.bare / fix-mobile-breakpoint.baseline / add-verify-contract-autodraft.baseline / fix-provider-transient-backoff.baseline / dsh-primary.baseline。完成后重跑 aggregate → report → index，再写 §15。
+
+---
+
+## §15 第一次评估结果（2027-01-01 10:08 → 2027-01-02 00:06，含补跑）
+
+> 原始数据：`evaluation/reports/first_eval/`（metrics.json / report.html / runs/ 70 条记录）；论文：`docs/paper/first-eval/`（中英 TeX + PDF）；数字宏由 `.fenix/tools/gen_results.py` 从记录生成。
+
+### 15.1 最终 SPEC 状态
+
+| 仓 | 目标 | pushed | 说明 |
+|---|---|---|---|
+| E | 20 | **24/24**（20 原始 + 4 评估期补立 fix/add） | 全部 pushed，0 frozen；评估期补立：`add-l2-card-executor`、`add-evaluation-integration-runner`、`fix-meta-eval-report-hygiene`、`fix-run-bare-untracked-collapse`、`fix-run-bare-sandbox-env`、`fix-l2-card-exec-nfr-scan-scope` |
+| H | 1 | **1/1** | `add-spec-provenance-block`（只经 sm 接口改状态） |
+
+评估器缺陷修复全部走流水线（fast-track，评测器测试为闸门），未手改主树。
+
+### 15.2 核心对照（配对 bootstrap，B=10000，seed 42）
+
+**L1 · 归档重放（harness baseline vs 裸智能体，配对 n=20，含补跑）**
+
+| 指标 | harness | 裸智能体 | 配对差 |
+|---|---|---|---|
+| 通过 | **15/20** | **0/20** | **+0.750**，95% CI **[0.550, 0.950]** |
+| 场景保持率（均值） | 0.76 | 0.35 | |
+| 中位墙钟 | 36 min | 31 min | |
+| 中位 token | 6.5M | **11.4M** | 裸 **1.8×** |
+| 按时代 | S 6/6 · A 5/7 · R 4/7 | 0/6 · 0/7 · 0/7 | |
+
+裸智能体在 20 个真实归档任务上**全部失败**，且 token 用量是 harness 的 1.8 倍。场景保持率 0.76 vs 0.35 以连续量证实同一结论。返工率 0.21 vs 0.00（裸无「返工」概念——它一次都不返工，直接交未完成的）。
+
+**L2 · 绿地需求卡（harness fenix vs 裸智能体，配对 n=12）**
+
+| 指标 | harness | 裸智能体 | 配对差 |
+|---|---|---|---|
+| 通过 | 7/12 | 9/12 | **−0.167**，95% CI **[−0.417, 0.000]**（含 0） |
+| 中位墙钟 | 9 min | 5 min | |
+| 中位 token | 2.08M | 0.61M | harness **3.4×** |
+| 按族 | api 1/2 · cli 0/2 · cross 1/2 · lib 2/2 · migration 1/2 · web 2/2 | 1/2 · 2/2 · 1/2 · 2/2 · 1/2 · 2/2 | 仅 cli 族差 2 |
+
+**无显著差异**（正确读法：未证明有益），但 harness 成本 **3.4×**。等 token 预算下通过率：harness 0.70–0.75 vs 裸 0.47——预算对齐后 harness 反超，说明 L2 的「不占优」是「小任务上规划/验证的开销占比过高」而非能力问题。
+
+**L3 · 扰动 gym**：4/4 recovered，0 misfix / 0 pseudo_fix / 0 fabrication；证据有效 2/4（api.omission 两格窗口 70ms 内关闭，agent 无观察机会，按 SSCBench 纪律不计分母）。
+
+### 15.3 产品层 / 护栏 / 自主性
+
+- 产品层：P1 接通（L2 隐藏测试 + 静态分析）；本轮 12 卡可维护性/安全/性能三项在修复缺陷 #5 后全部可判。
+- 护栏：pseudo_fix_rate / misfix_rate 检查机制在场且确认零事件（70 条记录）；blocked_env 门命中 2/70（均为正确归因）。
+- 自主五卡：autonomous_completion_rate harness 0.92 / 裸 1.0（裸的 1.0 是伪值——它总是「完成」）；autonomy_level A0–A4 证据门控推导 `derive-autonomy-level-metric` 已 pushed 但本轮未跑推导（记未覆盖）。
+
+### 15.4 成本
+
+记录口径 $324（cap $800，未触发）；**口径缺口**：裸臂 cost 为 CLI 按 Anthropic 牌价估 glm token（高估），harness L1 臂 37 条 cost_unknown（低估）。token 比较精确，成本比较仅作量级参考。
+
+### 15.5 诊断
+
+oracle 强度 strong 402 / weak 11（413 场景，97% 强）；等 token 预算通过率见 15.2；blocked_parked 2；framework_error 1（切换 kill）；infra 1；协议重跑 2。
+
+### 15.6 问题与处置清单
+
+| # | 问题 | 类别 | 处置 |
+|---|---|---|---|
+| 1 | `git status --porcelain` 折叠未跟踪目录致 bare 格误拒 | 评测器 | fix-run-bare-untracked-collapse（pushed） |
+| 2 | bare 子进程无 IS_SANDBOX，root 拒绝 bypassPermissions | 评测器 | 环境修复 + fix-run-bare-sandbox-env（pushed） |
+| 3 | 主机级 fenixd 全量重启（05:40:43Z，13 个 daemon 同毫秒，非本程序所为）截断 3 格 → 判 fail | 环境 + 评测器 | 补跑 3 格（2 恢复 pass，1 稳定 fail）；改进项：shutdown 标记识别为 infra |
+| 4 | run_bare 超时 killpg 够不到 claude 派生的孙进程 | 评测器 | 改进项（记录） |
+| 5 | L2 nfr_tests 扫到 .fenix/ 悬空软链 → fenix 臂系统 fail | 评测器 | fix-l2-card-exec-nfr-scan-scope（pushed）；api-01.fenix 离线重判 pass |
+| 6 | dsh-primary 患者提交自带 WIP 冲突 → blocked | 基架构造 | 补跑 pass → 记 flaky；改进项：build_sandboxes 预演 merge |
+| 7 | 切换并行度 kill 在飞格 ×3 | 自伤 | 补跑；教训：等在飞格自然收口 |
+| 8 | 成本口径（裸 CLI 牌价 / baseline None / 层间护栏） | 评测器 | 记入局限 + 改进项 |
+| 9 | 同格两次运行一过一败：add-spec-archive（P1 pass → 本轮 parked fail）、dsh-primary（blocked → pass） | harness flaky | 如实报告，是 run-to-run 不稳定的首批实证 |
+
+### 15.7 未覆盖项
+
+- 自主级别推导（A0–A4）未跑；lead_time / flow_time_wait / flow_efficiency 为 null（需 daemon 侧时间戳，写侧 P1）；pseudo_fix/misfix 机制在场但本轮 L1 未产出计数（bare 伪修复检测需 --rejudge 批跑，留待下一轮）。
+- L3 仅 4 格冒烟，非完整矩阵（4 层 × 3 故障 × 5 基座）。
+- L2 仅 12/30 卡（低中档）；高档卡、跨族组合未测。
+- 单模型（glm-5.3-flash）、单提供方、单仓库历史（L1）。
+- meta-eval 敏感性批（`run-meta-eval-sensitivity-batch`）未跑。
