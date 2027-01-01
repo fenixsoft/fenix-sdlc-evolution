@@ -855,3 +855,4 @@ oracle 强度 strong 402 / weak 11（413 场景，97% 强）；等 token 预算�
 - L2 仅 12/30 卡（低中档）；高档卡、跨族组合未测。
 - 单模型（glm-5.3-flash）、单提供方、单仓库历史（L1）。
 - meta-eval 敏感性批（`run-meta-eval-sensitivity-batch`）未跑。
+- 00:10 · **程序完成**。补跑 8 格全部有效（3 截断伪影格 2 恢复 pass、1 稳定 fail；dsh-primary blocked→pass；add-spec-archive P1 pass→parked fail；4 bare 全 fail）。重聚合 70 条记录；论文终稿 `docs/paper/first-eval/main_zh.pdf`（11 页）/ `main_en.pdf`（12 页）+ TeX 源 + `paper_numbers.json` 数字快照；§15 写入。`.fenix/config.yaml` 夜间车道恢复，与备份逐行一致。评测观测面（静态报告 :8790 / 公网 :18790、MLflow :5000）继续在线供查阅。
