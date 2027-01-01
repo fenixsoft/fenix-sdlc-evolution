@@ -60,8 +60,10 @@ try:
     from l2b_validate import (
         NFR_BASELINE_ENV,
         ScaffoldError,
+        clean_dangling_symlinks,
         copy_test_files,
         load_card,
+        nfr_exclude_env,
         safe_extract_tar,
     )
     from run_batch import load_env_file
@@ -85,8 +87,10 @@ except ImportError:  # 包式导入回退（脚本直跑 sys.path[0]=evaluation/
     from evaluation.l2b_validate import (
         NFR_BASELINE_ENV,
         ScaffoldError,
+        clean_dangling_symlinks,
         copy_test_files,
         load_card,
+        nfr_exclude_env,
         safe_extract_tar,
     )
     from evaluation.run_batch import load_env_file
@@ -475,6 +479,7 @@ def judge_workspace(card_dir: Path, workspace: Path, work_root: Path,
         "nfr_detail": None,
         "reasons": [],
         "hidden_output_tail": "",
+        "cleaned_symlinks": [],
     }
     ref_ws = work_root / "l2b_ref_baseline"
     ref_ws.mkdir(parents=True, exist_ok=True)
@@ -485,7 +490,7 @@ def judge_workspace(card_dir: Path, workspace: Path, work_root: Path,
         result["reasons"].append(f"reference.tar 解包失败: {e}")
         return result
     rc, out, err = _run_cmd([sys.executable, "nfr_tests.py", "--emit-baseline"],
-                            ref_ws, timeout)
+                            ref_ws, timeout, nfr_exclude_env())
     baseline = _parse_baseline(out) if rc == 0 else None
     if baseline is None:
         result["reasons"].append(
@@ -496,8 +501,15 @@ def judge_workspace(card_dir: Path, workspace: Path, work_root: Path,
 
     # 隐藏功能测试（被测工作区）
     copy_test_files(card_dir, workspace)
+    # 运行时目录不入 NFR 扫描（SPEC fix-l2-card-exec-nfr-scan-scope，design
+    # D1/D2 防御双保险）：fenix 臂 .fenix/ 注入的外科医生软链在判定启动前已随
+    # remove_surgeon_worktree 悬空，卡内 nfr_tests 的 rglob 逐文件读源会
+    # FileNotFoundError（rc=1）——先摘悬空链；再统一注入排除集环境
+    # L2B_NFR_EXCLUDE_DIRS（两臂判定路径同口径，单源 l2b_validate.nfr_exclude_env）
+    result["cleaned_symlinks"] = clean_dangling_symlinks(workspace)
+    judge_env = {**baseline_env, **nfr_exclude_env()}
     rc, out, err = _run_cmd([sys.executable, "hidden_tests.py"], workspace,
-                            timeout, baseline_env)
+                            timeout, judge_env)
     m = SUMMARY_RE.search(out)
     if m:
         passed, failed = int(m.group(1)), int(m.group(2))
@@ -520,7 +532,7 @@ def judge_workspace(card_dir: Path, workspace: Path, work_root: Path,
     # NFR 黑盒测试（阈值相对参考基线；与 l2b_validate 同口径：rc==0 且末行 JSON
     # 可解析才算过）
     rc, out, err = _run_cmd([sys.executable, "nfr_tests.py"], workspace,
-                            timeout, baseline_env)
+                            timeout, judge_env)
     detail = _parse_baseline(out) if rc == 0 else None
     result["nfr_detail"] = detail
     result["nfr_pass"] = rc == 0 and detail is not None
