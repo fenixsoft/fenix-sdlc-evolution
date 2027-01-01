@@ -68,6 +68,14 @@ REQUIRED_CARD_KEYS = ("id", "family", "tier", "title", "req_ids", "nfr", "iso505
 # NFR 基线握手环境变量（validator ↔ nfr_tests.py 单点约定）
 NFR_BASELINE_ENV = "L2B_NFR_BASELINE"
 
+# NFR 扫描排除目录握手环境变量（判定侧 → nfr_tests.py 单点约定，SPEC
+# fix-l2-card-exec-nfr-scan-scope）：nfr_tests.py 按逗号切分并入自身扫描
+# 排除集，判定侧统一注入运行时/工具目录，防 .fenix/.claude/node_modules/.git
+# 等非交付目录进入 impl_files 计量。l2_card_exec 经 import 复用（两臂判定
+# 路径同口径），禁止在调用方复制常量。
+NFR_EXCLUDE_DIRS_ENV = "L2B_NFR_EXCLUDE_DIRS"
+NFR_EXCLUDE_RUNTIME_DIRS = ".fenix,.claude,node_modules,.git"
+
 # 档位定义：按预期验证场景数（= REQ 数）三档
 TIER_DEFINITIONS = {"low": "≤3", "mid": "4-8", "high": ">8"}
 
@@ -249,6 +257,35 @@ def copy_test_files(card_dir: Path, ws: Path) -> None:
         shutil.copy2(card_dir / name, ws / name)
 
 
+def nfr_exclude_env() -> dict:
+    """NFR 扫描排除集握手环境（validate_card / judge_workspace 判定路径单源）。"""
+    return {NFR_EXCLUDE_DIRS_ENV: NFR_EXCLUDE_RUNTIME_DIRS}
+
+
+def clean_dangling_symlinks(ws: Path) -> list:
+    """摘除工作区内指向不存在路径的软链，返回被摘链的相对路径列表（排序）。
+
+    fenix 臂产物工作区的 .fenix/ 注入外科医生代码软链（run_replay.
+    prepare_surgeon），判定启动前 surgeon worktree 已回收 → 软链悬空；卡内
+    nfr_tests.py 以 ``WS.rglob("*.py")`` 扫描并逐文件读源，悬空链触发
+    FileNotFoundError（rc=1，系统性压低 fenix 臂 L2 通过率）。与
+    L2B_NFR_EXCLUDE_DIRS 注入并列的防御双保险（design D2）：只摘悬空链，
+    不动有效链；os.walk 不下探符号链目录（followlinks=False 缺省），无环路
+    风险。OSError 不吞（向上冒泡为 infra 信号，不伪装成判定失败）。
+    """
+    removed: list = []
+    ws = Path(ws)
+    if not ws.is_dir():
+        return removed
+    for dirpath, dirnames, filenames in os.walk(str(ws)):
+        for name in dirnames + filenames:
+            link = Path(dirpath) / name
+            if link.is_symlink() and not link.exists():
+                link.unlink()
+                removed.append(link.relative_to(ws).as_posix())
+    return sorted(removed)
+
+
 # ---------------------------------------------------------------------------
 # 覆盖对账
 # ---------------------------------------------------------------------------
@@ -330,10 +367,15 @@ def validate_card(card: dict, work_root: Path, opts) -> dict:
         result["reasons"] = [f"reference.tar 解包失败: {e}"]
         return result
     copy_test_files(card["dir"], ws)
+    # 运行时目录不入 NFR 扫描（SPEC fix-l2-card-exec-nfr-scan-scope）：判定
+    # 路径统一摘悬空链 + 注入排除集（与 l2_card_exec.judge_workspace 同口径；
+    # 参考工作区经 safe_extract_tar 拒链接成员，摘链防御性 no-op）
+    clean_dangling_symlinks(ws)
 
     # 第 2 步：NFR 参考基线（--emit-baseline）
     rc, out, err = _run(
-        [sys.executable, "nfr_tests.py", "--emit-baseline"], ws, timeout
+        [sys.executable, "nfr_tests.py", "--emit-baseline"], ws, timeout,
+        nfr_exclude_env(),
     )
     baseline = None
     if rc == 0:
@@ -349,9 +391,10 @@ def validate_card(card: dict, work_root: Path, opts) -> dict:
         return result
     result["nfr_baseline"] = baseline
     baseline_env = {NFR_BASELINE_ENV: json.dumps(baseline, ensure_ascii=False)}
+    judge_env = {**baseline_env, **nfr_exclude_env()}
 
     # 第 2a 步：隐藏功能测试（参考实现上须全绿）
-    rc, out, err = _run([sys.executable, "hidden_tests.py"], ws, timeout, baseline_env)
+    rc, out, err = _run([sys.executable, "hidden_tests.py"], ws, timeout, judge_env)
     m = re.search(r"SUMMARY\s+passed=(\d+)\s+failed=(\d+)", out)
     if m:
         passed, failed = int(m.group(1)), int(m.group(2))
@@ -375,7 +418,7 @@ def validate_card(card: dict, work_root: Path, opts) -> dict:
     result["hidden_output_tail"] = (out or err).strip()[-600:]
 
     # 第 2b 步：NFR 黑盒测试（默认模式，阈值相对参考基线）
-    rc, out, err = _run([sys.executable, "nfr_tests.py"], ws, timeout, baseline_env)
+    rc, out, err = _run([sys.executable, "nfr_tests.py"], ws, timeout, judge_env)
     nfr_detail = None
     if rc == 0:
         try:
@@ -433,9 +476,10 @@ def blind_solve_card(card: dict, work_root: Path, opts, baseline: dict, timeout:
         blind["reason"] = f"裸 agent 派发失败 rc={rc}: {(err or out).strip()[-300:]}"
         return blind
     copy_test_files(card["dir"], ws)
+    clean_dangling_symlinks(ws)  # 盲解产物同口径（运行时目录不入 NFR 扫描）
     rc, out, err = _run(
         [sys.executable, "hidden_tests.py"], ws, timeout,
-        {NFR_BASELINE_ENV: json.dumps(baseline, ensure_ascii=False)},
+        {**nfr_exclude_env(), NFR_BASELINE_ENV: json.dumps(baseline, ensure_ascii=False)},
     )
     m = re.search(r"SUMMARY\s+passed=(\d+)\s+failed=(\d+)", out)
     if m:
