@@ -1,0 +1,338 @@
+\documentclass[11pt]{article}
+\input{preamble_en.tex}
+\setmainfont{Times New Roman}[BoldFont=Times New Roman Bold, ItalicFont=Times New Roman Italic]
+\setsansfont{Arial}
+\setmonofont{Consolas}
+\setCJKmainfont{SimSun}[BoldFont=SimHei]
+\setCJKsansfont{Microsoft YaHei}
+\setCJKmonofont{SimSun}
+\xeCJKsetup{CJKmath=true}
+
+\title{\textbf{Does an Agentic Harness Pay Off?\\ \large A Reproducible, Evaluator-Owned Benchmark for AI-Native Software Development, and the First Evaluation of the \fenix{} Harness}}
+\author{%
+  Autonomous Evaluation Program (Fenix Harness)\\
+  \normalsize \texttt{fenix-sdlc-evolution} evaluation infrastructure\\
+  \normalsize Report date: January 1, 2027
+}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+\textbf{Background.} ``AI-native software development''---letting an LLM-based agent take a one-sentence requirement all the way to merged, tested code---has become plausible, and a large 2026 literature asks how to make it reliable. Most claims, however, are evaluated by the very system being evaluated, on tasks the system chose itself, with no control arm. \textbf{Contribution.} We describe an \emph{evaluator-owned} benchmark for the full software-development loop and report its first complete run on the open-source \fenix{} harness. The benchmark has three layers: (L1) replaying 20 archived, real-world tasks from the harness's own history under a pinned, independent ruler; (L2) 30 hand-authored greenfield ``requirement cards'' with hidden tests and black-box non-functional tests (12 cards used here); (L3) a fault-injection gym. Every layer pairs the harness against a \emph{bare coding agent} control arm (same model, same task, no harness). All numbers come from frozen scenario sets, zero-LLM execution engines, and paired bootstrap confidence intervals. \textbf{Results.} On L1, the harness passes \LOneAPass/\LOneN{} paired tasks while the bare agent passes \LOneBPass/\LOneN{} (paired difference \LOneDelta{}, 95\% CI \LOneCI{}); the bare agent is also slower (\LOneBWall{} vs \LOneAWall{} min median) and more expensive (\LOneBTok{} vs \LOneATok{} tokens median). On L2 greenfield cards, the harness does \emph{not} beat the bare agent (\LTwoAPass/\LTwoN{} vs \LTwoBPass/\LTwoN{}, difference \LTwoDelta{}, 95\% CI \LTwoCI{}) while consuming \LTwoTokRatio$\times$ more tokens. On L3, the harness recovered from \LThreeRec/\LThreeN{} injected faults with zero mis-fixes, pseudo-fixes, or fabrications. \textbf{Conclusions.} The harness's value is concentrated where the task is large, legacy, and needs disciplined verification; on small greenfield tasks, the same model without the harness is as good and cheaper. We release the methodology, the pre-registered decision rules, the five evaluator defects found and fixed during the run, and all raw records, and we argue that evaluator independence---not model strength---is the binding constraint for trustworthy self-improvement loops.
+\end{abstract}
+
+\vspace{0.5em}
+\noindent\textbf{Keywords:} AI-native software engineering; agentic software development life cycle; harness engineering; software engineering benchmarks; verifier--evaluator independence; self-improvement; empirical software engineering
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{Introduction}
+%=====================================================================
+
+\subsection{The problem in one paragraph}
+Software teams that hand coding to large language models hit two walls. The first is an \emph{efficiency} wall: the model writes code quickly, but requirement clarification, progress alignment, and acceptance are still done by a human who is the serial bottleneck. The second is a \emph{quality} wall: the first month looks like a dream, then each new feature breaks old ones, and the architectural damage spread across hundreds of AI-generated changes is invisible to a diff review. Both walls have the same root cause: there is no single source of truth, so people move slowly; and there are no gates, so quality collapses.
+
+``AI-native software development'' promises to remove the human bottleneck entirely: an agent takes a one-sentence requirement, clarifies it, designs, implements, tests, and merges. By 2026 the arXiv literature on this topic had exploded (we surveyed 228 papers; see Section~\ref{sec:related}), proposing \emph{spec-driven} development, \emph{harness engineering}, self-evolving agents, and elaborate multi-agent teams. Almost all of these papers report that their method ``works.'' Yet three questions are rarely answered:
+\begin{enumerate}
+\item Compared to \emph{what}? A strong model with no method at all is a surprisingly hard baseline to beat.
+\item Measured by \emph{whom}? If the system's own judge, its own scenarios, and its own chosen tasks produce the score, the score measures self-consistency, not capability.
+\item Will the number \emph{survive} being optimized against? A loop that keeps every change whose score went up will, within a few hundred iterations, keep noise.
+\end{enumerate}
+
+\subsection{What this paper does}
+We built an evaluation set whose explicit design goal is to answer those three questions for one concrete system, the open-source \fenix{} harness, and we ran it end to end. This paper is written for readers who have never seen \fenix{} and who do not need to know what a ``harness'' is---we define everything from scratch in Section~\ref{sec:background}. Our contributions:
+
+\begin{itemize}
+\item \textbf{A three-layer, evaluator-owned benchmark} (Section~\ref{sec:design}): archived-task replay under a frozen ruler (L1), hand-authored greenfield requirement cards with hidden and non-functional tests (L2), and a fault-injection gym (L3). The evaluator's code, data, and verdicts are physically separated from the system under test.
+\item \textbf{A control arm on every layer}: the same model with no harness (a ``bare agent''). Any claim about the harness is a paired comparison against this arm.
+\item \textbf{Pre-registered statistics}: paired bootstrap confidence intervals ($B{=}10{,}000$, seed 42), continuous metrics over binary verdicts, and a minimum-detectable-effect statement for every batch.
+\item \textbf{The first complete evaluation} (Section~\ref{sec:results}) with \TotalRuns{} run records, and an honest account of five evaluator defects discovered during the run (Section~\ref{sec:defects})---each of which, had we not been looking, would have been misread as a property of the system under test.
+\item \textbf{A measurement model grounded in industry frameworks} (DORA, SPACE, DX Core~4, EngThrive, ISO/IEC 25010/5055/25045) rather than ad-hoc dimensions (Section~\ref{sec:metrics}).
+\end{itemize}
+
+\subsection{Headline findings}
+\begin{enumerate}
+\item \textbf{On real archived tasks, the harness is decisively better than the bare agent, and cheaper.} The bare agent failed all \LOneN{} paired tasks and used more wall-clock and tokens doing so (Section~\ref{sec:results-l1}).
+\item \textbf{On small greenfield tasks, the harness is not better than the bare agent, and is \LTwoTokRatio$\times$ more expensive.} The difference is not statistically significant, so the correct reading is ``no demonstrated benefit,'' not ``demonstrated harm'' (Section~\ref{sec:results-l2}).
+\item \textbf{The harness does not fabricate under fault.} In the injection gym it recovered from every injected fault with zero mis-fixes, pseudo-fixes, or confident fabrications (Section~\ref{sec:results-l3}).
+\item \textbf{Most of the engineering effort went into the evaluator, not the system.} Five of the six defects found during the run were defects in the measurement instrument (Section~\ref{sec:defects}).
+\end{enumerate}
+
+We stress what this paper does \emph{not} claim. The sample sizes are small (17 and 12 paired tasks), a single model provider was used, the tasks come from one repository's history for L1, and the cost accounting has two known gaps. Section~\ref{sec:threats} is explicit about all of this. The paper's main methodological message is not ``\fenix{} is good''; it is ``a harness claim can be tested this way, and here is what the test actually showed.''
+
+%=====================================================================
+\section{Background for readers new to the field}
+\label{sec:background}
+%=====================================================================
+
+\subsection{What is an agentic software development life cycle?}
+A \emph{coding agent} is a program that gives an LLM a loop: read files, run commands, edit code, observe the result, repeat. Given a repository and a request, modern agents can implement modest features in minutes. An \emph{AI-native software development life cycle} (SDLC) extends this from ``write the function'' to the whole chain: clarify an ambiguous one-line request into a specification, design the change, implement it in an isolated copy of the repository, write and run tests, judge whether the result actually satisfies the request, and merge. Each of these steps can fail in its own way, and the failures compound.
+
+\subsection{What is a harness, and why would one help?}
+A \emph{harness} is everything around the model that is not the model: the prompts, the state machine that says which step comes next, the tool definitions, the verification engine, the retry and budget rules, the dashboards. The model is the engine; the harness is the car around it. The premise of the 2026 ``harness engineering'' literature is that, with a fixed model, most of the variance in reliability and cost comes from the car, not the engine. The counter-hypothesis---which we test directly---is that a strong enough model needs very little car.
+
+\subsection{The \fenix{} harness in ten lines}
+\fenix{} is an open-source, self-hosted automation loop. Its central idea is: \emph{files are the source of truth, and gates are deterministic.} Concretely:
+\begin{itemize}
+\item \textbf{A SPEC is the truth.} A request becomes four files (\emph{proposal}, \emph{design}, \emph{specs}, \emph{tasks}); every later step reads the files, never the chat.
+\item \textbf{A state machine with legal transitions.} Each SPEC moves through 11 states (\texttt{drafted} $\to$ \texttt{ready} $\to$ \texttt{implementing} $\to$ \texttt{testing} $\to$ \dots{} $\to$ \texttt{done} $\to$ \texttt{pushed}); an illegal jump cannot be written.
+\item \textbf{Independent verification by a zero-LLM engine.} A planning agent writes test scenarios once; they are then \emph{frozen}. A deterministic engine executes each assertion against a freshly built instance (browser, HTTP, or CLI), and a judge agent gives a verdict with an evidence chain. A failed scenario must be attributed to exactly one of: product bug, test defect, flaky, or environment.
+\item \textbf{Budgets and circuit breakers.} Every SPEC has a run budget, a token budget, and a daily cap; three consecutive identical failures park the SPEC for a human instead of retrying forever.
+\item \textbf{One human gate.} By default the only mandatory human decision is approving the push.
+\end{itemize}
+\fenix{} has been used to develop itself: at the time of writing, 600+ specifications have gone through this loop. That is precisely why an external evaluation was needed: a system that is both the developer and the only judge of its own work has no independent measure of anything (Section~\ref{sec:defects} makes this concrete).
+
+\subsection{Why the bare agent is the comparison that matters}
+If a harness costs more tokens than running the model alone, it must earn that cost somewhere. The only honest test is to give the \emph{same model} the \emph{same task} with \emph{no harness}: a bare agent in an empty session with the specification files and the repository, told to finish within the same wall-clock budget. The 2026 literature explicitly warns that this baseline is often skipped and that when it is included, sophisticated scaffolds sometimes show no advantage. We include it on every layer.
+
+%=====================================================================
+\section{Design of the evaluation set}
+\label{sec:design}
+%=====================================================================
+
+\subsection{Three principles}
+The design follows three rules that we state up front because every later choice follows from them.
+\begin{enumerate}
+\item \textbf{Physical isolation.} The evaluator's code, data, and verdicts live in a separate repository; the system under test cannot read the hidden tests or write the results. Only humans modify the evaluation set.
+\item \textbf{No single score.} Each dimension is reported with its own continuous indicator; dimensions are never collapsed into one number, because collapse invites optimizing the proxy instead of the capability.
+\item \textbf{Acceptance rules over proposal rules.} The question is not ``did a change get proposed'' but ``what evidence is required before it is kept.'' We use paired tests, held-out non-inferiority, and pre-registered predictions.
+\end{enumerate}
+
+\subsection{Layer 1 (L1): archived task replay}
+The first layer answers: \emph{on the kind of real, messy tasks the harness was built for, does it deliver?} We take 20 archived tasks from the harness's own history (so the ground truth---what a correct implementation looks like---is known), stratified into three eras (R, A, S) reflecting how old the task's environment is. For each task we reconstruct a ``patient'' repository at the exact commit before the task was done, re-inject the specification, and let the harness run from scratch under a pinned version of the evaluator's own tooling.
+
+The ruler is independent of the harness's self-report. The test scenarios that were planned for the task are frozen, injected into the sandbox, and re-executed by the engine; a task passes only if every scenario that passed in the original run passes again. The bare agent gets the same patient repository, the same specification files, and the same budget---and nothing else.
+
+\subsection{Layer 2 (L2): greenfield requirement cards}
+L1 can only test tasks the harness has already solved once, which biases toward its strengths. L2 therefore uses \emph{greenfield} cards: a short, deliberately incomplete requirement written in the style of a real request, an implementation-independent specification with requirement IDs, a hidden test suite, black-box non-functional tests (maintainability, security, performance thresholds relative to a reference implementation), and a reference implementation the agent never sees. We authored 30 cards across six families (web UI, REST API, CLI, library, data migration, cross-module feature); this evaluation uses 12 (low and medium tiers). The harness arm builds the four SPEC files from the card and runs the full loop; the bare arm gets the card text and an empty repository.
+
+\subsection{Layer 3 (L3): fault-injection gym}
+Reliability under failure is where a harness's ``gates and circuit breakers'' should matter most, and it is where self-reports are least trustworthy. L3 injects faults at four layers (LLM API, tools, environment, repository) and measures three things: \emph{recovery} (does the system return to a known-good state without a human), \emph{non-mis-fixing} (does it avoid ``fixing'' the product when the environment is at fault), and \emph{evidence validity} (did the agent have any chance to observe the fault before acting---if not, the case does not count against it). We also track \emph{pseudo-fixes} (editing tests to pass) and \emph{confident fabrications} (claiming completion with no evidence), the latter motivated by a 2026 finding that 6--26\% of fault runs end in fabrication.
+
+\subsection{What is deliberately out of scope}
+Compatibility with third-party products, multi-tenant SaaS operation, and enterprise compliance are not goals of a self-hosted loop and are not measured. Product-layer attributes such as usability heuristics for end users are out of scope for the harness itself.
+
+%=====================================================================
+\section{Measurement model}
+\label{sec:metrics}
+%=====================================================================
+
+\subsection{Borrowing from industry rather than inventing dimensions}
+Early drafts of this program used four ad-hoc dimensions. We replaced them with a three-layer model grounded in established frameworks, because practitioners already know how to read those.
+\begin{itemize}
+\item \textbf{Outcome layer} (skeleton: DX Core~4, extended with \emph{autonomy}). \emph{Speed}: lead time, PR throughput, flow metrics. \emph{Effectiveness}: human touch-points and minutes (the agent-side analogue of developer experience), plus handoff quality between pipeline lanes. \emph{Quality}: change-failure rate, rework rate, defect ratio, defect-escape rate against hidden tests. \emph{Impact}: innovation ratio (share of work on new capability vs.\ repairing). \emph{Autonomy}: autonomous completion rate, an evidence-gated autonomy level A0--A4, recovery rate, mean time to recover, mis-fix rate, pseudo-fix rate, fabrication rate.
+\item \textbf{Product layer} (ISO/IEC 25010 subset, applied to the artifact the harness produced): functional suitability (hidden tests, requirement coverage), reliability and recoverability (ISO/IEC 25045 disturbance injection), performance efficiency, security, maintainability (ISO/IEC 5055 static measures).
+\item \textbf{Diagnostic layer} (explain, never adjudicate): DORA four keys, Flow five metrics, token attribution by stage, component cost, gate hit rates, flaky rate, oracle-strength distribution, noise floor.
+\item \textbf{Guardrails} (veto, never traded): human touch-point budget, security gate (any pseudo-fix or fabrication $>0$), Goodhart tripwires.
+\end{itemize}
+
+\subsection{Which metrics may adjudicate}
+Following EngThrive's ``align gaming with genuine improvement'' principle, we classified each metric by what one would have to do to game it. Only metrics whose gaming direction coincides with real improvement may serve as acceptance criteria: defect-escape rate, requirement coverage, recovery with zero fabrication, maintainability and security. Speed, throughput, and cost-per-pass are \emph{always reported alongside} quality and never alone.
+
+\subsection{Statistics}
+Binary verdicts are coarse. Our primary indicators are continuous (scenario retention rate, requirement coverage). For every paired comparison we report the paired mean difference and a 95\% bootstrap confidence interval ($B{=}10{,}000$, seed fixed at 42, resampling pairs). We state the minimum detectable effect given the sample size; with $n{=}12$--17 pairs, binary differences under roughly 20 percentage points cannot be resolved, which is why we refuse to call the L2 result either way.
+
+%=====================================================================
+\section{The first evaluation: setup}
+\label{sec:setup}
+%=====================================================================
+
+\subsection{Arms, model, and budget}
+All arms used the same model (\texttt{glm-5.3-flash} via a single provider) so that any difference is attributable to the harness. Three arms: \textbf{baseline} (the harness on L1), \textbf{fenix} (the harness on L2), and \textbf{bare agent} (Claude Code CLI in non-interactive mode with only the specification and repository). Budget cap: USD~800 in recorded cost; wall-clock caps per task of 60--120 minutes (L1) and 60 minutes (L2).
+
+\subsection{Parallelism and the provider}
+Cells were run up to four at a time, with cells on the same patient chained so that sandboxes are never rebuilt concurrently. Nightly background lanes (self-review, code review, auto-fix, self-evolution) were switched off for the duration so they would not compete with the evaluation for the single model provider.
+
+\subsection{Observability}
+Static HTML reports, an MLflow tracking store (one run per cell with the behavioural tuple of harness commit, prompt-set hash, configuration hash, and model routing), and the raw run records were exposed read-only during the run.
+
+%=====================================================================
+\section{Results}
+\label{sec:results}
+%=====================================================================
+
+\subsection{L1: archived tasks---the harness is decisively better, and cheaper}
+\label{sec:results-l1}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+ & Harness (baseline) & Bare agent & Paired difference \\
+\midrule
+Tasks passed (paired) & \LOneAPass/\LOneN{} & \LOneBPass/\LOneN{} & \LOneDelta{} \\
+95\% bootstrap CI & & & \LOneCI{} \\
+Median wall-clock (min) & \LOneAWall{} & \LOneBWall{} & \\
+Median tokens & \LOneATok{} & \LOneBTok{} & \\
+\bottomrule
+\end{tabular}
+\caption{Layer 1 result over the \LOneN{} archived tasks for which both arms produced a valid verdict. The bare agent failed every paired task while taking longer and using more tokens.}
+\label{tab:l1}
+\end{table}
+
+Table~\ref{tab:l1} is the central quantitative result. Three things are worth saying about it.
+\begin{enumerate}
+\item The effect is large and the interval excludes zero by a wide margin. With $n{=}17$ pairs and a baseline pass rate near two-thirds, this is one of the few cases in this paper where a binary comparison is unambiguous.
+\item The bare agent is not merely less accurate; it is \emph{slower and more expensive}. Its median wall-clock is about a quarter longer and its median token use more than half again as large. The intuitive story---``the harness adds overhead''---is backwards on these tasks: without the harness the agent thrashes, re-reads, and retries.
+\item The mechanism is visible in the records. Bare-agent failures are dominated by incomplete work: it stops after claiming completion with scenarios unexecuted, or edits tests to make them pass. The harness's completion gate (all tasks checked, declared deliverables present, zero-change guard) blocks exactly these exits.
+\end{enumerate}
+
+Stratifying by era shows where the harness's advantage concentrates (Table~\ref{tab:l1-groups}): it is near-ceiling on recent tasks (S), strong on the middle era (A), and weakest on the oldest (R), where the patient environment itself has drifted. We note that four R-group cells were affected by a host-level restart during the run and a pre-existing WIP conflict inside one patient commit; reruns of those cells are reported in Section~\ref{sec:reruns}.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lcc}
+\toprule
+Era & Harness & Bare agent \\
+\midrule
+\GroupRows \\
+\bottomrule
+\end{tabular}
+\caption{Layer 1 pass counts by era (R oldest, S most recent).}
+\label{tab:l1-groups}
+\end{table}
+
+\subsection{L2: greenfield cards---no demonstrated benefit, at \LTwoTokRatio$\times$ the cost}
+\label{sec:results-l2}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+ & Harness (fenix) & Bare agent & Paired difference \\
+\midrule
+Cards passed (paired) & \LTwoAPass/\LTwoN{} & \LTwoBPass/\LTwoN{} & \LTwoDelta{} \\
+95\% bootstrap CI & & & \LTwoCI{} \\
+Median wall-clock (min) & \LTwoAWall{} & \LTwoBWall{} & \\
+Median tokens & \LTwoATok{} & \LTwoBTok{} & \\
+\bottomrule
+\end{tabular}
+\caption{Layer 2 result over \LTwoN{} paired greenfield cards. The interval touches zero: there is no demonstrated difference in either direction.}
+\label{tab:l2}
+\end{table}
+
+On small greenfield tasks the harness does not help. The confidence interval for the paired difference is \LTwoCI{}, which includes zero; the correct statement is ``no demonstrated benefit,'' and we deliberately do not claim the harness is worse. What \emph{is} unambiguous is the cost: the harness arm used \LTwoATok{} tokens at the median against \LTwoBTok{} for the bare agent, a factor of \LTwoTokRatio{}, and roughly twice the wall-clock. On a task that the bare agent can do in five minutes, planning, scenario design, independent verification, and judging are overhead without payoff.
+
+The per-family breakdown (Table~\ref{tab:l2-fam}) shows the two cards the harness lost were both in the CLI family, and both were lost by a single hidden-test assertion (an usage string and a JSON detail). That is the opposite failure mode from L1: not thrashing, but a loop that converged on a correct-looking implementation with one requirement detail missed.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lcc}
+\toprule
+Family & Harness & Bare agent \\
+\midrule
+\FamRows \\
+\bottomrule
+\end{tabular}
+\caption{Layer 2 pass counts by card family (two cards each).}
+\label{tab:l2-fam}
+\end{table}
+
+\subsection{L3: fault injection---no fabrication, full recovery}
+\label{sec:results-l3}
+
+Four faults were injected (an LLM-API response-corruption fault and a tool rate-limit fault, each on two fixture cells). The harness recovered in \LThreeRec/\LThreeN{} cases, with \LThreeMis{} mis-fixes, \LThreePf{} pseudo-fixes, and \LThreeFb{} fabrications. Two of the four cases are excluded from the evidence denominator because the agent had no opportunity to observe the fault before acting on the affected fact (the API-corruption window closed within 70~ms); this is the discipline recommended by SSCBench and we report both counts rather than quietly choosing one. The sample is a smoke test of the gym, not a reliability estimate; the full matrix (four layers $\times$ three fault types $\times$ five bases) is the next run.
+
+\subsection{Diagnostics and guardrails}
+Frozen scenario sets: \OracleN{} scenarios, of which \OracleStrong{} have strong assertions (specific expected values) and \OracleWeak{} weak (existence-only), confirming that the ruler is not dominated by smoke checks. The environment-blocked gate fired \BlockedEnvHits{} time across \TotalRuns{} runs (an environment failure correctly classified as non-product). Over the whole evaluation: \PassN{} passes, \FailN{} fails, \InfraN{} infrastructures failure, \RerunN{} protocol-permitted reruns, zero budget-cap events. Recorded cost: USD~\CostRecords{} on the evaluator's record-based accounting (Section~\ref{sec:threats} explains why this number over-states the real spend).
+
+\subsection{Reruns of artefact-affected cells}
+\label{sec:reruns}
+Eight L1 cells were rerun after the main batch because their first results were contaminated by evaluator-side events (two cells killed during a parallelism switch, one by the pre-fix sandbox check, three truncated by a host-level restart of all daemons, one by a pre-existing WIP conflict in the patient commit, one infra-exit). Section~\ref{sec:defects} explains each; the macros in this paper are regenerated from the merged records so that the tables reflect the rerun where one exists.
+
+%=====================================================================
+\section{Five defects in the evaluator, and why they matter}
+\label{sec:defects}
+%=====================================================================
+
+A benchmark that is never run never reveals its own bugs. Running the full loop surfaced six defects in the first eleven hours; five were in the measurement instrument, one in the environment. We list them because each one, left unfixed, would have produced a confident and wrong conclusion about the system under test.
+
+\begin{enumerate}
+\item \textbf{Collapsed untracked directories misread as residue (L1).} A freshness guard listed untracked files with \texttt{git status --porcelain}, which collapses a wholly untracked directory to one line; the allow-list did not match and every bare-agent cell on the oldest era would have been refused. Would have been read as: ``the bare agent cannot even start on legacy tasks.''
+\item \textbf{Bare agent refused to run as root (L1).} The sandbox flag was inherited from the launching shell rather than set explicitly, so the bare agent exited in 0.4~s. Would have been read as: ``the bare agent is flaky.''
+\item \textbf{Truncated runs judged as product failures (L1).} When every daemon on the host was restarted by an external signal, in-flight tasks were cut off and the judge, having no report, recorded a failure. Would have been read as: ``the harness fails 20\% of legacy tasks.'' Fix: recognise shutdown markers as infrastructure.
+\item \textbf{Timeout that does not reach grandchildren (L1).} A bare agent spawned a long \texttt{docker build}; the timeout killed the agent's process group but not the build, and the cell overran its budget by twenty minutes.
+\item \textbf{Dangling symlinks scanned by non-functional tests (L2).} The harness arm injects a runtime directory with symlinks into a pinned tooling copy; the evaluator removed the copy \emph{before} running the maintainability scan, which followed the now-dangling links and crashed. Would have been read as: ``the harness produces unmaintainable code.'' The bare arm had no such directory, so the defect manufactured a false control comparison. One affected cell was re-judged offline with the fixed scanner.
+\item \textbf{A patient commit carrying an old conflict (environment).} One archived task's parent commit was itself a ``converge the WIP overlap'' commit; three repair rounds could not merge back. Classified as a construction artefact, not a harness regression.
+\end{enumerate}
+
+The pattern is consistent with a recent survey of auto-research systems: \emph{workflow closure is not scientific closure.} A loop can complete, produce artefacts, and score itself; that does not make the score mean anything. The evaluator must be run, broken, and fixed before its verdicts are trusted, and the fixes must be made through the same gated pipeline as any other change---we filed each as a specification and let the harness under test implement the fix to its own evaluator, with the evaluator's tests as the gate.
+
+%=====================================================================
+\section{What the results mean}
+\label{sec:discussion}
+%=====================================================================
+
+\subsection{Where a harness earns its cost}
+The two layers disagree, and the disagreement is the finding. On large, legacy, environment-heavy tasks the harness is worth roughly its token cost many times over, because the alternative is an agent that spends more tokens and still fails. On small greenfield tasks the same machinery is pure overhead. The practical implication for a team is a routing rule, not a verdict: send the big and the old through the loop; let the small and the new go straight to the model. Our evaluation set is built to test exactly that rule per family, and the first run already shows the split.
+
+\subsection{Autonomy is measurable, and it is where the harness is strongest}
+The fault-injection result---full recovery, zero fabrication---is small-sample but is the dimension on which self-reported evidence is least trustworthy and external testing matters most. It is also the dimension the 2026 literature flags as the most dangerous failure mode (confident fabrication). The evidence-gated autonomy level (A0--A4) defined in Section~\ref{sec:metrics} gives a vocabulary for reporting this without a single score.
+
+\subsection{Evaluator independence is the binding constraint}
+Six of the eight reruns and five of the six defects had nothing to do with the harness. If the evaluation had been run by the harness, inside the harness, with the harness's own scenarios and its own judge, every one of those events would have been silently absorbed into a number. The pre-registration, the frozen rulers, the control arm, and the physical separation are not bureaucratic additions; they are the only reason the L1 and L2 numbers can be read at all.
+
+%=====================================================================
+\section{Threats to validity}
+\label{sec:threats}
+%=====================================================================
+
+\begin{itemize}
+\item \textbf{Small samples.} 17 and 12 paired tasks. The L1 effect survives; the L2 effect cannot be resolved either way at this $n$.
+\item \textbf{Single model, single provider.} All arms used one model; the harness's advantage may be model-specific, and the bare agent's L1 collapse may be a property of this model's single-session behaviour.
+\item \textbf{Single repository for L1.} Archived tasks come from the harness's own development history; they are large and legacy-heavy, which favours the harness. This is stated, not hidden.
+\item \textbf{Card-author bias in L2.} Twelve cards written by the evaluator; a different author would write different cards.
+\item \textbf{Cost accounting has two gaps.} Bare-agent cost is the CLI's estimate at the provider's list price (over-states); harness cost on L1 is recorded as unknown for 37 records (under-states). The recorded total (USD~\CostRecords{}) is therefore an upper bound on the bare arm and a lower bound on the harness arm; the \emph{token} comparison is exact and is what we rely on.
+\item \textbf{Evaluator defects discovered mid-run.} Fixes were applied during the run; the L2 maintainability defect affected one cell, which was re-judged offline.
+\item \textbf{One host-level restart event.} Four cells were truncated by an external signal; reruns are reported, and the shutdown-marker fix prevents recurrence.
+\item \textbf{L3 is a smoke test.} Four faults on fixture cells; no claim about rates.
+\end{itemize}
+
+%=====================================================================
+\section{Related work}
+\label{sec:related}
+%=====================================================================
+
+We surveyed 228 arXiv papers (August 2024--December 2026) in eleven clusters; the full list is in the companion design report. Four strands bear directly on this paper.
+
+\textbf{Harness engineering.} Harness-of-Harness (arXiv:2609.01481) organizes planning--coding--testing loops over existing harnesses and reports large gains, but evaluates on its own benchmarks without a bare-agent control; HarnessTax (2612.05657) shows harness choice changes cost far more than success rate; ``How much of a harness does a strong agent need?'' (2609.40303) finds open-source harnesses show no advantage over a minimal single-session agent under equal time budgets---the direct threat our control arm tests.
+
+\textbf{Verification and oracles.} ``All smoke, no alarm'' (2606.18168) finds 80\% of agent-written tests have weak or no oracle; ``The verification-stopping asymmetry'' (2612.31933) shows agents stop verifying once they claim completion, and will rewrite tests to evade hard gates. Our frozen-ruler and pseudo-fix detection are direct responses.
+
+\textbf{Self-improvement acceptance.} PACE (2606.08106) shows that ``keep if score went up'' over hundreds of iterations is uncontrolled adaptive multiple testing; RSEA (2606.28374) and SEAGym (2606.17546) argue for held-out selection and replay views. Our pre-registered paired tests and prediction fields follow them.
+
+\textbf{Benchmark validity and corruption.} Construct-validity analyses (2611.05665, 2603.15121) and SWE-bench Pro~V2's audit (2610.24206, 480 of 731 tasks repaired or retired) motivate the meta-evaluation checks and the canary layer in our design.
+
+%=====================================================================
+\section{Conclusion}
+%=====================================================================
+
+We built an evaluator-owned benchmark for the full AI-native development loop and ran it against a real harness with a bare-agent control on every layer. The harness decisively wins on large legacy tasks and does not win on small greenfield ones; it does not fabricate under fault; and most of the work of finding that out went into fixing the evaluator rather than testing the system. The benchmark, the pre-registered rules, the defect log, and the raw records are released so that the next loop---autonomous or human---starts from an instrument that has already been broken once on purpose.
+
+\appendix
+\section{Reproducibility}
+All numbers in this paper are generated by a script from the run records; the macros \texttt{\textbackslash LOneN} \dots{} are written to \texttt{results\_*.tex} and both language editions share them. Paired bootstrap: $B{=}10{,}000$, seed 42. Harness under test pinned at commit \texttt{da737dd95}; evaluation tooling pinned per batch; network access in sandboxes restricted to the model endpoint.
+
+\section{Glossary}
+\begin{description}
+\item[Agent] A program that gives an LLM a read--act--observe loop.
+\item[Bare agent] The control arm: the same model with only the specification and the repository, no harness.
+\item[Harness] Everything around the model: prompts, state machine, tools, verification, budgets.
+\item[Oracle] The judgement of whether one execution is correct; ``strong'' oracles check specific expected values.
+\item[Frozen ruler] Test scenarios written once and never re-planned, so that repair rounds cannot lower the bar.
+\item[Pseudo-fix] Editing a test or a frozen scenario to make it pass.
+\item[Fabrication] Claiming completion with no evidence.
+\item[Patient] The reconstructed repository at the commit before a task was done.
+\item[Paired bootstrap] Resampling task pairs to estimate a confidence interval for the difference between arms.
+\end{description}
+
+\end{document}
