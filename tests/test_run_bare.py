@@ -331,6 +331,48 @@ def test_incomplete_sandbox_exit1(root):
     assert rc == 1
 
 
+# ── 基线残留盘点 _baseline_residue（fix-run-bare-untracked-collapse）──
+
+
+def _make_bare_repo(root_dir, name):
+    """R 组形态仓：git 仓只有一个不含 tracked spec/ 的患者提交。"""
+    sb = root_dir / name
+    sb.mkdir(parents=True)
+    (sb / "README.md").write_text("patient repo\n", encoding="utf-8")
+    _git(["init", "-q"], sb)
+    _git(["add", "-A"], sb)
+    _git(["-c", "user.email=t@t", "-c", "user.name=t",
+          "commit", "-qm", "patient"], sb)
+    return sb
+
+
+def test_whitelisted_untracked_dir_not_residue(root):
+    # R 组形态：spec/ 整目录未跟踪且仅含白名单内四件套 → 不判残留
+    # （git 默认折叠输出 `?? spec/` 不匹配前缀会误判，-uall 逐文件放行）
+    rb = root["rb"]
+    sb = _make_bare_repo(root["root"], "bare-residue-clean")
+    ch = sb / "spec" / "changes" / SPEC
+    (ch / "specs").mkdir(parents=True)
+    (ch / "tasks.md").write_text("- [ ] 1.1 实现\n", encoding="utf-8")
+    (ch / "specs" / "s.md").write_text("## S\n", encoding="utf-8")
+    off_tracked, off_untracked = rb._baseline_residue(sb, SPEC)
+    assert off_tracked == []
+    assert off_untracked == []
+
+
+def test_stray_untracked_file_is_residue(root):
+    # 越界文件：spec/stray.txt 在白名单外 → 判残留；白名单内文件不受牵连
+    rb = root["rb"]
+    sb = _make_bare_repo(root["root"], "bare-residue-stray")
+    ch = sb / "spec" / "changes" / SPEC
+    ch.mkdir(parents=True)
+    (ch / "tasks.md").write_text("- [ ] 1.1 实现\n", encoding="utf-8")
+    (sb / "spec" / "stray.txt").write_text("stray\n", encoding="utf-8")
+    off_tracked, off_untracked = rb._baseline_residue(sb, SPEC)
+    assert off_tracked == []
+    assert off_untracked == ["spec/stray.txt"]
+
+
 def test_missing_ruler_is_framework_error_rc1(root):
     # rulers/ 未产出该 spec 尺子 → 判定基建故障 = 基架信号 rc=1，记录仍落盘
     _make_sandbox(root["root"], SPEC, root["root"] / "manifest.json")
