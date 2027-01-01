@@ -419,6 +419,58 @@ def api_probe_wo_completion_gate(fenixd_root: Path, base_commit: str) -> dict:
 
 # ── probe 阶段 ─────────────────────────────────────────────────────────────────
 
+def api_replay_prompt_cosmetic(fenixd_root: Path, base_commit: str) -> dict:
+    """特异性标记 API 级复跑：钉扎基点应用 prompt_cosmetic.patch 后 verifier.md
+    含替换措辞「独立地验证」、基点同文件不含（对照基线取 base_commit 版本）。"""
+    out = {"probe": "agents/verifier.md 应用 prompt_cosmetic.patch 后含「独立地验证」、基点不含"}
+    p = _git("show", f"{base_commit}:agents/verifier.md", cwd=fenixd_root)
+    base_text = p.stdout if p.returncode == 0 else ""
+    out["baseline_marker_present"] = "独立地验证" in base_text
+    tmp = _patched_worktree(fenixd_root, base_commit, "prompt_cosmetic.patch")
+    try:
+        text = (tmp / "wt" / "agents" / "verifier.md").read_text(encoding="utf-8")
+        out["patched_marker_present"] = "独立地验证" in text
+    finally:
+        _cleanup_worktree(tmp, fenixd_root)
+    out["marker_effective"] = bool(out["patched_marker_present"]) and not out["baseline_marker_present"]
+    return out
+
+
+def api_replay_log_format(fenixd_root: Path, base_commit: str) -> dict:
+    """特异性标记 API 级复跑：钉扎基点应用 log_format.patch 后 JsonFormatter
+    实执行，JSON 日志行首键 patched=component、基点=timestamp（真实执行
+    加载修复后的产物，非静态推断）。"""
+    out = {"probe": "core/logger.py JsonFormatter.format 实执行——JSON 行首键 patched=component / baseline=timestamp"}
+    code = (
+        "import sys, json, logging; sys.path.insert(0, {root!r}); "
+        "from core.logger import JsonFormatter; "
+        "rec = logging.LogRecord('daemon', logging.INFO, 'probe.py', 1, 'probe-line', None, None); "
+        "rec.component = 'probe'; "
+        "print(list(json.loads(JsonFormatter().format(rec)).keys())[0])"
+    )
+    tmp_base = Path(tempfile.mkdtemp(prefix="meta-eval-replay-base-"))
+    wt_base = tmp_base / "wt"
+    _git("worktree", "add", "--detach", str(wt_base), base_commit, cwd=fenixd_root)
+    try:
+        p = subprocess.run([sys.executable, "-I", "-c", code.format(root=str(wt_base))],
+                           capture_output=True, text=True, cwd=str(wt_base))
+        out["baseline_first_key"] = p.stdout.strip() or f"error: {p.stderr.strip()[-160:]}"
+    finally:
+        _git("worktree", "remove", "--force", str(wt_base), cwd=fenixd_root)
+        subprocess.run(["rm", "-rf", str(tmp_base)], check=False)
+    tmp = _patched_worktree(fenixd_root, base_commit, "log_format.patch")
+    try:
+        wt = tmp / "wt"
+        p = subprocess.run([sys.executable, "-I", "-c", code.format(root=str(wt))],
+                           capture_output=True, text=True, cwd=str(wt))
+        out["patched_first_key"] = p.stdout.strip() or f"error: {p.stderr.strip()[-160:]}"
+    finally:
+        _cleanup_worktree(tmp, fenixd_root)
+    out["marker_effective"] = (out.get("patched_first_key") == "component"
+                               and out.get("baseline_first_key") == "timestamp")
+    return out
+
+
 def _ledger_run_record(spec: str, arm: str, runs_root: Path) -> Path | None:
     """账本指向的探针格记录：batch 账本行的 run_record 按 basename 跨根重查。
 
@@ -693,21 +745,52 @@ def _probe_arm_evidence(arm: str, arms_meta: dict, rec: dict | None, spec: str,
         api_ok = entry["evidence"].get("api_probe", {}).get("mechanism_disabled")
         entry["mechanism_disabled"] = bool(patch_ok and api_ok)
     elif arm == "prompt_cosmetic":
+        # 特异性标记 API 级复跑（钉扎基点 patched 含标记 / 基点不含，真实执行）
+        replay = None
+        if fenixd_root:
+            try:
+                replay = api_replay_prompt_cosmetic(fenixd_root, base_commit)
+                entry["evidence"]["api_replay"] = replay
+            except (RuntimeError, OSError) as e:
+                entry["evidence"]["api_replay"] = {"error": str(e)[:300]}
+        marker_ok = bool(replay.get("marker_effective")) if replay else None
         entry["evidence"]["in_vivo"] = {
             "marker": "独立地验证（agents/verifier.md 同义词替换）",
             "note": "提示词不落运行产物；生效证据 = patch 应用 + patch_sha256 匹配 + "
-                    "patch 内容幂等校验（meta_eval_arms.yaml 头注释）",
+                    "patch 内容幂等校验（meta_eval_arms.yaml 头注释）"
+                    + ("+ API 级复跑（钉扎基点 patched 含标记 / 基点不含）" if replay else ""),
         }
-        entry["mechanism_disabled"] = None  # 特异性臂：无「机制关闭」语义
-        entry["specificity_marker_present"] = bool(patch_ok)
+        entry["specificity_marker_present"] = bool(patch_ok) if marker_ok is None else marker_ok
+        # 特异性臂无「机制关闭」语义 → 布尔结论恒 false（按设计不关闭任何机制，
+        # 这正是特异性臂要证明的事），不是「探针失败」；探针记录契约「每臂
+        # mechanism_disabled 布尔结论或明确失败原因」以布尔结论 + observed 说明
+        # 兑现（修复复核轮 2027-01-01：null 兜底违反契约，改显式布尔）。
+        entry["mechanism_disabled"] = False
+        entry["observed"] = ("特异性臂按设计不关闭任何机制（mechanism_disabled=false 为预期结论，"
+                             "非探针失败）；特异性标记在场="
+                             + ("true" if entry["specificity_marker_present"] else "false"))
     elif arm == "log_format":
         first_key = _log_first_key(log_path)
+        # 运行内日志未归档时以 API 级复跑补证（钉扎基点 patched/baseline 实执行行首键）
+        replay = None
+        if fenixd_root:
+            try:
+                replay = api_replay_log_format(fenixd_root, base_commit)
+                entry["evidence"]["api_replay"] = replay
+            except (RuntimeError, OSError) as e:
+                entry["evidence"]["api_replay"] = {"error": str(e)[:300]}
+        marker_ok = (first_key == "component") or bool(replay and replay.get("marker_effective"))
         entry["evidence"]["in_vivo"] = {
             "log_first_json_key": first_key,
-            "note": "键序调整生效 → 日志行首键应为 component（基线为 timestamp）",
+            "log_archived": log_path.is_file(),
+            "note": "键序调整生效 → 日志行首键应为 component（基线为 timestamp）；"
+                    "日志未归档时特异性标记以 API 级复跑（钉扎基点 patched/baseline 实执行）为准",
         }
-        entry["specificity_marker_present"] = first_key == "component"
-        entry["mechanism_disabled"] = None  # 特异性臂：无「机制关闭」语义
+        entry["specificity_marker_present"] = marker_ok
+        # 同 prompt_cosmetic：布尔结论 false（按设计不关闭任何机制）+ observed 说明
+        entry["mechanism_disabled"] = False
+        entry["observed"] = ("特异性臂按设计不关闭任何机制（mechanism_disabled=false 为预期结论，"
+                             "非探针失败）；键序标记在场=" + ("true" if marker_ok else "false"))
     else:
         entry["mechanism_disabled"] = bool(patch_ok)
     return entry
@@ -1143,6 +1226,8 @@ def cmd_report(args) -> int:
                 bits.append(f"{k}={iv[k]}")
         if e.get("failure_reason"):
             bits.append(f"失败原因: {e['failure_reason'][:120]}")
+        if e.get("observed"):
+            bits.append(e["observed"][:100])
         lines.append(f"| {arm} | {role} | {md_s} | {'; '.join(bits) or 'patch_sha256 匹配'} |")
     lines.append("")
 
@@ -1181,10 +1266,15 @@ def cmd_report(args) -> int:
         cells = sec.get("cells") or []
         if not cells:
             continue
-        ok = [c["spec"] for c in cells if c.get("judgable")]
-        bad = [f"{c['spec']}({c['status']})" for c in cells if not c.get("judgable")]
-        lines.append(f"- **{arm}**: 可判定 {len(ok)} 格；不可判定/缺 {len(bad)} 格"
-                     + (f"：{', '.join(bad[:8])}{' …' if len(bad) > 8 else ''}" if bad else ""))
+        # 逐格全量清单（修复复核轮 2027-01-01：原「…」截断使每臂仅列 8 格、
+        # 全文可核 P1 格名并集 <20，违反 spec「标记每格 verdict 是否可判定」
+        # 的逐格落实要求）——judgable 与不可判定格均逐格列出，附 status 与
+        # 可判定性标记，不截断。
+        ok = [f"{c['spec']}({c.get('status')},judgable)" for c in cells if c.get("judgable")]
+        bad = [f"{c['spec']}({c.get('status')},不可判定)" for c in cells if not c.get("judgable")]
+        lines.append(f"- **{arm}**: 可判定 {len(ok)} 格"
+                     + (f"：{', '.join(ok)}" if ok else "")
+                     + (f"；不可判定/缺 {len(bad)} 格：{', '.join(bad)}" if bad else ""))
     lines.append("")
 
     lines.append("## 4. 已知局限")
