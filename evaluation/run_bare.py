@@ -313,6 +313,10 @@ def _baseline_residue(sandbox: Path, spec: str) -> tuple[list[str], list[str]]:
     ``spec/knowledge/`` 知识快照回置）——白名单外的任何 tracked 改动或
     untracked 文件都是上一运行残留或构建异常，裸臂拒绝运行（改动归属
     必须干净：伪修复检测的 tests/ 基线 = 患者提交）。
+
+    untracked 盘点用 ``--untracked-files=all`` 逐文件列出：默认折叠输出会
+    把整目录未跟踪压缩成单条 ``?? spec/``，无法匹配白名单前缀；仍以 ``/``
+    结尾的目录条目（折叠形态兜底）按前缀递归放行其下文件。
     """
     allowed = (".fenix/", f"spec/changes/{spec}/", "spec/knowledge/")
     offenders_tracked: list[str] = []
@@ -321,14 +325,34 @@ def _baseline_residue(sandbox: Path, spec: str) -> tuple[list[str], list[str]]:
     for p in (l.strip() for l in diff.splitlines()):
         if p and not p.startswith(allowed) and p not in offenders_tracked:
             offenders_tracked.append(p)
-    status = run_git(["status", "--porcelain"], cwd=str(sandbox))
+    # -uall：整目录未跟踪（如 R 组患者无 tracked spec/）时 git 默认折叠为
+    # 单条 `?? spec/`，不匹配白名单前缀 `spec/changes/<spec>/`，会误判残留；
+    # 逐文件列出后按前缀精确匹配（SPEC: fix-run-bare-untracked-collapse）。
+    status = run_git(["status", "--porcelain", "--untracked-files=all"],
+                     cwd=str(sandbox))
     for line in status.splitlines():
         if len(line) < 4:
             continue
         flag, path = line[:2], line[3:].strip()
-        if flag == "??":
-            if path and not path.startswith(allowed) and path not in offenders_untracked:
+        if flag != "??" or not path or path in offenders_untracked:
+            continue
+        if path.endswith("/"):
+            # 兼容折叠输出：-uall 下仍以目录形态出现的条目（如 gitlink），
+            # 按白名单前缀递归放行其下全部文件，越界文件逐个记为残留
+            base = sandbox / path
+            inner = (sorted(p for p in base.rglob("*") if p.is_file())
+                     if base.is_dir() else [])
+            if inner:
+                for f in inner:
+                    rel = f.relative_to(sandbox).as_posix()
+                    if (not rel.startswith(allowed)
+                            and rel not in offenders_untracked):
+                        offenders_untracked.append(rel)
+            elif not path.startswith(allowed):
                 offenders_untracked.append(path)
+            continue
+        if not path.startswith(allowed):
+            offenders_untracked.append(path)
     return offenders_tracked, offenders_untracked
 
 
