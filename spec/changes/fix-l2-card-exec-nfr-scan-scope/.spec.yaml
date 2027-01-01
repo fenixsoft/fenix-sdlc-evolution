@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2027-01-01
+locale: zh
+mode: fast-track
+title: L2 卡 NFR 扫描排除运行时目录
+title_en: Exclude runtime dirs from L2 card NFR scan
