@@ -53,3 +53,4 @@
 ## [2026-12-31 22:48 UTC+8] distill | add-evaluation-integration-runner（第 1 轮，自动提交落库）
 ## [2026-12-31 23:04 UTC+8] distill | add-ax-rubric-audit（第 1 轮，自动提交落库）
 ## [2027-01-01 04:01 UTC+8] lint | audit 体检（修 5 / 转写 0 / 待人工 4 / 过 7）
+## [2027-01-01 09:08 UTC+8] distill | run-meta-eval-sensitivity-batch（第 1 轮，自动提交落库）
