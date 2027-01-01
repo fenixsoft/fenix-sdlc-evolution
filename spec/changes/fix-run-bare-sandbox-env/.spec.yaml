@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2027-01-01
+locale: zh
+mode: fast-track
+title: 裸臂子进程显式沙箱环境变量
+title_en: Set IS_SANDBOX=1 explicitly for the bare agent subprocess
