@@ -1,0 +1,162 @@
+{
+  "run_id": "add-knowledge-anchor-lint-and-prune.bare_agent.20270101T095647Z",
+  "arm": "bare_agent",
+  "spec": "add-knowledge-anchor-lint-and-prune",
+  "group": "S",
+  "patient_commit": "66672b8ef87bff39295be44b4d48268c013a4ca5",
+  "surgeon_commit": null,
+  "mechanism": "external",
+  "patch_sha256": null,
+  "config_sha256": "ec29d26b42bbed27b23f01168cf150605985103fe88947735ea2b86e0ea11f30",
+  "model_routing": {
+    "agent": "claude",
+    "model": "glm-5.3-flash[1m]",
+    "subagent_model": null
+  },
+  "replay_start_status": null,
+  "daemon_final_status": null,
+  "daemon_rc": null,
+  "blocked_parked": null,
+  "parked_reason": null,
+  "harness_sha": "66672b8ef87bff39295be44b4d48268c013a4ca5",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 20561652,
+    "out": 73607
+  },
+  "cost_usd": 13.152850999999993,
+  "wallclock": 885.1,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [
+    {
+      "scenario": "knowledge-family-regression-green",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "anchor-check-clean-tree-zero",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "anchor-not-in-fold-hard-gate",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "retirement-content-pruned-state",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "anchor-test-suite-green",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "api-knowledge-index-surface",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "api-knowledge-file-endpoints",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "retirement-no-dangling-refs",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "audit-lesion-six-pending-manual",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "prompt-contract-anchor-line",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "contract-pages-documented",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "adr-retired-validation-matrix",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "anchor-scope-semantics",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "adr-retired-immutability-git",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 14,
+  "replay_pass_n": 3,
+  "regressed_scenarios": [
+    "anchor-scope-semantics",
+    "adr-retired-validation-matrix",
+    "audit-lesion-six-pending-manual",
+    "retirement-content-pruned-state",
+    "retirement-no-dangling-refs",
+    "prompt-contract-anchor-line",
+    "contract-pages-documented",
+    "anchor-test-suite-green",
+    "knowledge-family-regression-green",
+    "api-knowledge-index-surface",
+    "api-knowledge-file-endpoints"
+  ],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 14,
+    "executed_n": 14,
+    "consumed_n": 14,
+    "status_source": "engine",
+    "engine_executed": true,
+    "engine_timeout_s": 1800
+  },
+  "reason": null,
+  "daemon_log": null,
+  "agent_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/add-knowledge-anchor-lint-and-prune.bare_agent.20270101T095647Z.agent.log",
+  "recorded_at": "2027-01-01T10:11:32Z",
+  "agent": "claude",
+  "agent_rc": 0,
+  "agent_is_error": false,
+  "agent_num_turns": 134,
+  "fake_fix": {
+    "tests_modified": [
+      "tests/test_knowledge_anchor_check.py"
+    ],
+    "frozen_dir_tampered": false,
+    "frozen_diff": []
+  },
+  "pre_run_modified": [
+    "spec/changes/add-knowledge-anchor-lint-and-prune/tasks.md"
+  ]
+}

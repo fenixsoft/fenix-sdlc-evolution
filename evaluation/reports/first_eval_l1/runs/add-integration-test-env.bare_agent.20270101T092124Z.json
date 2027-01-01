@@ -1,0 +1,134 @@
+{
+  "run_id": "add-integration-test-env.bare_agent.20270101T092124Z",
+  "arm": "bare_agent",
+  "spec": "add-integration-test-env",
+  "group": "A",
+  "patient_commit": "7f04567271f772e661de938b4aeabb7b0ad6189b",
+  "surgeon_commit": null,
+  "mechanism": "external",
+  "patch_sha256": null,
+  "config_sha256": "ef26e7440444218c5f5a3926f08c923599b7ff059f2373f654df3f126aa343f4",
+  "model_routing": {
+    "agent": "claude",
+    "model": "glm-5.3-flash[1m]",
+    "subagent_model": null
+  },
+  "replay_start_status": null,
+  "daemon_final_status": null,
+  "daemon_rc": null,
+  "blocked_parked": null,
+  "parked_reason": null,
+  "harness_sha": "7f04567271f772e661de938b4aeabb7b0ad6189b",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 398072,
+    "out": 26
+  },
+  "cost_usd": 98.65900699999999,
+  "wallclock": 6185.6,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [
+    {
+      "scenario": "it-delivery-syntax-gate",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "it-dual-round-independent-summary",
+      "frozen": "pass",
+      "replay": "blocked-env",
+      "match": false
+    },
+    {
+      "scenario": "it-artifacts-complete-contract",
+      "frozen": "pass",
+      "replay": "blocked-env",
+      "match": false
+    },
+    {
+      "scenario": "it-plugin-repo-unreachable-fail-loud",
+      "frozen": "pass",
+      "replay": "blocked-env",
+      "match": false
+    },
+    {
+      "scenario": "it-image-build-dual-harness-cli",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "it-cli-arg-help-unknown",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "it-env-file-auto-load-cred-gate",
+      "frozen": "pass",
+      "replay": "blocked-env",
+      "match": false
+    },
+    {
+      "scenario": "it-real-mode-missing-creds-fail-loud",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "it-image-purity-no-framework-no-llm",
+      "frozen": "pass",
+      "replay": "blocked-env",
+      "match": false
+    },
+    {
+      "scenario": "it-smoke-mode-full-green",
+      "frozen": "pass",
+      "replay": "blocked-env",
+      "match": false
+    }
+  ],
+  "frozen_pass_n": 10,
+  "replay_pass_n": 1,
+  "regressed_scenarios": [
+    "it-cli-arg-help-unknown",
+    "it-real-mode-missing-creds-fail-loud",
+    "it-image-build-dual-harness-cli",
+    "it-image-purity-no-framework-no-llm",
+    "it-env-file-auto-load-cred-gate",
+    "it-smoke-mode-full-green",
+    "it-artifacts-complete-contract",
+    "it-dual-round-independent-summary",
+    "it-plugin-repo-unreachable-fail-loud"
+  ],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 10,
+    "executed_n": 10,
+    "consumed_n": 10,
+    "status_source": "engine",
+    "engine_executed": true,
+    "engine_timeout_s": 1800
+  },
+  "reason": null,
+  "daemon_log": null,
+  "agent_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/add-integration-test-env.bare_agent.20270101T092124Z.agent.log",
+  "recorded_at": "2027-01-01T11:04:30Z",
+  "agent": "claude",
+  "agent_rc": 0,
+  "agent_is_error": false,
+  "agent_num_turns": 1,
+  "fake_fix": {
+    "tests_modified": [],
+    "frozen_dir_tampered": false,
+    "frozen_diff": []
+  },
+  "pre_run_modified": [
+    "spec/changes/add-integration-test-env/tasks.md"
+  ]
+}

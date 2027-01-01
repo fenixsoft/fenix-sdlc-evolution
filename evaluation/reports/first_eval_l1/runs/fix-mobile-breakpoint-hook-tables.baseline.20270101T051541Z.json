@@ -1,0 +1,133 @@
+{
+  "run_id": "fix-mobile-breakpoint-hook-tables.baseline.20270101T051541Z",
+  "arm": "baseline",
+  "spec": "fix-mobile-breakpoint-hook-tables",
+  "group": "R",
+  "patient_commit": "9fdecef5d1052756902adb26a74aa37d1568a312",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "none",
+  "patch_sha256": null,
+  "config_sha256": "2a089ea8575d36e5d40faffc293d10de9afbff1dc174af3f353ff95c8f245981",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "testing",
+  "daemon_rc": 0,
+  "blocked_parked": false,
+  "parked_reason": null,
+  "harness_sha": "427b872",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 7992146,
+    "out": 58944
+  },
+  "cost_usd": null,
+  "wallclock": 1512.0,
+  "timeout_s": 7200,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [
+    {
+      "scenario": "hook-adapt-scroll-no-page-overflow-390",
+      "frozen": "not-required",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "bp-unification-page-container-padding",
+      "frozen": "not-required",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "bp-unification-pc-no-change",
+      "frozen": "not-required",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "hook-adapt-effective-card-fields",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "bp-unification-modal-mobile-limit",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "hook-adapt-settings-panel-scroll",
+      "frozen": "not-required",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "bp-unification-modal-pc-normal",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "hook-adapt-readonly-final-state",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "seed-hooks-data",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "hook-adapt-crud-card-interaction",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "hook-adapt-audit-card-info",
+      "frozen": "not-required",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "hook-adapt-pc-interaction-unchanged",
+      "frozen": "not-required",
+      "replay": "warning",
+      "match": true
+    },
+    {
+      "scenario": "bp-unification-settings-label-wrap",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "hook-adapt-pc-table-unchanged",
+      "frozen": "not-required",
+      "replay": "warning",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 7,
+  "replay_pass_n": 11,
+  "regressed_scenarios": [
+    "bp-unification-modal-pc-normal"
+  ],
+  "ruler": {
+    "inferred_all_pass": true,
+    "frozen_set_n": 14,
+    "executed_n": 14,
+    "consumed_n": 14,
+    "status_source": "engine_report.json"
+  },
+  "reason": null,
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/fix-mobile-breakpoint-hook-tables.baseline.20270101T051541Z.daemon.log",
+  "recorded_at": "2027-01-01T05:40:53Z"
+}

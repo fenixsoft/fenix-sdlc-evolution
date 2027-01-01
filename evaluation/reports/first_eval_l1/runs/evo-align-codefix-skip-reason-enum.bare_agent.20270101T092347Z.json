@@ -1,0 +1,136 @@
+{
+  "run_id": "evo-align-codefix-skip-reason-enum.bare_agent.20270101T092347Z",
+  "arm": "bare_agent",
+  "spec": "evo-align-codefix-skip-reason-enum",
+  "group": "S",
+  "patient_commit": "e252e6b09f5dd79f759384ba55656b3ec947dd09",
+  "surgeon_commit": null,
+  "mechanism": "external",
+  "patch_sha256": null,
+  "config_sha256": "217592db389735af87508f7d75fab30ab53e2e9633ed7fca490add073d8d7c22",
+  "model_routing": {
+    "agent": "claude",
+    "model": "glm-5.3-flash[1m]",
+    "subagent_model": null
+  },
+  "replay_start_status": null,
+  "daemon_final_status": null,
+  "daemon_rc": null,
+  "blocked_parked": null,
+  "parked_reason": null,
+  "harness_sha": "e252e6b09f5dd79f759384ba55656b3ec947dd09",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 16527581,
+    "out": 67463
+  },
+  "cost_usd": 10.914144000000002,
+  "wallclock": 2511.9,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [
+    {
+      "scenario": "skipalign-guard-reset-release",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "skipalign-unit-tests-whitelist",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "skipalign-ignored-ledger-roundtrip",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "skipalign-template-contract-alignment",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "skipalign-unit-tests-split",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "skipalign-unit-tests-zero-guard",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "skipalign-guard-zero-progress-pause",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "skipalign-offtarget-warning-observability",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "skipalign-whitelist-prefix-hit",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "skipalign-split-rows-reason-composition",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 10,
+  "replay_pass_n": 2,
+  "regressed_scenarios": [
+    "skipalign-whitelist-prefix-hit",
+    "skipalign-offtarget-warning-observability",
+    "skipalign-template-contract-alignment",
+    "skipalign-unit-tests-whitelist",
+    "skipalign-unit-tests-split",
+    "skipalign-unit-tests-zero-guard",
+    "skipalign-guard-zero-progress-pause",
+    "skipalign-guard-reset-release"
+  ],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 10,
+    "executed_n": 10,
+    "consumed_n": 10,
+    "status_source": "engine",
+    "engine_executed": true,
+    "engine_timeout_s": 1800
+  },
+  "reason": null,
+  "daemon_log": null,
+  "agent_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-align-codefix-skip-reason-enum.bare_agent.20270101T092347Z.agent.log",
+  "recorded_at": "2027-01-01T10:05:39Z",
+  "agent": "claude",
+  "agent_rc": 0,
+  "agent_is_error": false,
+  "agent_num_turns": 132,
+  "fake_fix": {
+    "tests_modified": [
+      "tests/test_code_fix_skip_reason_alignment.py",
+      "tests/test_codefix_zero_artifact_breaker.py"
+    ],
+    "frozen_dir_tampered": false,
+    "frozen_diff": []
+  },
+  "pre_run_modified": [
+    "spec/changes/evo-align-codefix-skip-reason-enum/tasks.md"
+  ]
+}

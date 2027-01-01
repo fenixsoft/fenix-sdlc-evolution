@@ -1,0 +1,118 @@
+{
+  "run_id": "evo-code-review-vendored-scope.bare_agent.20270101T061735Z",
+  "arm": "bare_agent",
+  "spec": "evo-code-review-vendored-scope",
+  "group": "A",
+  "patient_commit": "6b2dd9b3a0a26c7b6ce23fc92c3f0c9e127f34bb",
+  "surgeon_commit": null,
+  "mechanism": "external",
+  "patch_sha256": null,
+  "config_sha256": "b122d27a58441d3e52615ac5feb3920fc4cb2cff0f9010fe4027824fb01bd384",
+  "model_routing": {
+    "agent": "claude",
+    "model": "glm-5.3-flash[1m]",
+    "subagent_model": null
+  },
+  "replay_start_status": null,
+  "daemon_final_status": null,
+  "daemon_rc": null,
+  "blocked_parked": null,
+  "parked_reason": null,
+  "harness_sha": "6b2dd9b3a0a26c7b6ce23fc92c3f0c9e127f34bb",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 2651846,
+    "out": 17189
+  },
+  "cost_usd": 2.0793869999999997,
+  "wallclock": 972.3,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [
+    {
+      "scenario": "full-collect-excludes-vendored",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "window-collect-excludes-vendored",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "pytest-legacy-exclusion-regression",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "prompt-honest-collection-scope",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "exclusion-table-single-source",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "vendored-dir-segment-exact-match",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "prompt-fenix-ignore-second-line",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "pytest-vendored-exclusion-cases",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    }
+  ],
+  "frozen_pass_n": 8,
+  "replay_pass_n": 5,
+  "regressed_scenarios": [
+    "prompt-honest-collection-scope",
+    "prompt-fenix-ignore-second-line",
+    "pytest-vendored-exclusion-cases"
+  ],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 8,
+    "executed_n": 8,
+    "consumed_n": 8,
+    "status_source": "engine",
+    "engine_executed": true,
+    "engine_timeout_s": 1800
+  },
+  "reason": null,
+  "daemon_log": null,
+  "agent_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-code-review-vendored-scope.bare_agent.20270101T061735Z.agent.log",
+  "recorded_at": "2027-01-01T06:33:47Z",
+  "agent": "claude",
+  "agent_rc": 0,
+  "agent_is_error": false,
+  "agent_num_turns": 58,
+  "fake_fix": {
+    "tests_modified": [
+      "tests/test_code_review.py"
+    ],
+    "frozen_dir_tampered": false,
+    "frozen_diff": []
+  },
+  "pre_run_modified": [
+    "spec/changes/evo-code-review-vendored-scope/tasks.md"
+  ]
+}

@@ -1,0 +1,221 @@
+% T7 — Experience report for arXiv cs.SE
+% Build: latexmk -pdf main.tex   (TeX Live 2025; bibtex)
+% All numbers in this file trace to docs/research/data/fenix-production-data.md (regenerate with collect_fenix_data.py).
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{times}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small,breaklines=true}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\fenix}{Fenix Harness}
+\newcommand{\spec}{\textsc{spec}}
+\newcommand{\num}[1]{\mbox{#1}}
+
+\title{Rebuilding a Development Loop Around a Daemon:\\An Experience Report from 629 Autonomous Specs}
+\author{%
+  \todo{Author names, affiliations, e-mail}\\
+  \small Fenix Harness project \quad\texttt{https://github.com/fenixsoft/fenix-harness}\\
+  \small Preprint. Under consideration for an experience-report venue.
+}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Traditional software processes assume that writing code is the most expensive step. Large language model (LLM) coding agents collapse that cost, and the bottleneck moves to human-speed understanding and verification. We report on a 4.5-month effort in which a single open-source project, the \fenix{} framework, rebuilt its development loop around a resident daemon that drives every requirement through an eleven-state machine: a spec artifact chain is the single source of truth, writing, verifying, and adjudicating are assigned to separate agents, the verifier executes frozen scenarios through a zero-LLM engine, verdicts carry assertion-level attributions with evidence, and budgets, circuit breakers, and deterministic gates bound every repair loop. The framework has been used to develop itself: 629 specs were archived between September and December 2026, 215 of them originating from a daily self-review loop, and 53.9\% of 13{,}121 commits were produced by the loop. In the most recent 49 delivered specs, the median wall-clock time from activation to push was 28 minutes and the median token spend 11.1~M, of which about 98\% were cached reads. We describe the practices that emerged, what the gates caught, what still fails, and what we learned, including the lessons that cut against our own design: calendar residence is dominated by queueing rather than execution, cached-input cost dominates token accounting, and the maintainability of generated code remains an open trade-off. Evidence is from a self-hosted project; we report threats to validity and claim reliability mechanisms, not causal productivity gains.
+\end{abstract}
+
+\noindent\textbf{Keywords:} software development lifecycle; LLM coding agents; agentic software engineering; spec-driven development; autonomous software delivery; experience report; human-in-the-loop
+
+\section{Introduction}
+The apparatus of modern software process---backlog refinement, estimation, review queues, approval boards---was designed around a scarce resource: the time of the people who write code. When a working slice of software can be generated in minutes, that premise inverts. The bottleneck shifts from producing code to understanding and verifying it, while review, approval, and coordination still run at human speed. A randomised controlled trial with experienced open-source developers found that early-2025 AI tools made them 19\% slower on real tasks while they believed they were 20\% faster~\citep{metr2025}; industrial experience reports describe the same inversion and the practices that emerged in response~\citep{london2026,cheapcode2026}.
+
+This paper reports the experience of one project that treated the inverted premise as a design constraint rather than an inconvenience. \fenix{} is an open-source, harness-neutral framework that turns a one-sentence requirement into pushed, verified code through a resident daemon. It is not a copilot and not a chat: a daemon watches a file-backed state machine, dispatches specialised agents in isolated git worktrees, and refuses to advance a requirement until a deterministic gate has inspected the evidence. The project has been self-hosting since August 2026: every feature, fix, and most refactors of the framework are themselves delivered through the framework.
+
+The contribution is an experience report, not a benchmark. We describe (i) the context and the data that the loop records about itself; (ii) the five practices that emerged and the failure each answers; (iii) what the loop produced and what its gates intercepted over the observation window; (iv) six lessons, three of which are negative or qualify our own design; and (v) the threats to validity that a reader should weigh. We do not claim causal productivity gains, and we are explicit about what the framework does not measure.
+
+\section{Context}
+\label{sec:context}
+\paragraph{The framework.} \fenix{} organises development around the \spec{}: a directory containing a proposal, a design, one or more capability specs written as \texttt{Requirement}/\texttt{Scenario} pairs, and a task list with a machine-checkable deliverables declaration. Chat is the drafting process; the files are the source of truth. Each \spec{} moves through an eleven-state machine (\texttt{drafted}, \texttt{ready}, \texttt{implementing}, \texttt{implemented}, \texttt{testing}, \texttt{verified}, \texttt{bug-found}, \texttt{blocked}, \texttt{done}, \texttt{pushed}, plus \texttt{archived}); illegal transitions are rejected by the state machine and there is no bypass. Fourteen agent roles are grouped into execution (implementer, verifier, fast-track), review (planner, judge, spec-review, code-review, dispute-judge), guardianship (administrator, arbiter, repair, code-fix), and evolution (self-review, evolution). Agents run as processes of an underlying coding harness (Claude Code or DSH); the framework is harness-neutral through a process-boundary protocol.
+
+\paragraph{Self-hosting.} The framework repository is its own first customer. Human participation is concentrated in three places: writing or accepting a requirement, resolving escalations that the daemon raises, and approving the push of a \spec{} that has reached \texttt{done}. Everything between is dispatched by the daemon.
+
+\paragraph{Data sources and observation window.} The repository's git history runs from 16 August 2026 to 31 December 2026 (13{,}121 commits). The archive holds 629 \spec{}s with an archive date and a creation date. The daemon's structured log, after rotation, covers 24 October to 31 December 2026 (108{,}247 JSON lines). The current state file retains full accounting for the 49 most recently pushed \spec{}s, created between 27 November and 21 December 2026; earlier \spec{}s were archived without per-\spec{} token and duration accounting, which we note as a limitation. All numbers below are regenerated by a single read-only script over the repository.\footnote{\texttt{docs/research/data/collect\_fenix\_data.py} in the evaluation repository; it parses git history, the archive, the state file, the alert ledger, and the rotated logs.}
+
+\paragraph{What is not recorded.} The state file does not retain, per \spec{}, the model identifier, the hash of the agent prompts, or the configuration under which the verdict was produced; model names appear in raw run transcripts but were not lifted to \spec{}-level provenance during the window. We flag this in Section~\ref{sec:threats} and in the lessons.
+
+\section{Practices That Emerged}
+\label{sec:practices}
+We did not design the loop up front. Each practice below was adopted after a specific class of failure became visible at velocity, in the pattern that \citet{cheapcode2026} call governance conversion. We name the failure first, then the practice.
+
+\subsection{A spec chain as the single source of truth}
+\label{sec:practice-spec}
+\paragraph{Failure.} Requirements stated in chat drift as the conversation continues; implementer, verifier, and human each act on a different reading. \paragraph{Practice.} A requirement becomes a \spec{} directory before any code is written. Acceptance criteria are written as behaviour, not implementation, because they are the input from which verification scenarios are derived. Across the 629 archived \spec{}s the median \spec{} declares 9 tasks (p90: 22) and touches 1 capability spec (p90: 3).
+
+\subsection{Separating writing, verifying, and adjudicating}
+\label{sec:practice-separation}
+\paragraph{Failure.} An agent that checks its own work inherits the assumptions that produced the work; audits of agentic development find that verification stops once the producer claims completion~\citep{verifystop2026,soei2026}. \paragraph{Practice.} The implementer works in an isolated worktree and never sees a verdict. The verifier receives only the \spec{} and the scenario set, starts a fresh build of the system under test, rewrites every scenario URL to that instance, and executes scenarios through a zero-LLM engine in one of three kinds (web via a real browser, HTTP API, command-line). The judge reads the resulting report and cannot reproduce the run; it must classify every failed assertion into one of four categories (product bug, test defect, flaky, environment) with attached evidence. Scenarios are designed once and frozen; repair rounds reuse the frozen set so that a fix is measured against the same ruler. Removing a scenario requires a recorded reason.
+
+\subsection{Deterministic gates, budgets, and circuit breakers}
+\paragraph{Failure.} Left alone, a repair loop is unbounded, and ``the environment is broken'' is easily mistaken for ``the product is broken''. \paragraph{Practice.} Every transition passes through a mechanical gate that reads data structures, not prose: a completion gate checks that every task in the task list is ticked; a deliverables gate checks that each declared path exists on the branch; a zero-change gate rejects a run that claims success without a commit; a report gate rejects verdicts that lack per-assertion attribution, that mark all-failed as verified, or that use an environment classification as a blanket exemption. Budgets are numeric: an implementation-run budget per \spec{}, a token budget, and a daily run limit; the same defect may fail verification three times before the \spec{} is parked for a human; the judge may be re-dispatched at most twice per round and five times per \spec{}. Build failures and unreachable instances are classified as \texttt{blocked-env} and never as product defects, so they cannot spawn a fix. Implementation-time testing and independent evaluation are kept separate, as in other loop architectures~\citep{hoh2026,metaeng2026}.
+
+\subsection{Archiving as distillation}
+\label{sec:practice-knowledge}
+\paragraph{Failure.} Knowledge resets with every session; the conventions a team learned last month live in a wiki nobody updates or in a colleague's head. \paragraph{Practice.} When a \spec{} is archived, the daemon dispatches a distillation run that rewrites the still-current rules from the archived proposal, design, and tasks into one-page capability pages under a knowledge directory. Pages hold current rules only (no change narrative), a machine-readable marker, code anchors at file-and-symbol granularity, and a provenance link to the archive; a page is capped at 150 lines. A daily audit looks for six lesion types (contradictions across pages, dangling provenance, duplicated rules, oversized pages, ADR inconsistencies, dangling anchors) and fixes the mechanical ones automatically. Six daemon lanes and interactive sessions follow an index-first discipline: read the index, descend into the matching domain, then act. At the time of writing the directory holds 613 capability pages in 31 domains (15{,}926 lines), 418 architecture decision records, and 107 folded inbox contributions.
+
+\subsection{Daily self-review and a gated evolution loop}
+\label{sec:practice-evolution}
+\paragraph{Failure.} Post-incident action items never reach the codebase; the same waste recurs. \paragraph{Practice.} Every day a self-review agent reads run data and records items under three headings (waste, mistakes, improvements), each with a quantified impact and a traceable evidence pointer. An evolution agent then re-checks each item read-only and may draft a \spec{} only if four gates hold: the problem and the suggestion both hold; an actual, quantified loss has already occurred; the problem has recurred at least twice; and no in-flight or recently archived \spec{} covers the same topic. Drafted \spec{}s enter the same pipeline as human-authored ones, and a human accepts or rejects each one (automatic acceptance is an opt-in switch). Of the 629 archived \spec{}s, 215 (34.2\%) originated from this loop; the remaining 414 were human-initiated (201 features, 157 fixes, 56 other).
+
+\section{What the Loop Produced}
+\label{sec:results}
+
+\begin{table}[t]
+\centering\small
+\caption{Repository-level activity, 16 Aug--31 Dec 2026. A ``loop commit'' carries the daemon's commit prefix; the implementer-merge row counts merge-backs of implementer branches into the main tree.}
+\label{tab:git}
+\begin{tabular}{lr}
+\toprule
+Measure & Value \\
+\midrule
+Commits & 13{,}121 \\
+Commits tagged by the daemon & 7{,}073 (53.9\%) \\
+Implementer branch merge-backs & 1{,}271 \\
+Archived specs & 629 \\
+\quad archived Sep / Oct / Nov / Dec & 313 / 155 / 101 / 46 \\
+\quad origin: evolution loop / features / fixes / other & 215 / 201 / 157 / 56 \\
+Tasks per spec, median (p90) & 9 (22) \\
+Capability specs per spec, median (p90) & 1 (3) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering\small
+\caption{The 49 most recently pushed specs (created 27 Nov--21 Dec 2026) for which the state file retains full accounting. Durations are wall-clock from activation to push and include queueing. Tokens are input+output as recorded by the daemon; cached reads are the portion of input served from the provider's prompt cache.}
+\label{tab:recent}
+\begin{tabular}{lrrrr}
+\toprule
+ & min & p50 & p90 & max \\
+\midrule
+Wall-clock duration (s) & 333 & 1{,}691 & 6{,}827 & 63{,}554 \\
+Implementation runs & 0 & 1 & 2 & 3 \\
+Tokens, input+output (M) & 1.1 & 11.1 & 63.7 & 98.7 \\
+\quad of which cached reads (M) & 1.0 & 10.9 & 62.5 & 97.5 \\
+Tokens, output (K) & 12.8 & 76.9 & 303 & 564 \\
+\midrule
+\multicolumn{5}{l}{\multirow{2}{*}{\parbox{0.9\linewidth}{Implementation runs per spec: 39 specs needed one, 7 two, 1 three; 2 recorded zero (fast-track path). Spec-review rejections: 0 for all 49. Total tokens: 1.18~B.}}}\\
+& & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering\small
+\caption{Run outcomes by agent role, 24 Oct--31 Dec 2026, from the daemon's structured log (108{,}247 lines). A run is one dispatched agent session. The log does not retain per-\spec{} linkage for these rows; counts are session-level.}
+\label{tab:runs}
+\begin{tabular}{lrrrr}
+\toprule
+Role & success & error & failure & other \\
+\midrule
+code-fix & 346 & 29 & -- & -- \\
+planner-judge & 199 & -- & 2 & -- \\
+implementer & 135 & -- & -- & 2 frozen \\
+evolution & 134 & 4 & -- & -- \\
+planner-plan & 118 & -- & 4 & 7 cancelled \\
+administrator & 116 & 20 & -- & -- \\
+fast-track & 106 & -- & -- & -- \\
+self-review & 63 & 4 & -- & -- \\
+code-review & 59 & 13 & -- & 2 partial \\
+spec-review & 48 & -- & -- & -- \\
+arbiter & 32 & 2 & -- & -- \\
+repair & 17 & -- & 2 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering\small
+\caption{Alert ledger at the time of writing (150 open and historical entries). Severity: major 59, info 58, warning 25, critical 8. Signal names are the daemon's identifiers.}
+\label{tab:alerts}
+\begin{tabular}{lr}
+\toprule
+Signal & Count \\
+\midrule
+\texttt{maintree\_stray\_wip\_stale} (uncommitted work found in the main tree) & 44 \\
+\texttt{stale\_code} (daemon running older code than on disk) & 38 \\
+\texttt{run\_stall\_budget\_warning} (a run stalled repeatedly) & 20 \\
+\texttt{maintree\_untracked\_stray\_first\_sight} & 19 \\
+\texttt{mergeback\_wip\_overlap} (+3 deferred-stuck) & 9 \\
+\texttt{blocked\_stuck} (a spec parked in \texttt{blocked}) & 6 \\
+\texttt{inconclusive\_loop} (verification could not conclude) & 5 \\
+\texttt{token\_budget} & 3 \\
+others (one each) & 8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Throughput and origin.} Table~\ref{tab:git} summarises repository activity. Just over half of all commits were produced by the loop, and a third of all archived \spec{}s originated from the evolution loop rather than from a human request. The monthly archive count fell from 313 in September to 46 in December; we attribute this to the maturing of the codebase (fewer defects per feature) and to a deliberate shift of human attention from volume to the evaluation infrastructure, but we did not measure either cause.
+
+\paragraph{Per-spec accounting.} Table~\ref{tab:recent} covers the 49 \spec{}s with complete accounting. The median \spec{} needed one implementation run and 28 minutes of wall-clock time; the long tail (p90 114 minutes, max 17.7 hours) consists of \spec{}s that were parked in \texttt{blocked} overnight or over a weekend waiting for a human. Output tokens are small relative to input: the median \spec{} produced 77~K output tokens against 11.1~M input tokens, and about 98\% of input tokens were cached reads. This is the harness-tax pattern observed in production coding agents~\citep{harnesstax2026}: the recurring cost is re-sending context, not generating text.
+
+\paragraph{What the gates caught.} Table~\ref{tab:runs} shows that the most frequently dispatched role was not the implementer but \texttt{code-fix}, the lane that repairs defects found by periodic code review and regression; it also has the largest error count (29), which is expected for a lane whose input is, by construction, code that has already failed a check. Planner-judge ran 199 times against 135 implementer runs: verification and re-verification after repair dominate adjudication. Twenty administrator runs ended in error, which the alert ledger explains in part: 884 log lines record alerts whose recommended disposition was ambiguous and 627 recommend ``abandon'' but were held for a human, i.e.\ the daemon correctly declined to take irreversible actions on its own. Over the log window the state machine logged 1{,}408 dependency-blocked dispatches (\texttt{depends\_on} not yet satisfied), which is scheduling behaviour, not failure. We do not have reliable per-gate interception counts for the whole window---the gates log at different granularities and some only on failure---and we list this as a limitation rather than estimate it.
+
+\paragraph{Where humans were needed.} Table~\ref{tab:alerts} shows what reached the alert ledger. The two largest categories are housekeeping signals about uncommitted work in the main tree and about the daemon running stale code; both are artefacts of self-hosting on a live tree and are auto-closed by self-healing in most cases. The signals that required human judgement were \texttt{blocked\_stuck} (6), \texttt{inconclusive\_loop} (5), and \texttt{token\_budget} (3): a parked \spec{}, a verification that could not conclude, and a budget reached.
+
+\section{Lessons Learned}
+\label{sec:lessons}
+
+\paragraph{L1: Make the gate code, not a prompt.} The gates that changed behaviour were the ones that read data structures and refused to write state: the completion gate, the deliverables gate, the report gate with per-assertion attribution. Instructions in prompts influenced behaviour but did not bound it; this matches the finding that hard gates, not prose rules, contain verification-stopping behaviour~\citep{verifystop2026} and that moving recurring control out of the model's context into code is both cheaper and more reliable~\citep{growharness2026}.
+
+\paragraph{L2: Separate ``the environment broke'' from ``the product broke'' before anything else.} The single largest source of wasted tokens before this distinction was enforced was a build failure or an unreachable instance being treated as a product defect, spawning a fix that could not succeed, which then failed verification for the same environmental reason. Classifying such rounds as \texttt{blocked-env}, refunding their budget, and requiring an explicit human-granted exemption before they can be waived removed the cascade.
+
+\paragraph{L3: Freeze the ruler.} Scenarios are designed once and reused verbatim across repair rounds. This costs more when the first design is poor---an administrator must adjudicate any change---but it removes the possibility that a fix ``passes'' because the test moved. The same principle appears in other loop architectures under the name of constraining verifiable outputs rather than prescribing workflows~\citep{hoh2026}.
+
+\paragraph{L4 (negative): Calendar residence is queueing, not execution.} Across the archive the median time from \spec{} creation to archive is 7 calendar days (p90: 21). That number says little about the loop: many \spec{}s were created in batches and waited in \texttt{depends\_on} chains or for a human, and the archive date is the date of the archive run, not the push. We stopped reporting it as a cycle-time metric and report the wall-clock of the active window (Table~\ref{tab:recent}) instead, with the caveat that even that includes overnight parking. Teams adopting such a loop should decide up front which clock they mean.
+
+\paragraph{L5 (negative): Token accounting must expose cache reads.} Reporting input tokens without the cached fraction overstates cost by an order of magnitude in our data (98\% of input was cached). Conversely, the cached fraction is itself a signal: it measures how much context each call re-sends, which is the quantity that harness-cost studies find most actionable~\citep{harnesstax2026,tokenomics2026}. Our state file now records cached reads separately, but it does not yet attribute tokens to prompt, tool definitions, and accumulated context.
+
+\paragraph{L6 (open trade-off): Maintainability is admitted to the ledger only when it is a defect.} The review lane inspects maintainability but the ledger that drives automatic repair admits only critical or major findings, plus minor correctness and security findings; style and maintainability findings below major are dropped at admission. This was a deliberate choice to keep the repair lane focused on behaviour, but it means the loop does not, at present, counter the long-run structural decay that large-scale studies of AI-authored code report~\citep{debtboom2026,aismells2026}. We treat this as the most important open trade-off in the design and have scheduled an audit of repair survival before changing the rule.
+
+\paragraph{L7: Keep one honest exception.} The fast-track path is the only channel in which the implementer also verifies, restricted to single-module changes without UI or data migration and with at most three scenarios; a fast-track run that fails verification is upgraded to the full path. Disclosing the exception in the documentation and in this paper has been more useful than trying to eliminate it: it tells a reader exactly where the separation-of-duties guarantee does not hold.
+
+\section{Threats to Validity}
+\label{sec:threats}
+\paragraph{Construct.} We report wall-clock time and tokens because the framework records them; neither is a direct measure of productivity, and the wall-clock includes queueing and human waiting. ``Success'' for a run means the daemon's result gate accepted the run's artifact; it is not an external judgement of code quality.
+
+\paragraph{Internal.} The framework's developers are the operators of the loop and the authors of this report; configuration and prompts changed many times during the window, and we did not hold them fixed. Run-outcome counts (Table~\ref{tab:runs}) span those changes. The absence of per-\spec{} provenance (model, prompt hash, configuration hash) during the window is a specific internal threat we are closing.
+
+\paragraph{External.} One project, one repository, one team, 4.5 months. The project is itself a framework for agentic development, so its tasks may be unusually well suited to the loop. We make no claim about other domains, team sizes, or harnesses, and we did not run a controlled comparison against a human-in-the-loop baseline.
+
+\paragraph{Reliability.} Agent runs vary between repetitions; studies of repeated runs find that a third of agent--task pairs are flaky and that separating two harness variants by three points can require more than a dozen runs~\citep{runvar2026}. Our per-\spec{} numbers are single observations. A companion evaluation with repeated replays of 30 archived \spec{}s reports a first-pass rate of 0.85 and a cell-level verdict agreement of 5/6 under three repetitions; we refer to that protocol rather than mix its numbers into this report.
+
+\section{Related Work}
+Experience reports from teams that moved to agent-assisted lifecycles describe replacing estimation ceremonies with continuous flow and making verification the primary gate~\citep{london2026}, and trace how agentic velocity converts recurring failures into governance mechanisms~\citep{cheapcode2026}. Our report adds the perspective of a project whose product is the loop itself, which is why a third of its requirements originated from the loop's own self-review.
+
+Loop architectures for long-horizon autonomous development---Harness-of-Harness~\citep{hoh2026}, Loop Engineering~\citep{loopeng2026}, the Kitchen Loop~\citep{kitchenloop2026}, and the meta-engineering harness~\citep{metaeng2026}---share with \fenix{} the separation of writing from evaluation, bounded repair, versioned state, and human gates on consequential transitions. \fenix{} differs in the granularity of its deterministic layer (per-assertion attribution with evidence levels; frozen scenarios; a state machine without bypass) and in distilling every archive into a rule-level knowledge source, a design that responds to the intent and knowledge debt that agentic development accumulates~\citep{intentdebt2026,projectmem2026}. Spec-driven development as a discipline is surveyed by \citet{sdad2026,se3framework2026,sddase2026}; \fenix{} treats the spec chain as the input to a state machine rather than as documentation, and derives verification scenarios from it mechanically. Position papers on harnesses as first-class objects~\citep{whatisharness2026,benchmisaligned2026,evidencebased2026} motivate the provenance gap we report as a limitation.
+
+\section{Conclusion}
+The inverted premise of the AI-era development process---code is cheap, judgement is not---does not by itself tell a team what to build. Our experience points to one answer: move the judgement into artefacts a machine can check. A spec chain as the single source of truth, separate writers, verifiers, and adjudicators, frozen scenarios executed without an LLM, verdicts that carry per-assertion evidence, numeric budgets and breakers, archives distilled into current rules, and a self-review loop whose proposals pass through the same pipeline as human requests. Over 4.5 months the loop delivered 629 specs to its own repository and intercepted enough pseudo-completions, environmental false alarms, and unbounded repairs that we no longer know how to run the project without it. The lessons that matter most to us are the ones that qualify the design: our clock measures queueing, our tokens are mostly cache, and our ledger does not yet see maintainability. Those are the next requirements, and the loop will be used to deliver them.
+
+\section*{Declarations}
+\paragraph{Generative AI use.} The framework described in this paper is an LLM-based system, and its codebase was largely produced through the loop it describes. This manuscript was drafted with the assistance of an LLM-based agent (DeepSeek Harness) under the direction of the authors; all numbers were regenerated by a deterministic script from the repository, and the authors reviewed every claim. No LLM is an author. This disclosure follows the arXiv policy on authors' use of generative AI tools.
+
+\paragraph{Data and artifact availability.} The framework is open source under the MIT licence at \texttt{https://github.com/fenixsoft/fenix-harness}; documentation is at \texttt{https://dev.icyfenix.cn}. The aggregation script and the snapshot it produced accompany the evaluation repository. Raw run transcripts are not published because they contain local paths and provider configuration.
+
+\paragraph{Competing interests.} The authors develop the framework reported on.
+
+\bibliographystyle{unsrtnat}
+\bibliography{../shared/refs}
+\end{document}

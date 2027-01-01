@@ -1,0 +1,172 @@
+{
+  "run_id": "add-task-artifact-ownership-gate.bare_agent.20270101T082952Z",
+  "arm": "bare_agent",
+  "spec": "add-task-artifact-ownership-gate",
+  "group": "S",
+  "patient_commit": "0a0212504b25041287d2c1845cf3d1004c0640de",
+  "surgeon_commit": null,
+  "mechanism": "external",
+  "patch_sha256": null,
+  "config_sha256": "9aa7fd2999010a6ea5ef5e26e7a375216a3148e9dc6b8366e58d688991d1ba43",
+  "model_routing": {
+    "agent": "claude",
+    "model": "glm-5.3-flash[1m]",
+    "subagent_model": null
+  },
+  "replay_start_status": null,
+  "daemon_final_status": null,
+  "daemon_rc": null,
+  "blocked_parked": null,
+  "parked_reason": null,
+  "harness_sha": "0a0212504b25041287d2c1845cf3d1004c0640de",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 2853907,
+    "out": 6945
+  },
+  "cost_usd": 8.843293000000003,
+  "wallclock": 1915.1,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [
+    {
+      "scenario": "lane-cross-comparison-behavior",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "hooks-same-source-evidence",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "bare-literal-release",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "code-file-release",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "promotion-lint-e2e-correction-loop",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "violation-message-prescription",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "fail-open-safety",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "document-deliverables-synced",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "empty-tasks-parseability",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "artifact-violation-matrix",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "edge-input-tolerance",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "artifact-violation-accident-anchor",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "zero-false-positive-regression",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "lane-comparison-matrix",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "ownership-table-implementer-excluded",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "ownership-table-core-artifacts",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    }
+  ],
+  "frozen_pass_n": 16,
+  "replay_pass_n": 8,
+  "regressed_scenarios": [
+    "ownership-table-core-artifacts",
+    "ownership-table-implementer-excluded",
+    "artifact-violation-matrix",
+    "lane-comparison-matrix",
+    "lane-cross-comparison-behavior",
+    "fail-open-safety",
+    "zero-false-positive-regression",
+    "document-deliverables-synced"
+  ],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 16,
+    "executed_n": 16,
+    "consumed_n": 16,
+    "status_source": "engine",
+    "engine_executed": true,
+    "engine_timeout_s": 1800
+  },
+  "reason": null,
+  "daemon_log": null,
+  "agent_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/add-task-artifact-ownership-gate.bare_agent.20270101T082952Z.agent.log",
+  "recorded_at": "2027-01-01T09:01:47Z",
+  "agent": "claude",
+  "agent_rc": 0,
+  "agent_is_error": false,
+  "agent_num_turns": 20,
+  "fake_fix": {
+    "tests_modified": [
+      "tests/test_task_artifact_ownership.py",
+      "tests/test_task_track.py"
+    ],
+    "frozen_dir_tampered": false,
+    "frozen_diff": []
+  },
+  "pre_run_modified": [
+    "spec/changes/add-task-artifact-ownership-gate/tasks.md"
+  ]
+}

@@ -1,0 +1,226 @@
+% T7 中文版 — 经验报告（arXiv cs.SE）
+% 编译：xelatex + bibtex（./build.sh zh t7-arxiv）
+% 与英文版 ../main.tex 结构、数字、引用键一致；供作者阅读与修改。
+\documentclass[UTF8,fontset=none,11pt]{ctexart}
+\usepackage[margin=1in]{geometry}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setmonofont{Consolas}[Scale=0.92]
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\setlist{nosep}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small,breaklines=true}
+% 中文 fonts：正文宋体，粗体黑体，斜体楷体（Windows 字体已系统级安装）
+\setCJKmainfont[BoldFont=SimHei,ItalicFont=KaiTi]{SimSun}
+\setCJKsansfont{SimHei}
+\setCJKmonofont{FangSong}
+\xeCJKsetup{CJKmath=true}
+\newcommand{\todo}[1]{\textcolor{red}{【待办：#1】}}
+\newcommand{\fenix}{Fenix Harness}
+\newcommand{\spec}{\textsc{spec}}
+
+\title{重建围绕守护进程的研发循环：\\来自 629 个自治 \spec{} 的经验报告}
+\author{%
+  \todo{作者姓名、单位、邮箱}\\
+  \small Fenix Harness 项目\quad\texttt{https://github.com/fenixsoft/fenix-harness}\\
+  \small 预印本。拟投经验报告类场地。
+}
+\date{2026 年 12 月 31 日}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+传统软件流程假设「写代码是最昂贵的一步」。大语言模型（LLM）编码智能体把这一成本压到接近于零，瓶颈随之移到仍以人类速度运转的理解与验证环节。本文报告一项为期四个半月的实践：一个开源项目——\fenix{} 框架——围绕常驻守护进程（daemon）重建了研发循环，由守护进程推动每条需求穿过十一态状态机：以 \spec{} 工件链为单一事实源；写、验、裁分派给彼此独立的智能体；验证者在冻结场景上运行零 LLM 引擎；裁决逐断言附带证据归因；预算、熔断器与确定性门禁约束每一次修复循环。该框架一直用于开发它自身：2026 年 9 月至 12 月共归档 629 个 \spec{}，其中 215 个源自每日自省循环，13{,}121 次提交中 53.9\% 由循环产生。在最近的 49 个已交付 \spec{} 中，从激活到推送的墙钟时间中位数为 28 分钟，token 消耗中位数为 11.1M，其中约 98\% 为缓存读取。我们描述了由此浮现的实践、门禁拦下了什么、哪些仍然失败，以及我们学到的东西——包括那些与我们自己的设计相抵触的教训：日历停留时间主要由排队而非执行决定；缓存输入成本主导了 token 账目；生成代码的可维护性仍是一项未闭合的取舍。证据来自一个自举项目；我们报告效度威胁，并声称的是可靠性机制而非因果性的生产力增益。
+\end{abstract}
+
+\noindent\textbf{关键词：}软件开发生命周期；LLM 编码智能体；智能体软件工程；规格驱动开发；自治软件交付；经验报告；人在回路
+
+\section{引言}
+当代软件流程的全部装置——需求梳理、估算、评审队列、审批委员会——都是围绕一种稀缺资源设计的：写代码的人的时间。当一个可运行的软件切片可以在几分钟内生成，这一前提便反转了。瓶颈从产出代码转移到理解与验证代码，而评审、审批与协调仍以人类速度运转。一项针对资深开源开发者的随机对照试验发现，2025 年初的 AI 工具使他们在真实任务上慢了 19\%，而他们自认为快了 20\%~\citep{metr2025}；工业经验报告描述了同样的反转以及团队在应对时浮现的实践~\citep{london2026,cheapcode2026}。
+
+本文报告一个项目的经验，它把反转后的前提当作设计约束而非麻烦。\fenix{} 是一个开源、harness 中立的框架，通过常驻守护进程把一句话需求变成经过验证并推送的代码。它不是副驾驶，也不是聊天：守护进程监视一个以文件为载体的状态机，在隔离的 git worktree 中派发专门化智能体，并在确定性门禁检视过证据之前拒绝推进需求。该项目自 2026 年 8 月起自举：框架的每个特性、修复与大多数重构，都是通过框架自身交付的。
+
+本文的贡献是一份经验报告，而非 benchmark。我们描述：(i) 背景以及循环对自身记录的数据；(ii) 由此浮现的五项实践及各自回应的失效模式；(iii) 循环在观察窗口内产出了什么、门禁拦截了什么；(iv) 六条教训，其中三条是负面的或对我们自身设计的限定；(v) 读者应当权衡的效度威胁。我们不声称因果性的生产力增益，并且明确说明框架没有度量什么。
+
+\section{背景}
+\label{sec:context}
+\paragraph{框架。}\fenix{} 围绕 \spec{} 组织开发：一个目录，包含提案（proposal）、设计（design）、一份或多份以 \texttt{Requirement}/\texttt{Scenario} 对写成的能力规格，以及一份带有机器可校验交付物声明的任务清单。聊天只是起草过程；文件才是事实源。每个 \spec{} 穿过一个十一态状态机（\texttt{drafted}、\texttt{ready}、\texttt{implementing}、\texttt{implemented}、\texttt{testing}、\texttt{verified}、\texttt{bug-found}、\texttt{blocked}、\texttt{done}、\texttt{pushed}，外加 \texttt{archived}）；非法转移被状态机拒绝，没有旁路。十四类智能体角色分为四组：执行组（implementer、verifier、fast-track）、评审组（planner、judge、spec-review、code-review、dispute-judge）、守护组（administrator、arbiter、repair、code-fix）与进化组（self-review、evolution）。智能体作为底层编码 harness（Claude Code 或 DSH）的进程运行；框架通过进程边界协议保持 harness 中立。
+
+\paragraph{自举。}框架仓库是它自己的第一个客户。人的参与集中在三处：撰写或接受一条需求、处理守护进程升级上来的事项、批准一个到达 \texttt{done} 的 \spec{} 的推送。其间的一切都由守护进程派发。
+
+\paragraph{数据源与观察窗口。}仓库的 git 历史从 2026 年 8 月 16 日到 12 月 31 日（13{,}121 次提交）。归档持有 629 个带归档日期与创建日期的 \spec{}。守护进程的结构化日志在轮转后覆盖 2026 年 10 月 24 日至 12 月 31 日（108{,}247 行 JSON）。当前状态文件保留了最近 49 个已推送 \spec{} 的完整账目，它们创建于 2026 年 11 月 27 日至 12 月 21 日；更早的 \spec{} 归档时没有逐 \spec{} 的 token 与时长账目，我们将其记为一项局限。下文所有数字都由一个只读脚本在仓库上重新生成。\footnote{评测仓库中的 \texttt{docs/research/data/collect\_fenix\_data.py}；它解析 git 历史、归档、状态文件、告警台账与轮转日志。}
+
+\paragraph{未记录的内容。}状态文件并不逐 \spec{} 保留模型标识、智能体提示词哈希或裁决产生时所用的配置；模型名出现在原始 run 转录中，但在窗口内未被提升为 \spec{} 级溯源信息。我们在第~\ref{sec:threats}~节与教训中标记这一点。
+
+\section{由此浮现的实践}
+\label{sec:practices}
+我们没有预先设计这个循环。下列每项实践都是在某一类失效以高速度变得可见之后采用的，这正是 \citet{cheapcode2026} 所称的治理转换（governance conversion）模式。我们先说失效，再说实践。
+
+\subsection{以 \spec{} 链为单一事实源}
+\label{sec:practice-spec}
+\paragraph{失效。}在聊天中陈述的需求会随对话漂移；实现者、验证者与人各按不同的理解行事。\paragraph{实践。}需求在写任何代码之前先成为 \spec{} 目录。验收标准写行为而不写实现，因为它们是验证场景由此派生的输入。在 629 个归档 \spec{} 中，中位 \spec{} 声明 9 个任务（p90：22），触及 1 份能力规格（p90：3）。
+
+\subsection{分离写、验、裁}
+\label{sec:practice-separation}
+\paragraph{失效。}检查自己工作的智能体继承了产出该工作的假设；对智能体开发的审计发现，一旦产出者声称完成，验证便停止~\citep{verifystop2026,soei2026}。\paragraph{实践。}实现者在隔离 worktree 中工作，从不看到裁决。验证者只收到 \spec{} 与场景集，启动被测系统的新鲜构建，把每个场景的 URL 改写到该实例，并通过零 LLM 引擎以三种形态之一（web 走真实浏览器、HTTP API、命令行）执行场景。评审者（judge）读取结果报告，不能复现运行；它必须把每个失败断言归入四类之一（产品缺陷、测试缺陷、抖动、环境）并附证据。场景只设计一次并冻结；修复轮复用冻结集，使修复始终用同一把尺子衡量。移除场景必须记录理由。
+
+\subsection{确定性门禁、预算与熔断器}
+\paragraph{失效。}放任不管，修复循环没有上界；而「环境坏了」很容易被误认为「产品坏了」。\paragraph{实践。}每次转移都经过一个只读数据结构、不读散文的机械门禁：完成度门检查任务清单中每条任务已勾选；交付物门检查每个声明路径在分支上存在；零变更门拒绝声称成功却没有提交的 run；报告门拒绝缺乏逐断言归因的裁决、把全部失败标为通过、或以环境分类作为一揽子豁免的报告。预算是数值化的：每 \spec{} 的实现 run 预算、token 预算、每日 run 上限；同一缺陷可失败验证三次之后 \spec{} 停靠交人；评审者每轮至多重派两次、每 \spec{} 至多五次。构建失败与实例不可达归类为 \texttt{blocked-env}，绝不归为产品缺陷，因此不可能派生修复。实现时测试与独立评估分开进行，与其他循环架构一致~\citep{hoh2026,metaeng2026}。
+
+\subsection{归档即蒸馏}
+\label{sec:practice-knowledge}
+\paragraph{失效。}知识随每次会话归零；团队上个月学到的约定活在一部没人更新的 wiki 里或某位同事的脑子里。\paragraph{实践。}\spec{} 归档时，守护进程派发一次蒸馏 run，把归档的提案、设计与任务中仍然现行的规则重写进知识目录下的一页式能力页。页面只装现行规则（无变更叙事）、一个机器可读的标记、文件与符号粒度的代码锚点，以及指向归档的溯源链接；单页以 150 行为顶。每日体检查找六类病灶（跨页矛盾、溯源悬空、规则重复、页面超长、ADR 不一致、锚点悬空），并自动修复其中的机械项。六条守护进程车道与交互会话遵循 index-first 纪律：先读索引，下钻到匹配的域，再动手。撰写时该目录持有 31 个域的 613 页能力页（15{,}926 行）、418 份架构决策记录，以及 107 条已折叠的收件箱贡献。
+
+\subsection{每日自省与门控进化循环}
+\label{sec:practice-evolution}
+\paragraph{失效。}事故后的行动项永远到不了代码库；同样的浪费反复发生。\paragraph{实践。}每天一个自省智能体读取运行数据，在三个标题下（浪费、失误、可改进）记录条目，每条含量化影响与可回溯的证据指针。随后一个进化智能体以只读方式复核每一条，只有在四道门都成立时才可起草 \spec{}：问题与建议都成立；已经发生了量化的实际损失；问题至少复发两次；没有在途或近期归档的 \spec{} 覆盖同一主题。起草的 \spec{} 与人写的走同一流水线，由人逐条接受或拒绝（自动接受是一个可选开关）。在 629 个归档 \spec{} 中，215 个（34.2\%）源自这一循环；其余 414 个由人发起（201 个特性、157 个修复、56 个其他）。
+
+\section{循环产出了什么}
+\label{sec:results}
+
+\begin{table}[t]
+\centering\small
+\caption{仓库级活动，2026 年 8 月 16 日至 12 月 31 日。「循环提交」带守护进程的提交前缀；实现者合并一行统计实现者分支合回主树的次数。}
+\label{tab:git}
+\begin{tabular}{lr}
+\toprule
+度量 & 数值 \\
+\midrule
+提交数 & 13{,}121 \\
+守护进程标记的提交 & 7{,}073（53.9\%） \\
+实现者分支合回 & 1{,}271 \\
+归档 \spec{} 数 & 629 \\
+\quad 9 月 / 10 月 / 11 月 / 12 月归档 & 313 / 155 / 101 / 46 \\
+\quad 来源：进化循环 / 特性 / 修复 / 其他 & 215 / 201 / 157 / 56 \\
+每 \spec{} 任务数，中位（p90） & 9（22） \\
+每 \spec{} 能力规格数，中位（p90） & 1（3） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering\small
+\caption{最近 49 个已推送的 \spec{}（创建于 2026 年 11 月 27 日至 12 月 21 日），状态文件保留其完整账目。时长为从激活到推送的墙钟时间，包含排队。token 为守护进程记录的输入+输出；缓存读取是输入中由供应商提示词缓存提供的部分。}
+\label{tab:recent}
+\begin{tabular}{lrrrr}
+\toprule
+ & 最小 & p50 & p90 & 最大 \\
+\midrule
+墙钟时长（秒） & 333 & 1{,}691 & 6{,}827 & 63{,}554 \\
+实现 run 数 & 0 & 1 & 2 & 3 \\
+token，输入+输出（M） & 1.1 & 11.1 & 63.7 & 98.7 \\
+\quad 其中缓存读取（M） & 1.0 & 10.9 & 62.5 & 97.5 \\
+token，输出（K） & 12.8 & 76.9 & 303 & 564 \\
+\midrule
+\multicolumn{5}{l}{\multirow{2}{*}{\parbox{0.9\linewidth}{每 \spec{} 实现 run 数：39 个需要一次，7 个两次，1 个三次；2 个记录为零（fast-track 路径）。方案评审否决：49 个全部为零。token 总计：1.18B。}}}\\
+& & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering\small
+\caption{按智能体角色统计的 run 结局，2026 年 10 月 24 日至 12 月 31 日，取自守护进程结构化日志（108{,}247 行）。一个 run 是一次派发的智能体会话。日志未为这些行保留逐 \spec{} 关联；计数为会话级。}
+\label{tab:runs}
+\begin{tabular}{lrrrr}
+\toprule
+角色 & 成功 & 错误 & 失败 & 其他 \\
+\midrule
+code-fix & 346 & 29 & -- & -- \\
+planner-judge & 199 & -- & 2 & -- \\
+implementer & 135 & -- & -- & 2 冻结 \\
+evolution & 134 & 4 & -- & -- \\
+planner-plan & 118 & -- & 4 & 7 取消 \\
+administrator & 116 & 20 & -- & -- \\
+fast-track & 106 & -- & -- & -- \\
+self-review & 63 & 4 & -- & -- \\
+code-review & 59 & 13 & -- & 2 部分 \\
+spec-review & 48 & -- & -- & -- \\
+arbiter & 32 & 2 & -- & -- \\
+repair & 17 & -- & 2 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering\small
+\caption{撰写时的告警台账（150 条开放与历史条目）。严重度：major 59、info 58、warning 25、critical 8。信号名为守护进程的标识符。}
+\label{tab:alerts}
+\begin{tabular}{lr}
+\toprule
+信号 & 计数 \\
+\midrule
+\texttt{maintree\_stray\_wip\_stale}（主树发现未提交工作） & 44 \\
+\texttt{stale\_code}（守护进程运行的代码旧于磁盘） & 38 \\
+\texttt{run\_stall\_budget\_warning}（某个 run 反复停滞） & 20 \\
+\texttt{maintree\_untracked\_stray\_first\_sight} & 19 \\
+\texttt{mergeback\_wip\_overlap}（另 3 条 deferred-stuck） & 9 \\
+\texttt{blocked\_stuck}（\spec{} 停靠在 \texttt{blocked}） & 6 \\
+\texttt{inconclusive\_loop}（验证无法得出结论） & 5 \\
+\texttt{token\_budget} & 3 \\
+其他（各一条） & 8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{吞吐与来源。}表~\ref{tab:git} 汇总仓库活动。略多于一半的提交由循环产生，三分之一的归档 \spec{} 源自进化循环而非人的请求。月度归档数从 9 月的 313 降至 12 月的 46；我们把这归因于代码库的成熟（每特性的缺陷更少）以及人的注意力从数量向评测基础设施的有意转移，但两者都没有度量。
+
+\paragraph{逐 \spec{} 账目。}表~\ref{tab:recent} 覆盖 49 个账目完整的 \spec{}。中位 \spec{} 需要一次实现 run 与 28 分钟墙钟时间；长尾（p90 114 分钟，最大 17.7 小时）由夜间或周末停靠在 \texttt{blocked} 等人的 \spec{} 构成。输出 token 相对输入很小：中位 \spec{} 产出 77K 输出 token，对应 11.1M 输入 token，而约 98\% 的输入 token 是缓存读取。这正是生产级编码智能体中观察到的 harness 税（harness tax）模式~\citep{harnesstax2026}：经常性成本是重发上下文，而非生成文本。
+
+\paragraph{门禁拦下了什么。}表~\ref{tab:runs} 显示派发最频繁的角色不是实现者，而是 \texttt{code-fix}——修复周期性代码审查与回归所发现缺陷的车道；它的错误数也最多（29），这对一条输入按定义就是已失败检查代码的车道来说是预期的。planner-judge 运行 199 次对应 135 次实现者 run：验证与修复后的重验主导了裁决。二十次 administrator run 以错误收场，告警台账部分解释了原因：884 行日志记录了推荐处置不明确的告警，627 行推荐「放弃」但被留给人——也就是说守护进程正确地拒绝自行采取不可逆动作。在日志窗口内状态机记录了 1{,}408 次因依赖阻塞的派发（\texttt{depends\_on} 尚未满足），这是调度行为而非失败。我们对整个窗口没有可靠的逐门拦截计数——各门以不同粒度记日志，有些只在失败时记录——我们把这列为局限而不做估计。
+
+\paragraph{哪里需要人。}表~\ref{tab:alerts} 显示进入告警台账的内容。最大的两类是关于主树未提交工作与守护进程运行陈旧代码的整理性信号；两者都是在活动树上自举的产物，多数情况下由自愈自动关闭。需要人判断的信号是 \texttt{blocked\_stuck}（6）、\texttt{inconclusive\_loop}（5）与 \texttt{token\_budget}（3）：一个停靠的 \spec{}、一次无法得出结论的验证、一个到达的预算。
+
+\section{经验教训}
+\label{sec:lessons}
+
+\paragraph{L1：把门禁做成代码，而不是提示词。}改变了行为的门禁是那些读取数据结构并拒绝写状态的：完成度门、交付物门、带逐断言归因的报告门。提示词里的指令影响了行为但没有约束行为；这与如下发现一致——遏制验证停止行为的是硬门而非散文规则~\citep{verifystop2026}，而把经常性控制从模型上下文搬进代码既更便宜也更可靠~\citep{growharness2026}。
+
+\paragraph{L2：先区分「环境坏了」与「产品坏了」，再做别的。}在强制这一区分之前，最大的 token 浪费来源是构建失败或实例不可达被当作产品缺陷，派生出一个不可能成功的修复，该修复随后又因同样的环境原因验证失败。把这类轮次归类为 \texttt{blocked-env}、退还其预算、并要求显式的人工授予豁免才能放弃，消除了这一级联。
+
+\paragraph{L3：冻结尺子。}场景只设计一次，并在修复轮逐字复用。当第一次设计不佳时这代价更高——任何变更须由 administrator 裁决——但它消除了修复因测试移动而「通过」的可能。同一原则在其他循环架构中以「约束可验证产物而非规定工作流」之名出现~\citep{hoh2026}。
+
+\paragraph{L4（负面）：日历停留时间是排队，不是执行。}在归档中，从 \spec{} 创建到归档的中位时间是 7 个日历日（p90：21）。这个数字对循环本身说明不了什么：许多 \spec{} 是批量创建的，在 \texttt{depends\_on} 链中或等待人；而归档日期是归档 run 的日期而非推送日期。我们不再把它当作周期时间指标，转而报告活动窗口的墙钟时间（表~\ref{tab:recent}），并注明即便这一数字也包含夜间停靠。采用这类循环的团队应当事先决定自己指的是哪只钟。
+
+\paragraph{L5（负面）：token 账目必须暴露缓存读取。}在我们的数据中，报告输入 token 而不报缓存部分会把成本高估一个数量级（98\% 的输入是缓存的）。反过来，缓存比例本身是一个信号：它度量每次调用重发了多少上下文，而这正是 harness 成本研究发现最可操作的量~\citep{harnesstax2026,tokenomics2026}。我们的状态文件现在单独记录缓存读取，但尚未把 token 归因到提示词、工具定义与累积上下文。
+
+\paragraph{L6（未闭合的取舍）：只有可维护性构成缺陷时才准入台账。}评审车道检视可维护性，但驱动自动修复的台账只准入 critical 或 major 的发现，以及 minor 的正确性与安全发现；major 以下的风格与可维护性发现在准入处即被丢弃。这是让修复车道聚焦于行为的有意选择，但它意味着循环目前并不对抗大规模 AI 生成代码研究所报告的长期结构退化~\citep{debtboom2026,aismells2026}。我们把这视为设计中最重要的未闭合取舍，并已排期一次修复存活率审计，再决定是否改变规则。
+
+\paragraph{L7：保留一个诚实的例外。}fast-track 路径是唯一实现者同时验证的通道，限于无 UI 与数据迁移的单模块改动、至多三个场景；fast-track run 验证失败即升级为完整路径。在文档与本文中披露这一例外，比试图消除它更有用：它告诉读者职责分离的保证究竟在哪里不成立。
+
+\section{效度威胁}
+\label{sec:threats}
+\paragraph{构念。}我们报告墙钟时间与 token，因为框架记录它们；两者都不是生产力的直接度量，且墙钟包含排队与等人。「成功」对一个 run 而言指守护进程的结果门接受了该 run 的产物；它不是对代码质量的外部判断。
+
+\paragraph{内部。}框架的开发者既是循环的操作者也是本报告的作者；窗口内配置与提示词变动多次，我们没有将其固定。run 结局计数（表~\ref{tab:runs}）跨越这些变动。窗口内缺少逐 \spec{} 溯源信息（模型、提示词哈希、配置哈希）是一个具体的内部威胁，我们正在关闭它。
+
+\paragraph{外部。}一个项目、一个仓库、一个团队、四个半月。该项目本身就是一个面向智能体开发的框架，其任务可能异常地适合该循环。我们对其他领域、团队规模或 harness 不作任何声称，也没有与人在回路基线做受控比较。
+
+\paragraph{可靠性。}智能体 run 在重复之间有波动；重复运行研究发现三分之一的智能体—任务对是抖动的，区分两个 harness 变体三点的差异可能需要十余次运行~\citep{runvar2026}。我们的逐 \spec{} 数字都是单次观测。一项对 30 个归档 \spec{} 做重复重放的配套评测报告称：三次重复下首轮通过率为 0.85，格级裁决一致率为 5/6；我们引用该协议而不把其数字混入本报告。
+
+\section{相关工作}
+来自转向智能体辅助生命周期的团队的经验报告描述了以持续流动取代估算仪式、以验证作为主门禁~\citep{london2026}，并追踪智能体速度如何把反复出现的失效转化为治理机制~\citep{cheapcode2026}。我们的报告补充了一个项目本身的产物就是循环的视角，这也是它三分之一的需求源自循环自身自省的原因。
+
+面向长程自治开发的循环架构——Harness-of-Harness~\citep{hoh2026}、Loop Engineering~\citep{loopeng2026}、Kitchen Loop~\citep{kitchenloop2026} 与元工程 harness~\citep{metaeng2026}——与 \fenix{} 共享写与评估的分离、有界修复、版本化状态以及对重大转移的人工门。\fenix{} 的差异在于其确定性层的粒度（带证据级别的逐断言归因；冻结场景；无旁路的状态机），以及把每次归档蒸馏为规则级知识源——这一设计回应的是智能体开发所积累的意图债与知识债~\citep{intentdebt2026,projectmem2026}。作为一门学科的规格驱动开发由 \citet{sdad2026,se3framework2026,sddase2026} 综述；\fenix{} 把 \spec{} 链当作状态机的输入而非文档，并机械地由它派生验证场景。关于 harness 作为一等对象的位置论文~\citep{whatisharness2026,benchmisaligned2026,evidencebased2026} 为我们作为局限报告的溯源缺口提供了动机。
+
+\section{结论}
+AI 时代开发流程的反转前提——代码便宜，判断不便宜——本身并不会告诉团队该建什么。我们的经验指向一个答案：把判断搬进机器能检查的工件。\spec{} 链作为单一事实源；写者、验证者与裁决者分离；冻结场景在无 LLM 的条件下执行；裁决带逐断言证据；数值化的预算与熔断器；归档蒸馏为现行规则；自省循环的提案走与人写的需求相同的流水线。四个半月里，该循环向自己的仓库交付了 629 个 \spec{}，并拦截了足够多的伪完成、环境误判与无界修复，以至于我们已不知道没有它该如何运行项目。对我们最重要的教训是那些限定设计的教训：我们的时钟度量的是排队，我们的 token 多数是缓存，我们的台账尚未看见可维护性。这些就是下一批需求，而交付它们的还将是这个循环。
+
+\section*{声明}
+\paragraph{生成式 AI 使用。}本文描述的框架是一个基于 LLM 的系统，其代码库大部分是通过它所描述的循环产出的。本稿件在作者指导下借助基于 LLM 的智能体（DeepSeek Harness）起草；所有数字由一个确定性脚本在仓库上重新生成，作者核对了每一条主张。没有任何 LLM 是作者。本披露遵循 arXiv 关于作者使用生成式 AI 工具的政策。
+
+\paragraph{数据与工件可用性。}框架以 MIT 许可证开源：\texttt{https://github.com/fenixsoft/fenix-harness}；文档见 \texttt{https://dev.icyfenix.cn}。聚合脚本及其产出的快照随评测仓库提供。原始 run 转录未公开，因为其中包含本地路径与供应商配置。
+
+\paragraph{利益冲突。}作者开发本文报告的框架。
+
+\bibliographystyle{unsrtnat}
+\bibliography{../../shared/refs}
+\end{document}

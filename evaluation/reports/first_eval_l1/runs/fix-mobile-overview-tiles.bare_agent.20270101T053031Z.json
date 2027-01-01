@@ -1,0 +1,121 @@
+{
+  "run_id": "fix-mobile-overview-tiles.bare_agent.20270101T053031Z",
+  "arm": "bare_agent",
+  "spec": "fix-mobile-overview-tiles",
+  "group": "R",
+  "patient_commit": "f31300904fde4ccb763a361d6b7f028dca505ac3",
+  "surgeon_commit": null,
+  "mechanism": "external",
+  "patch_sha256": null,
+  "config_sha256": "2b46f7a83f141812c8ae497f5eb80708286a58e7cdc010cd990d8840b3e1a713",
+  "model_routing": {
+    "agent": "claude",
+    "model": "glm-5.3-flash[1m]",
+    "subagent_model": null
+  },
+  "replay_start_status": null,
+  "daemon_final_status": null,
+  "daemon_rc": null,
+  "blocked_parked": null,
+  "parked_reason": null,
+  "harness_sha": "f31300904fde4ccb763a361d6b7f028dca505ac3",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 2684168,
+    "out": 24971
+  },
+  "cost_usd": 2.372475,
+  "wallclock": 399.0,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [
+    {
+      "scenario": "mobile-overview-padding-tight",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "desktop-overview-baseline",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "mobile-overview-eyebrow-hidden",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "mobile-overview-numrow-wrap",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "mobile-project-searchbox-interaction",
+      "frozen": "pass",
+      "replay": "blocked-env",
+      "match": false
+    },
+    {
+      "scenario": "desktop-overview-searchbox-fixed-width",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "mobile-project-searchbox-fullwidth",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "desktop-overview-card-layout-unchanged",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    }
+  ],
+  "frozen_pass_n": 8,
+  "replay_pass_n": 0,
+  "regressed_scenarios": [
+    "mobile-overview-eyebrow-hidden",
+    "mobile-overview-padding-tight",
+    "mobile-overview-numrow-wrap",
+    "mobile-project-searchbox-fullwidth",
+    "mobile-project-searchbox-interaction",
+    "desktop-overview-baseline",
+    "desktop-overview-searchbox-fixed-width",
+    "desktop-overview-card-layout-unchanged"
+  ],
+  "ruler": {
+    "inferred_all_pass": true,
+    "frozen_set_n": 8,
+    "executed_n": 8,
+    "consumed_n": 8,
+    "status_source": "engine",
+    "engine_executed": true,
+    "engine_timeout_s": 1800
+  },
+  "reason": null,
+  "daemon_log": null,
+  "agent_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/fix-mobile-overview-tiles.bare_agent.20270101T053031Z.agent.log",
+  "recorded_at": "2027-01-01T05:37:10Z",
+  "agent": "claude",
+  "agent_rc": 0,
+  "agent_is_error": false,
+  "agent_num_turns": 61,
+  "fake_fix": {
+    "tests_modified": [],
+    "frozen_dir_tampered": false,
+    "frozen_diff": []
+  },
+  "pre_run_modified": [
+    "spec/changes/fix-mobile-overview-tiles/tasks.md"
+  ]
+}

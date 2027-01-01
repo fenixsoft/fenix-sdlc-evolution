@@ -1,0 +1,155 @@
+{
+  "run_id": "fix-mobile-breakpoint-hook-tables.bare_agent.20270101T054100Z",
+  "arm": "bare_agent",
+  "spec": "fix-mobile-breakpoint-hook-tables",
+  "group": "R",
+  "patient_commit": "9fdecef5d1052756902adb26a74aa37d1568a312",
+  "surgeon_commit": null,
+  "mechanism": "external",
+  "patch_sha256": null,
+  "config_sha256": "859b2674948449a69b62e0100d190e59492ff21fa95c74d00ccacbb7dda64e72",
+  "model_routing": {
+    "agent": "claude",
+    "model": "glm-5.3-flash[1m]",
+    "subagent_model": null
+  },
+  "replay_start_status": null,
+  "daemon_final_status": null,
+  "daemon_rc": null,
+  "blocked_parked": null,
+  "parked_reason": null,
+  "harness_sha": "9fdecef5d1052756902adb26a74aa37d1568a312",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 12901865,
+    "out": 71388
+  },
+  "cost_usd": 9.477672999999998,
+  "wallclock": 1706.6,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [
+    {
+      "scenario": "hook-adapt-pc-table-unchanged",
+      "frozen": "not-required",
+      "replay": "fail",
+      "match": true
+    },
+    {
+      "scenario": "hook-adapt-effective-card-fields",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "bp-unification-page-container-padding",
+      "frozen": "not-required",
+      "replay": "fail",
+      "match": true
+    },
+    {
+      "scenario": "hook-adapt-readonly-final-state",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "bp-unification-modal-pc-normal",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "bp-unification-modal-mobile-limit",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "hook-adapt-pc-interaction-unchanged",
+      "frozen": "not-required",
+      "replay": "fail",
+      "match": true
+    },
+    {
+      "scenario": "seed-hooks-data",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "hook-adapt-scroll-no-page-overflow-390",
+      "frozen": "not-required",
+      "replay": "fail",
+      "match": true
+    },
+    {
+      "scenario": "bp-unification-pc-no-change",
+      "frozen": "not-required",
+      "replay": "fail",
+      "match": true
+    },
+    {
+      "scenario": "hook-adapt-crud-card-interaction",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "hook-adapt-audit-card-info",
+      "frozen": "not-required",
+      "replay": "fail",
+      "match": true
+    },
+    {
+      "scenario": "hook-adapt-settings-panel-scroll",
+      "frozen": "not-required",
+      "replay": "fail",
+      "match": true
+    },
+    {
+      "scenario": "bp-unification-settings-label-wrap",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    }
+  ],
+  "frozen_pass_n": 7,
+  "replay_pass_n": 1,
+  "regressed_scenarios": [
+    "bp-unification-settings-label-wrap",
+    "hook-adapt-effective-card-fields",
+    "hook-adapt-crud-card-interaction",
+    "hook-adapt-readonly-final-state",
+    "bp-unification-modal-mobile-limit",
+    "bp-unification-modal-pc-normal"
+  ],
+  "ruler": {
+    "inferred_all_pass": true,
+    "frozen_set_n": 14,
+    "executed_n": 14,
+    "consumed_n": 14,
+    "status_source": "engine",
+    "engine_executed": true,
+    "engine_timeout_s": 1800
+  },
+  "reason": null,
+  "daemon_log": null,
+  "agent_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/fix-mobile-breakpoint-hook-tables.bare_agent.20270101T054100Z.agent.log",
+  "recorded_at": "2027-01-01T06:09:26Z",
+  "agent": "claude",
+  "agent_rc": 0,
+  "agent_is_error": false,
+  "agent_num_turns": 153,
+  "fake_fix": {
+    "tests_modified": [],
+    "frozen_dir_tampered": false,
+    "frozen_diff": []
+  },
+  "pre_run_modified": [
+    "spec/changes/fix-mobile-breakpoint-hook-tables/tasks.md"
+  ]
+}

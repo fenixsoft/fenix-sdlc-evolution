@@ -1,0 +1,857 @@
+{
+ "hoh2026": {
+  "id": "2609.01481",
+  "title": "Harness-of-Harness: Multi-Day Autonomous Software Development with Continual Improvement",
+  "authors": [
+   "Haoyang Yan",
+   "Min-le Su",
+   "Hangfan Zhang",
+   "Zhanhao Li",
+   "Chen Zhang",
+   "Shao Zhang",
+   "Yang Chen",
+   "Lei Bai",
+   "Shuyue Hu"
+  ],
+  "year": "2026",
+  "pc": "cs.AI"
+ },
+ "metaeng2026": {
+  "id": "2605.25665",
+  "title": "Meta-Engineering Harnesses for AI-Native Software Production: A Contract-Driven Adversarial Verification Architecture with Early Deployment Report",
+  "authors": [
+   "Satadru Sengupta",
+   "Tamunokorite Briggs",
+   "Ivan Myshakivskyi"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "loopeng2026": {
+  "id": "2611.18571",
+  "title": "Loop Engineering: Version-Bound, Evidence-Gated Coordination for Production Coding Agents",
+  "authors": [
+   "Yupeng Pang",
+   "Meiling Chen",
+   "Yang Yang",
+   "Wei Fu"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "kitchenloop2026": {
+  "id": "2603.25697",
+  "title": "The Kitchen Loop: User-Spec-Driven Development for a Self-Evolving Codebase",
+  "authors": [
+   "Yannick Roy"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "cheapcode2026": {
+  "id": "2607.01087",
+  "title": "Cheap Code, Costly Judgment: A Case Study on Governable Agentic Software Engineering",
+  "authors": [
+   "James C. Davis",
+   "Paschal C. Amusuo",
+   "Tanmay Singla",
+   "Berk Çakar",
+   "Kirsten A. Davis"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "london2026": {
+  "id": "2612.15607",
+  "title": "Rebuilding an Enterprise Software Development Lifecycle Around Coding Agents: An Industrial Experience Report from the London Specialty Insurance Market",
+  "authors": [
+   "Remo H. Jansen",
+   "Sarah Kellerman",
+   "Barry Owens",
+   "Anthony Siggers",
+   "Kiara McFadden"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "sdad2026": {
+  "id": "2608.20341",
+  "title": "SDAD: Spec-Driven Agentic Development for the AI-Native SDLC",
+  "authors": [
+   "Vu Hung Nguyen",
+   "Thanh Nguyen"
+  ],
+  "year": "2026",
+  "pc": "cs.AI"
+ },
+ "se3framework2026": {
+  "id": "2612.25996",
+  "title": "Software Engineering 3.0: A Specification-Driven Agentic Engineering Paradigm",
+  "authors": [
+   "Shaomin Zhu",
+   "Chunrong Fang"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "sddase2026": {
+  "id": "2609.00252",
+  "title": "Spec-Driven Development for Agentic Software Engineering: Harnessing Human-Agent Teamwork",
+  "authors": [
+   "Jessica Diaz",
+   "Joaquin Gayoso",
+   "Andrea Cimminio",
+   "Jorge Perez"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "vbounce2024": {
+  "id": "2408.03416",
+  "title": "The AI-Native Software Development Lifecycle: A Theoretical and Practical New Methodology",
+  "authors": [
+   "Cory Hymel"
+  ],
+  "year": "2024",
+  "pc": "cs.SE"
+ },
+ "se3vision2024": {
+  "id": "2410.06107",
+  "title": "Towards AI-Native Software Engineering (SE 3.0): A Vision and a Challenge Roadmap",
+  "authors": [
+   "Ahmed E. Hassan",
+   "Gustavo A. Oliva",
+   "Dayi Lin",
+   "Boyuan Chen",
+   "Zhen Ming",
+   " Jiang"
+  ],
+  "year": "2024",
+  "pc": "cs.SE"
+ },
+ "verifystop2026": {
+  "id": "2612.31933",
+  "title": "The Verification-Stopping Asymmetry in Long-Horizon Coding Agents: A Longitudinal Single-Practitioner Multi-Agent Field Study and Controlled Multi-Repository Agent Ablation",
+  "authors": [
+   "Wenhui Jin",
+   "Wutong Sun"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "allsmoke2026": {
+  "id": "2606.18168",
+  "title": "All Smoke, No Alarm: Oracle Signals in Agent-Authored Test Code",
+  "authors": [
+   "Dipayan Banik",
+   "Kowshik Chowdhury",
+   "Shazibul Islam Shamim"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "soei2026": {
+  "id": "2610.39468",
+  "title": "Soei: Structured Observability of Evidence and Intent for Multi-Agent AI Software Engineering",
+  "authors": [
+   "Mohammed Nayeem Khan",
+   "K S Sarun Kumar"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "twogap2026": {
+  "id": "2609.12039",
+  "title": "Reality Is the Final Verifier: On Two Key Gaps in Agentic Software Engineering",
+  "authors": [
+   "Alexander Krentsel",
+   "Shubham Agarwal",
+   "Mert Cemri",
+   "Shu Liu",
+   "Sidharth Sankhe",
+   "Ziming Mao",
+   "Matei Zaharia",
+   "Ion Stoica"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "harnesstax2026": {
+  "id": "2612.05657",
+  "title": "HarnessTax: How Much Does the Harness Matter for Coding Agents?",
+  "authors": [
+   "Melissa Z. Pan",
+   "Shuo Yang",
+   "Negar Arabzadeh",
+   "Wei-Lin Chiang",
+   "Ion Stoica",
+   "Matei Zaharia"
+  ],
+  "year": "2026",
+  "pc": "cs.AI"
+ },
+ "runvar2026": {
+  "id": "2612.47484",
+  "title": "Same Agent, Same Task, Different Outcome: What Can a Harness Recover from Coding-Agent Run-to-Run Variance?",
+  "authors": [
+   "Milad Shabani"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "dontblame2026": {
+  "id": "2607.03691",
+  "title": "Don't Blame the Large Language Model: How Agent Harness Evolution Shapes Coding Agent Quality",
+  "authors": [
+   "Oussama Ben Sghaier",
+   "Hao Li",
+   "Bram Adams",
+   "Ahmed E. Hassan"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "benchmisaligned2026": {
+  "id": "2606.17799",
+  "title": "Position: Coding Benchmarks Are Misaligned with Agentic Software Engineering",
+  "authors": [
+   "Maria I. Gorinova",
+   "Macey Baker",
+   "Amy Heineike",
+   "Maksim Shaposhnikov",
+   "Rob Willoughby",
+   "Dru Knox"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "evidencebased2026": {
+  "id": "2610.35348",
+  "title": "Toward Evidence-Based Agentic Software Engineering",
+  "authors": [
+   "Sebastian Baltes",
+   "Christoph Treude"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "beyondmodel2026": {
+  "id": "2609.32459",
+  "title": "Beyond the Model: Demystifying Harness Effects in Software Engineering Agents",
+  "authors": [
+   "Haichuan Hu",
+   "Quanjun Zhang",
+   "Shengcheng Yu",
+   "Zhifei Chen",
+   "Tianyu Luo",
+   "Chunrong Fang",
+   "Zhenyu Chen",
+   "Liang Xiao"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "growharness2026": {
+  "id": "2609.26760",
+  "title": "Grow the Harness, Not the Context: From Strategy-Free Scaffolds to Reusable Specialist Agents",
+  "authors": [
+   "Laizhen Li",
+   "Jiarui Li",
+   "Juanjuan Zhao",
+   "Kejiang Ye",
+   "Ye Li",
+   "Cheng-zhong Xu",
+   "Xitong Gao"
+  ],
+  "year": "2026",
+  "pc": "cs.AI"
+ },
+ "ahe2026": {
+  "id": "2604.25850",
+  "title": "Agentic Harness Engineering: Observability-Driven Automatic Evolution of Coding-Agent Harnesses",
+  "authors": [
+   "Jiahang Lin",
+   "Shichun Liu",
+   "Chengjun Pan",
+   "Lizhi Lin",
+   "Shihan Dou",
+   "Zhiheng Xi",
+   "Xuanjing Huang",
+   "Hang Yan",
+   "Zhenhua Han",
+   "Tao Gui",
+   "Yu-Gang Jiang"
+  ],
+  "year": "2026",
+  "pc": "cs.CL"
+ },
+ "precept2026": {
+  "id": "2611.33519",
+  "title": "PRECEPT: Security Self-Improvement of Coding Agents via Evolving Principles",
+  "authors": [
+   "Keyan Guo",
+   "Rupam Patir",
+   "Haipeng Cai",
+   "Hongxin Hu"
+  ],
+  "year": "2026",
+  "pc": "cs.CR"
+ },
+ "scode2026": {
+  "id": "2612.07455",
+  "title": "Verified Experience and Shared Skills for Safe, Speedy, Self-Evolving Coding Agents",
+  "authors": [
+   "Guangyuan Wang",
+   "Wei Deng",
+   "Langlin Wan",
+   "Yinling Zhang",
+   "Shilong Liu"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "evomal2026": {
+  "id": "2608.25776",
+  "title": "EVOMAL: Self-Poisoning in Self-Evolving Coding Agents",
+  "authors": [
+   "Xiaodong Wu",
+   "Yu Shi",
+   "Qi Li",
+   "Zhimin Zhao",
+   "Xiangman Li",
+   "Bram Adams",
+   "Ahmed E. Hassan",
+   "Jianbing Ni"
+  ],
+  "year": "2026",
+  "pc": "cs.CR"
+ },
+ "selfevolvingsurvey2026": {
+  "id": "2608.03392",
+  "title": "Self-Evolving Coding Agents",
+  "authors": [
+   "Hao Zhou",
+   "Haichuan Hu",
+   "Tianyu Luo",
+   "Ye Shang",
+   "Chunrong Fang",
+   "Zhenyu Chen",
+   "Liang Xiao",
+   "Quanjun Zhang"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "tracesdd2026": {
+  "id": "2606.30689",
+  "title": "Citation Discipline in Spec-Driven Development: A Cross-Model Empirical Study of Output Determinism and Automated Hallucination Detection in LLM-Generated Code",
+  "authors": [
+   "Subham Panda"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "epic2026": {
+  "id": "2610.07534",
+  "title": "The EPIC Framework for Spec-Driven Development",
+  "authors": [
+   "Bruno Claudino",
+   "Ruizhe Xing",
+   "Yuanhao Zuo",
+   "Tyler Menezes",
+   "Anita Sarma",
+   "Kostadin Damevski",
+   "Zixuan Feng"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "specgrowth2026": {
+  "id": "2606.27045",
+  "title": "The Spec Growth Engine: Spec-Anchored, Code-Coupled, Drift-Enforced Architecture for AI-Assisted Software Development",
+  "authors": [
+   "Hartwig Grabowski"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "constitutionalsdd2026": {
+  "id": "2602.02584",
+  "title": "Constitutional Spec-Driven Development: Enforcing Security by Construction in AI-Assisted Code Generation",
+  "authors": [
+   "Srinivas Rao Marri"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "specdriventest2026": {
+  "id": "2608.17177",
+  "title": "Grounding AI Agents in Contracts: An Empirical Evaluation of Spec-Driven Test Generation",
+  "authors": [
+   "Michele Tufano",
+   "James McClure",
+   "José Cambronero",
+   "Runxiang Cheng",
+   "Sherry Y. Shi",
+   "Renyao Wei",
+   "Dorothy Chen",
+   "Franjo Ivančić",
+   "Livio Dalloro",
+   "Pat Rondon"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "execverified2026": {
+  "id": "2612.13330",
+  "title": "Execution-Verified Multiagent Pipelines for Natural Language Visualization Code Generation",
+  "authors": [
+   "Arian Yavari",
+   "Christian Gagné",
+   "Jiayi Hong"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "tesearch2026": {
+  "id": "2610.15964",
+  "title": "Small but Mighty: Test Suites as Improvement Signals for Self-Evolving Agents",
+  "authors": [
+   "Yutong Cheng",
+   "Wei Cheng",
+   "Wenchao Yu",
+   "Dawei Zhou",
+   "Haifeng Chen"
+  ],
+  "year": "2026",
+  "pc": "cs.AI"
+ },
+ "stratum2026": {
+  "id": "2610.36153",
+  "title": "Stratum: Repository Memory for Coding Agents Beyond the Context Window",
+  "authors": [
+   "Yuvraj Sehgal",
+   "Mahsa Panahandeh",
+   "Naser Ezzati-Jivan"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "memdev2026": {
+  "id": "2610.27524",
+  "title": "MemDev-Bench: Does Memory Help Code Agents?Benchmarking Memory Systems over Real Repository Histories",
+  "authors": [
+   "Guorui Chen",
+   "Tao Liu",
+   "Zhenzhen Huang",
+   "Yidan Zhang",
+   "Liyu Jiang",
+   "Shuoyuan Wang",
+   "Hanchen Sun",
+   "Xu He",
+   "Dong Li",
+   "Yihan Hu",
+   "Jianye Hao",
+   "Lei Feng"
+  ],
+  "year": "2026",
+  "pc": "cs.AI"
+ },
+ "memtrace2026": {
+  "id": "2610.04838",
+  "title": "MemTrace: State-Consistent Memory for Long-Horizon Coding Agents",
+  "authors": [
+   "Hongming Xu",
+   "Le Zhou",
+   "ZhongHe Jin",
+   "Xiang Zhang",
+   "Bo Tang",
+   "Zhiyu Li",
+   "Xuanhe Zhou",
+   "Juncheng Zhang"
+  ],
+  "year": "2026",
+  "pc": "cs.AI"
+ },
+ "eagraph2026": {
+  "id": "2608.04278",
+  "title": "EA-Graph: Artifact-Anchored Verification Memory for Coding Agents under Upstream Drift",
+  "authors": [
+   "Hwai-Jung Hsu",
+   "Cheng-Jan Chi",
+   "Hanna Everett"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "projectmem2026": {
+  "id": "2606.12329",
+  "title": "PROJECTMEM: A Local-First, Event-Sourced Memory and Judgment Layer for AI Coding Agents",
+  "authors": [
+   "Ripon Chandra Malo",
+   "Tong Qiu"
+  ],
+  "year": "2026",
+  "pc": "cs.AI"
+ },
+ "intentdebt2026": {
+  "id": "2603.22106",
+  "title": "From Technical Debt to Cognitive and Intent Debt: Rethinking Software Health in the Age of AI",
+  "authors": [
+   "Margaret-Anne Storey"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "moosedev2026": {
+  "id": "2608.13662",
+  "title": "Ontology-Grounded Project Memory for Coding Agents",
+  "authors": [
+   "James Adam"
+  ],
+  "year": "2026",
+  "pc": "cs.AI"
+ },
+ "justifiability2026": {
+  "id": "2608.23610",
+  "title": "From Traceability to Justifiability: Accountability Structures in Agentic Software Engineering",
+  "authors": [
+   "Rashid Azarang"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "agm2026": {
+  "id": "2607.15769",
+  "title": "Making Agent-Mediated Contributions Governable: A Project-Level Governance Manifest for Open-Source AI Collaboration",
+  "authors": [
+   "Jinjin Gao",
+   "Luyang Li",
+   "Shufen Guo",
+   "Ligang He",
+   "Xiaoning Sun"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "govmethod2026": {
+  "id": "2609.04218",
+  "title": "A Governance Methodology Layer for AI-Assisted Software Development: Defect Taxonomy, Controlled Ablation, and a Test of Process-Over-Capability",
+  "authors": [
+   "Sungjin Kwon"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "tokenomics2026": {
+  "id": "2601.14470",
+  "title": "Tokenomics: Quantifying Where Tokens Are Used in Agentic Software Engineering",
+  "authors": [
+   "Mohamad Salim",
+   "Jasmine Latendresse",
+   "SayedHassan Khatoonabadi",
+   "Emad Shihab"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "acem2026": {
+  "id": "2608.02582",
+  "title": "ACEM: A Cost Estimation Model for Agentic Software Engineering",
+  "authors": [
+   "Mohammad El-Ramly"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "swerouter2026": {
+  "id": "2607.00053",
+  "title": "SWE-Router: Routing in Multi-turn Agentic Software Engineering Tasks",
+  "authors": [
+   "Seongho Son",
+   "Sangwoong Yoon",
+   "Jiahua Tang",
+   "Shuhan Wang",
+   "Lorenz Wolf",
+   "Ilija Bogunovic"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "triage2026": {
+  "id": "2604.07494",
+  "title": "Triage: Routing Software Engineering Tasks to Cost-Effective LLM Tiers via Code Quality Signals",
+  "authors": [
+   "Lech Madeyski"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "aismells2026": {
+  "id": "2605.02741",
+  "title": "AI-Generated Smells: An Analysis of Code and Architecture in LLM and Agent-Driven Development",
+  "authors": [
+   "Yuecai Zhu",
+   "Nikolaos Tsantalis",
+   "Peter C. Rigby"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "debtboom2026": {
+  "id": "2603.28592",
+  "title": "Debt Behind the AI Boom: A Large-Scale Empirical Study of AI-Generated Code in the Wild",
+  "authors": [
+   "Yue Liu",
+   "Ratnadira Widyasari",
+   "Yanjie Zhao",
+   "Ivana Clairine Irsan",
+   "Junkai Chen",
+   "David Lo"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "nitr2026": {
+  "id": "2603.27745",
+  "title": "Needle in the Repo: A Benchmark for Maintainability in AI-Generated Repository Edits",
+  "authors": [
+   "Haichao Zhu",
+   "Qian Zhang",
+   "Jiyuan Wang",
+   "Zhaorui Yang",
+   "Yuxin Qiu"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "carrybench2026": {
+  "id": "2612.45894",
+  "title": "Rethinking Maintainability Evaluation for Agent-Generated Code: A Multi-Role, Multi-Maintainer Framework",
+  "authors": [
+   "Mo Chi",
+   "Aochuan Chen",
+   "Chenyi Zi",
+   "Peisong Wang",
+   "Zhitao Wang",
+   "Luyang Cao",
+   "Jun Zhou",
+   "Long Wang",
+   "Jia Li"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "vulnprop2026": {
+  "id": "2611.11455",
+  "title": "Coding Agents Propagate Vulnerabilities in Code Bases",
+  "authors": [
+   "Chenhao Sun",
+   "Niels Mündler-Sasahara",
+   "Mark Vero",
+   "Martin Vechev"
+  ],
+  "year": "2026",
+  "pc": "cs.CR"
+ },
+ "loopsbench2026": {
+  "id": "2608.00267",
+  "title": "LoopsBench: From Harness Engineering to Loop Engineering in Coding Agent Evaluation",
+  "authors": [
+   "Han Li",
+   "Zhemin Fang",
+   "Rili Feng",
+   "Yingqi Zhao",
+   "Jiaheng Liu",
+   "Pengfei Gao",
+   "He Ye",
+   "Dayi Lin",
+   "Qingwei Lin",
+   "Saravan Rajmohan",
+   "Dongmei Zhang"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "mergegym2026": {
+  "id": "2610.04779",
+  "title": "Asymmetric Repository Lineage Modeling and Verifier-Guided Coordination in Concurrent AI Coding Agents",
+  "authors": [
+   "Arjun Subramanian",
+   "George Xu",
+   "Nithilan Karthik"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "speckitagents2026": {
+  "id": "2604.05278",
+  "title": "Spec Kit Agents: Context-Grounded Agentic Workflows",
+  "authors": [
+   "Pardis Taghavi",
+   "Santosh Bhavani"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "sddpracticed2026": {
+  "id": "2608.25202",
+  "title": "Spec-Driven Development as Prescribed and as Practiced",
+  "authors": [
+   "Shyam Agarwal",
+   "Anmol Singhal",
+   "Andrew Macvean",
+   "Bogdan Vasilescu",
+   "Travis Breaux"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "specrevisions2026": {
+  "id": "2612.42209",
+  "title": "How Often and How Early Are Specifications Revised in Spec-Driven Development?",
+  "authors": [
+   "Katharina Stengg",
+   "Alexander Lercher",
+   "Clemens Bauer",
+   "Christoph Hüttner",
+   "Christian Macho",
+   "Martin Pinzger"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "gatedsdd2026": {
+  "id": "2611.05094",
+  "title": "A Gated Spec-Driven Workflow: An Audit-Trail Study of Coding-Agent Work",
+  "authors": [
+   "Rodrigo Figueiredo Abdo",
+   "Pedro Carvalho Brom"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "harnessaware2026": {
+  "id": "2611.05391",
+  "title": "Agent Harness Awareness: Turning Verified Telemetry into Operational Control for Tool-Using Agents",
+  "authors": [
+   "Manu Agrawal",
+   "Shrey Nagpal"
+  ],
+  "year": "2026",
+  "pc": "cs.AI"
+ },
+ "methodharness2026": {
+  "id": "2609.32014",
+  "title": "Methodological Harness in Agentic Software Engineering: An Empirical Study on Mining Software Repositories",
+  "authors": [
+   "Jessica Díaz",
+   "Jorge Pérez",
+   "Sergio Gil-Borrás"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "reqelicitgym2026": {
+  "id": "2602.18306",
+  "title": "ReqElicitGym: An Evaluation Environment for Interview Competence in Conversational Requirements Elicitation",
+  "authors": [
+   "Dongming Jin",
+   "Zhi Jin",
+   "Zheng Fang",
+   "Linyu Li",
+   "XiaoTian Yang",
+   "Yuanpeng He",
+   "Xiaohong Chen"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "slragentic2026": {
+  "id": "2605.15245",
+  "title": "Assistance to Autonomy: A Systematic Literature Review of Agentic AI across the Software Development Life Cycle",
+  "authors": [
+   "Spyridon Alvanakis Apostolou",
+   "Jan Bosch",
+   "Helena Holmström Olsson"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "whatisharness2026": {
+  "id": "2606.10106",
+  "title": "What makes a harness a harness: necessary and sufficient conditions for an agent harness",
+  "authors": [
+   "Sanderson Oliveira de Macedo"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "prompttoprocess2026": {
+  "id": "2606.04967",
+  "title": "From Prompt to Process: a Process Taxonomy and Comparative Assessment of Frameworks Supporting AI Software Development Agents",
+  "authors": [
+   "Sanderson Oliveira de Macedo"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "metr2025": {
+  "id": "2507.09089",
+  "title": "Measuring the Impact of Early-2025 AI on Experienced Open-Source Developer Productivity",
+  "authors": [
+   "Joel Becker",
+   "Nate Rush",
+   "Elizabeth Barnes",
+   "David Rein"
+  ],
+  "year": "2025",
+  "pc": "cs.AI"
+ },
+ "sweagentalmas2025": {
+  "id": "2510.03463",
+  "title": "ALMAS: an Autonomous LLM-based Multi-Agent Software Engineering Framework",
+  "authors": [
+   "Vali Tawosi",
+   "Keshav Ramani",
+   "Salwa Alamir",
+   "Xiaomo Liu"
+  ],
+  "year": "2025",
+  "pc": "cs.SE"
+ },
+ "agyn2026": {
+  "id": "2602.01465",
+  "title": "Agyn: A Multi-Agent System for Team-Based Autonomous Software Engineering",
+  "authors": [
+   "Nikita Benkovich",
+   "Vitalii Valkov"
+  ],
+  "year": "2026",
+  "pc": "cs.AI"
+ },
+ "selfevoagents2026": {
+  "id": "2604.27264",
+  "title": "Self-Evolving Software Agents",
+  "authors": [
+   "Marco Robol",
+   "Paolo Giorgini"
+  ],
+  "year": "2026",
+  "pc": "cs.SE"
+ },
+ "routersquares2026": {
+  "id": "2612.00693",
+  "title": "Can Coding-Agent Leaderboards Tell Whether a Harness Advantage Is Model-Specific? An Audit of Terminal-Bench and SWE-bench",
+  "authors": [
+   "Yuanyuan Tan",
+   "Yingxin Jia",
+   "Youwen Zhu",
+   "Weijia Han",
+   "Shijin Wang",
+   "Jinming He"
+  ],
+  "year": "2026",
+  "pc": "cs.AI"
+ }
+}

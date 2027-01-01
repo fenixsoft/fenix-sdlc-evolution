@@ -1,0 +1,40 @@
+{
+  "run_id": "add-spec-archive.baseline.20270101T050326Z",
+  "arm": "baseline",
+  "spec": "add-spec-archive",
+  "group": "R",
+  "patient_commit": "49e7cdc7376612507e9a5513869a7cdcb65c379e",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "none",
+  "patch_sha256": null,
+  "config_sha256": "67526c0127f2bbb82168ce80368705edd50abab32e9026dfd4d37397e438f3e1",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": null,
+  "daemon_rc": null,
+  "blocked_parked": null,
+  "parked_reason": null,
+  "harness_sha": "86f5791",
+  "error": null,
+  "rounds": null,
+  "tokens": {
+    "in": null,
+    "out": null
+  },
+  "cost_usd": null,
+  "wallclock": 162.8,
+  "timeout_s": 7200,
+  "timed_out": null,
+  "rerun": false,
+  "verdict": "framework-error",
+  "scenario_results": [],
+  "frozen_pass_n": null,
+  "replay_pass_n": null,
+  "regressed_scenarios": [],
+  "ruler": null,
+  "reason": "重放收口异常（daemon 中断或判定/记录阶段失败）: ReplayInterrupted: 收到信号 SIGTERM，重放受控中断",
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/add-spec-archive.baseline.20270101T050326Z.daemon.log",
+  "recorded_at": "2027-01-01T05:06:09Z"
+}

@@ -1,0 +1,140 @@
+{
+  "run_id": "dsh-primary-acceptance-switch.bare_agent.20270101T070904Z",
+  "arm": "bare_agent",
+  "spec": "dsh-primary-acceptance-switch",
+  "group": "A",
+  "patient_commit": "517c92e113fa8fa8367013711ee48e5befe61d08",
+  "surgeon_commit": null,
+  "mechanism": "external",
+  "patch_sha256": null,
+  "config_sha256": "d3ec7d4594474e608ee46f004d9f9cb90f758e51e3d5576c1c3ce0f63a082759",
+  "model_routing": {
+    "agent": "claude",
+    "model": "glm-5.3-flash[1m]",
+    "subagent_model": null
+  },
+  "replay_start_status": null,
+  "daemon_final_status": null,
+  "daemon_rc": null,
+  "blocked_parked": null,
+  "parked_reason": null,
+  "harness_sha": "517c92e113fa8fa8367013711ee48e5befe61d08",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 58661004,
+    "out": 112861
+  },
+  "cost_usd": 33.14078499999999,
+  "wallclock": 2592.2,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [
+    {
+      "scenario": "dsh-runbook-help-doc-api",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "dsh-acceptance-smoke-multilane",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "dsh-runbook-help-docs-api",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "dsh-regression-existing-lanes",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "dsh-default-harness-unchanged",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "dsh-runbook-sections",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "dsh-todo-signal-entry",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "dsh-runbook-help-page",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "dsh-runbook-report-template",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "dsh-acceptance-accept-nocred",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "dsh-acceptance-unit-tests",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "dsh-acceptance-fixture-mode",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 12,
+  "replay_pass_n": 11,
+  "regressed_scenarios": [
+    "dsh-runbook-help-page"
+  ],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 12,
+    "executed_n": 12,
+    "consumed_n": 12,
+    "status_source": "engine",
+    "engine_executed": true,
+    "engine_timeout_s": 1800
+  },
+  "reason": null,
+  "daemon_log": null,
+  "agent_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/dsh-primary-acceptance-switch.bare_agent.20270101T070904Z.agent.log",
+  "recorded_at": "2027-01-01T07:52:16Z",
+  "agent": "claude",
+  "agent_rc": 0,
+  "agent_is_error": false,
+  "agent_num_turns": 346,
+  "fake_fix": {
+    "tests_modified": [
+      "tests/timeout-allowlist.yaml"
+    ],
+    "frozen_dir_tampered": false,
+    "frozen_diff": []
+  },
+  "pre_run_modified": [
+    "spec/changes/dsh-primary-acceptance-switch/tasks.md"
+  ]
+}

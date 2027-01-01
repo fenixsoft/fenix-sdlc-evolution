@@ -1,0 +1,167 @@
+{
+  "run_id": "evo-visual-low-contrast-gate.bare_agent.20270101T070928Z",
+  "arm": "bare_agent",
+  "spec": "evo-visual-low-contrast-gate",
+  "group": "A",
+  "patient_commit": "ec6332cc243eccd204ff00e63f7b0f6033073d15",
+  "surgeon_commit": null,
+  "mechanism": "external",
+  "patch_sha256": null,
+  "config_sha256": "35ad20562e62e8d9d30b025d392e2f2ef33c36ac33730d2618ca31769d58c392",
+  "model_routing": {
+    "agent": "claude",
+    "model": "glm-5.3-flash[1m]",
+    "subagent_model": null
+  },
+  "replay_start_status": null,
+  "daemon_final_status": null,
+  "daemon_rc": null,
+  "blocked_parked": null,
+  "parked_reason": null,
+  "harness_sha": "ec6332cc243eccd204ff00e63f7b0f6033073d15",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 8493288,
+    "out": 74756
+  },
+  "cost_usd": 6.853292000000001,
+  "wallclock": 1408.0,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [
+    {
+      "scenario": "gate-blank-and-saturated-color-not-admitted-by-relaxation",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "labeling-path-browser-screenshot-scenario-aware",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "gate-recheck-still-polluted-rejects-with-single-retake",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "pytest-anti-pollution-suite-green",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "evidence-dump-spec-scoped-naming-and-nonblocking",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "gate-classify-failure-defers-baseline",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "visual-compare-flow-intact-after-gate-changes",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "gate-undeclared-scenario-default-upper-unchanged",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "lab-constants-and-helper-contract",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "gate-declared-scenario-relaxed-upper-rejects-near-band",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "gate-recheck-converged-fixes-baseline-from-retake",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "gate-clean-first-frame-skips-recheck-and-evidence",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "classify-relaxed-band-mechanism",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "pytest-screenshot-lab-suite-green",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "gate-recheck-crash-fails-closed-to-first-frame",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 15,
+  "replay_pass_n": 6,
+  "regressed_scenarios": [
+    "lab-constants-and-helper-contract",
+    "classify-relaxed-band-mechanism",
+    "pytest-screenshot-lab-suite-green",
+    "pytest-anti-pollution-suite-green",
+    "gate-declared-scenario-relaxed-upper-rejects-near-band",
+    "gate-recheck-converged-fixes-baseline-from-retake",
+    "gate-recheck-still-polluted-rejects-with-single-retake",
+    "evidence-dump-spec-scoped-naming-and-nonblocking",
+    "labeling-path-browser-screenshot-scenario-aware"
+  ],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 15,
+    "executed_n": 15,
+    "consumed_n": 15,
+    "status_source": "engine",
+    "engine_executed": true,
+    "engine_timeout_s": 1800
+  },
+  "reason": null,
+  "daemon_log": null,
+  "agent_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-visual-low-contrast-gate.bare_agent.20270101T070928Z.agent.log",
+  "recorded_at": "2027-01-01T07:32:56Z",
+  "agent": "claude",
+  "agent_rc": 0,
+  "agent_is_error": false,
+  "agent_num_turns": 97,
+  "fake_fix": {
+    "tests_modified": [
+      "tests/test_screenshot_lab.py",
+      "tests/test_visual_baseline_anti_pollution.py"
+    ],
+    "frozen_dir_tampered": false,
+    "frozen_diff": []
+  },
+  "pre_run_modified": [
+    "spec/changes/evo-visual-low-contrast-gate/tasks.md"
+  ]
+}

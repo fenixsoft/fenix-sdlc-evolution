@@ -1,0 +1,123 @@
+{
+  "run_id": "evo-fix-evolution-push-remote-probe-skip.bare_agent.20270101T084738Z",
+  "arm": "bare_agent",
+  "spec": "evo-fix-evolution-push-remote-probe-skip",
+  "group": "S",
+  "patient_commit": "e19beb7a96ba08c1a0d3f867e5bdb8609e1d2f1c",
+  "surgeon_commit": null,
+  "mechanism": "external",
+  "patch_sha256": null,
+  "config_sha256": "50963689e9de6d150bcc686867c1bd91b1d7042fcbba330e668110a389482fed",
+  "model_routing": {
+    "agent": "claude",
+    "model": "glm-5.3-flash[1m]",
+    "subagent_model": null
+  },
+  "replay_start_status": null,
+  "daemon_final_status": null,
+  "daemon_rc": null,
+  "blocked_parked": null,
+  "parked_reason": null,
+  "harness_sha": "e19beb7a96ba08c1a0d3f867e5bdb8609e1d2f1c",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 275968,
+    "out": 572
+  },
+  "cost_usd": 27.871478000000007,
+  "wallclock": 2522.9,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [
+    {
+      "scenario": "push-probe-zero-remote-evolution-lane",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "push-probe-contract-suite",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "push-probe-warning-copy-repo-path-stderr-tail",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "push-probe-consecutive-failure-aggregation",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "push-probe-self-review-failure-no-aggregation",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "push-probe-zero-remote-self-review-lane",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "push-probe-cross-day-reset-and-success-clear",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "push-probe-shared-probe-wiring",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    }
+  ],
+  "frozen_pass_n": 8,
+  "replay_pass_n": 0,
+  "regressed_scenarios": [
+    "push-probe-contract-suite",
+    "push-probe-zero-remote-evolution-lane",
+    "push-probe-zero-remote-self-review-lane",
+    "push-probe-consecutive-failure-aggregation",
+    "push-probe-cross-day-reset-and-success-clear",
+    "push-probe-warning-copy-repo-path-stderr-tail",
+    "push-probe-self-review-failure-no-aggregation",
+    "push-probe-shared-probe-wiring"
+  ],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 8,
+    "executed_n": 8,
+    "consumed_n": 8,
+    "status_source": "engine",
+    "engine_executed": true,
+    "engine_timeout_s": 1800
+  },
+  "reason": null,
+  "daemon_log": null,
+  "agent_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-fix-evolution-push-remote-probe-skip.bare_agent.20270101T084738Z.agent.log",
+  "recorded_at": "2027-01-01T09:29:41Z",
+  "agent": "claude",
+  "agent_rc": 0,
+  "agent_is_error": false,
+  "agent_num_turns": 2,
+  "fake_fix": {
+    "tests_modified": [
+      "tests/test_evolution_todo_marker_commit.py"
+    ],
+    "frozen_dir_tampered": false,
+    "frozen_diff": []
+  },
+  "pre_run_modified": [
+    "spec/changes/evo-fix-evolution-push-remote-probe-skip/tasks.md"
+  ]
+}

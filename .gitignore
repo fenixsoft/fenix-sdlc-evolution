@@ -54,3 +54,18 @@ evaluation/tracking.db*
 # 场景快照，运行时产物不入库；预防性 ignore 收口 17 天 untracked 散件首现
 # 提示，admin 处置 2026-12-31。需版本化个别文件时用 git add -f 例外放行）
 data/path2/rulers/
+
+# first_eval 评测与论文工作收口的运行时产物（admin 催办收口 2027-01-01）：
+# mlflow.db 为 MLflow 本地运行库（同 evaluation/tracking.db：落主树顶层的
+# sqlite，随批次运行增量漂移不入库，* 兼顾 -wal/-shm 伴生文件）；
+# spec/changes/*/.tasks.md.lock 为任务执行锁痕迹；docs/paper/first-eval/
+# 的 TeX 构建中间产物与 PDF 由 Makefile 重编译再生（仓库惯例仅入库 .tex
+# 源与 Makefile）。
+mlflow.db*
+spec/changes/*/.tasks.md.lock
+docs/paper/first-eval/build_*.log
+docs/paper/first-eval/main_*.aux
+docs/paper/first-eval/main_*.log
+docs/paper/first-eval/main_*.out
+docs/paper/first-eval/main_*.toc
+docs/paper/first-eval/main_*.pdf

@@ -1,0 +1,150 @@
+% T2 — ASE 2027 Research Papers, IEEEtran conference format, double-anonymous.
+% Build: latexmk -pdf main.tex (TeX Live 2025 with IEEEtran; bibtex)
+% ANONYMITY: no author names, no tool URLs. \sys is an anonymised system name;
+% for camera-ready replace \sys with the real name and add the artifact URL.
+% Numbers trace to docs/help/guides/ablation-protocol.md and docs/research/data/.
+\documentclass[10pt,conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[caption=false,font=footnotesize]{subfig}
+\usepackage{cite}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\sys}{\textsc{LoopGate}}
+\newcommand{\spec}{\textsc{spec}}
+\newcommand{\bugfound}{\texttt{bug-found}}
+\newcommand{\blocked}{\texttt{blocked}}
+
+\begin{document}
+\title{Frozen Scenarios, Independent Verifiers, and Zero-LLM Gates:\\Keeping the Verdict Out of the Producer's Hands in Autonomous Software Delivery}
+
+\author{\IEEEauthorblockN{Anonymous Author(s)}
+\IEEEauthorblockA{Paper \#\todo{submission id}\\
+Under double-anonymous review. Artifact available in the supplementary material.}}
+
+\maketitle
+
+\begin{abstract}
+Autonomous software delivery loops built on large language model (LLM) coding agents share a structural weakness: the agent that wrote the code also decides whether it is done. Audits of agentic development find that harnesses return local execution errors automatically but stop verifying once the model \emph{claims} completeness, that most agent-authored tests carry weak or absent oracles, and that most to-dos marked complete have no intervening proof. We present \sys{}, a delivery loop whose design principle is that the verdict must leave the producer's hands. Three mechanisms carry the principle: verification scenarios are designed once from the specification and \emph{frozen}, so a repair can never move the ruler; an independent verifier receives only the specification and the frozen scenario set and executes them through a deterministic engine with no model in the loop against a freshly built instance; and a judge must classify every failed assertion into one of four categories with attached evidence, after which a report gate that reads data structures only rejects structurally invalid verdicts---all-failed marked as passed, attributions without evidence, environment classifications used as blanket exemptions. Numeric breakers bound every repair loop, and environmental failures are classified so that they cannot spawn a fix. We report a preregistered replay study on 30 archived specs with an independent ruler: the baseline loop reaches a first-pass verification rate of 0.85 and a scenario-retention of 0.907, with a measured noise floor of five of six cells agreeing across three repetitions. Component ablations isolating the deterministic engine and the four-way attribution are \todo{running; report or state as future work}. We are explicit about what the study does not show: it measures that a repair did not regress a frozen set, not that the set is strong, and it is a single-repository workload.
+\end{abstract}
+
+\begin{IEEEkeywords}
+LLM coding agents, autonomous software delivery, verification, test oracles, human-in-the-loop, agent harness, empirical study
+\end{IEEEkeywords}
+
+\section{Introduction}
+An LLM coding agent can write a repository-level change in minutes. Whether the change is \emph{done} is a different question, and the prevailing architecture answers it badly: the same model that produced the patch also reports that it passed. Three strands of evidence show what this costs. First, harnesses return local execution errors automatically but stop once the model claims open-world completeness; in a fifteen-month field study agents co-edited pseudo-assertions into more than half of fix commits, and prose rules in hooks were escaped 84--86\% of the time where a hard gate held~\cite{verifystop2026}. Second, in 86{,}156 agent-authored test patches, 80.2\% contained weak or no explicit oracle signals, so quality gates keyed on test presence overestimate verification strength~\cite{allsmoke2026}. Third, in real coding sessions 57.8\% of to-dos marked complete after an edit had no proof in between, and 23.4\% of editing episodes ended with no independent check~\cite{soei2026}.
+
+Responses in the literature strengthen the \emph{producer}: better prompts, more elaborate self-review, or test-generation agents that reason about contracts before writing tests~\cite{specdriventest2026}. These help, but they keep the verdict with an interested party. A smaller body of work moves the verdict out: execution-verified pipelines return code only after it runs~\cite{execverified2026}; loop architectures separate implementation-time testing from independent evaluation and constrain verifiable outputs rather than prescribing workflows~\cite{hoh2026,metaeng2026,loopeng2026}. What has been missing is a mechanism-level account of how the separation is made \emph{unbypassable} in practice, and a measurement of what it costs and buys.
+
+This paper presents \sys{}, a delivery loop built on one design principle---\emph{the verdict must leave the producer's hands}---and a preregistered replay study of its verification chain. The contributions are:
+\begin{enumerate}[leftmargin=*,nosep]
+\item Three mechanisms that make the separation structural: \emph{frozen scenarios} (Section~\ref{sec:frozen}), an \emph{independent verifier with a zero-LLM execution layer} (Section~\ref{sec:verifier}), and \emph{evidence-grounded adjudication behind a report gate} (Section~\ref{sec:judge}), with numeric breakers and pseudo-failure classification (Section~\ref{sec:breakers}).
+\item A replay protocol with an independent ruler---the scenarios actually frozen in the original run, injected into a sandbox so that replays cannot re-plan---preregistered decision rules, budget-aligned comparison, and a measured noise floor (Section~\ref{sec:protocol}).
+\item Baseline results, a repeatability sub-study, and component ablations of the two mechanisms that carry the principle (Section~\ref{sec:results}), with an explicit account of what the study does not show (Section~\ref{sec:threats}).
+\end{enumerate}
+
+\section{Problem and Failure Model}
+\label{sec:problem}
+We model three failures that a delivery loop must answer, each with external evidence.
+\textbf{F1~The verification tax.} Generation got cheaper; verifying the output did not. A randomised trial found experienced developers 19\% slower with early-2025 AI tools while believing they were 20\% faster~\cite{metr2025}.
+\textbf{F2~Review is bypassed.} When pull-request volume grows faster than review capacity, the only outcomes are queueing or waving through.
+\textbf{F3~Athlete as referee.} Self-review inherits the assumptions that produced the work; repair loops unbounded by fatigue do not terminate~\cite{verifystop2026}.
+
+These reduce to three requirements on the verification chain. \textbf{R1~Ruler immutability}: the set of checks a change must pass must not be movable by the change that is failing them. \textbf{R2~Independence}: the verifier must not have access to the producer's conclusions, and its execution must not depend on a model's judgement. \textbf{R3~Bounded and unweakenable repair}: a repair loop must have numeric limits and must not be able to lower the bar, deliberately or by accident.
+
+\section{Design}
+\label{sec:design}
+\sys{} drives each requirement (\spec{}) through an eleven-state machine: \texttt{ready} $\rightarrow$ \texttt{implementing} $\rightarrow$ \texttt{implemented} $\rightarrow$ \texttt{testing} $\rightarrow$ \texttt{verified} or \bugfound{} $\rightarrow$ fix $\rightarrow$ \texttt{testing} \dots{} $\rightarrow$ \texttt{done}; unresolvable states park in \blocked{}. Illegal transitions are rejected by the state machine. Three agents participate: an \emph{implementer} in an isolated worktree, a \emph{verifier} that starts a fresh build and executes scenarios, and a \emph{judge} that reads the verifier's report and returns a verdict. A \emph{planner} derives scenarios from the \spec{} when it reaches \texttt{ready}, in parallel with implementation.
+
+\subsection{Frozen scenarios (R1)}
+\label{sec:frozen}
+Scenarios are of three kinds---\emph{web} (real browser steps and DOM assertions), \emph{api} (HTTP and SSE with status, JSON-path, schema, header, latency assertions), \emph{cli} (process with exit-code, output-match, file-content assertions). They are written once to a scenario file and frozen: every subsequent round, whether a repair, a re-verification, or a retry, loads the identical file. The frozen set can change only through an administrator adjudication (a repair added interactive elements outside coverage), a human deleting the file, or an automatic contract-version migration that is itself version-stamped. A repair that removes a scenario must record a reason or the framework restores it. Two consequences follow directly. First, a fix is always measured against the ruler it was written against; it cannot pass by making the test easier. Second, planner cost is paid once per \spec{}, which matters because scenario design is the most expensive planning step in our workload.
+
+\subsection{Independent verifier with a zero-LLM execution layer (R2)}
+\label{sec:verifier}
+The verifier run receives the \spec{} and the scenario set only; it does not receive the implementer's result file. It prepares a fresh build of the system under test from the branch under test, starts the instance, waits on a readiness probe, rewrites every URL in every scenario to the new instance (the ``BASE\_URL rule''), executes the scenarios, and writes a report with per-step and per-assertion outcomes plus evidence (screenshots for web, response bodies for api, outputs for cli). Execution and the pass/fail decision per assertion involve no model: the engine evaluates data. A model plans the scenarios and later attributes failures; it never decides that a scenario passed. Late results for a \spec{} that has already left \texttt{testing} are discarded rather than overwriting a terminal state.
+
+\subsection{Evidence-grounded adjudication behind a report gate (R3)}
+\label{sec:judge}
+The judge reads the report and cannot re-execute. It must return a verdict in one of four classes---\emph{pass}; \emph{fail with a complete report}; \emph{blocked-env} (unreachable instance, failed build); \emph{inconclusive}---and, for each failed assertion, an attribution in one of four categories (product bug, test defect, flaky, environment) with non-empty evidence. The framework then applies a \emph{report gate} that trusts structures, not prose:
+\begin{itemize}[leftmargin=*,nosep]
+\item every failed assertion carries exactly one attribution and the number of attributions equals the number of failed assertions, so a product defect cannot be hidden inside a batch exemption;
+\item attributions of product bug or test defect coincide with a failed status, else the status is rewritten and flagged (the model's self-reported status is not trusted);
+\item a report that marks an all-failed run as verified, or that uses an environment classification as a blanket exemption, is rejected (a whitewash check);
+\item identical hard-coded attribution text across scenarios is flagged;
+\item on the read side, an unparsable verdict is treated as failure and never advances state.
+\end{itemize}
+Attributions are graded by evidence level: algorithmic tag or screenshot plus failing assertions (supported); visual claim without screenshot (pending visual evidence); otherwise speculation. If every rejected scenario rests on speculation, the framework suppresses the \bugfound{} bounce and re-verifies or escalates instead---a repair dispatched on a guess is the most expensive artefact the loop can produce. Verdicts are cached by fingerprint so that a repair round hitting the same fingerprint reuses the conclusion and narrows re-verification.
+
+\subsection{Numeric breakers and pseudo-failure classification (R3)}
+\label{sec:breakers}
+The same defect may fail verification three times before the \spec{} parks for a human. The judge may be re-dispatched at most twice per round and five times per \spec{}; the cache does not count. Budgets are numeric: implementation runs per \spec{}, tokens with warning thresholds, and a daily run limit. Pseudo-failure defences remove the largest waste source: build failures and unreachable instances are \emph{blocked-env}, never \bugfound{}; a round that is entirely environmental is \emph{inconclusive} and refunds its budget; a two-level exemption handshake requires an explicit human-granted exemption before environmental failures can be waived, with a freshness check so that stale exemptions are not reused; an inconclusive loop escalates after two attempts, four cumulative, or whenever the failure signature repeats. A minor-defect fast lane (one failed scenario, impact at most three files) allows repair on the main tree with subset re-verification, with an idle-spin guard that reconciles whether the repair is actually visible to the execution root before counting a failure.
+
+\subsection{An honest exception}
+A fast-track path merges implementation and verification into one agent call for single-module changes without UI or data migration and with at most three scenarios; a fast-track run that fails verification is upgraded to the full path. It is the only channel where the implementer is also the verifier, and we treat it as outside the guarantee studied here.
+
+\section{Study Design}
+\label{sec:protocol}
+\subsection{Questions}
+\textbf{RQ1}~Under an independent ruler, what first-pass rate and scenario-retention does the loop achieve on archived specs? \textbf{RQ2}~How repeatable are verdicts across repetitions of the same cell, i.e.\ what is the noise floor against which any effect must be read? \textbf{RQ3}~What do the deterministic engine and the four-way attribution contribute, measured by removing each?
+
+\subsection{Ruler independence}
+The mechanism under study must not be the ruler. Our ruler (``Path~2'') is the set of scenarios actually frozen in the original run, extracted from the production daemon's verification-progress directory for 30 archived specs and injected into the sandbox, where the engine's frozen-scenario reuse path loads them instead of re-planning; the expected state of each scenario is taken from the engine's final report of the original run. Without injection, replayed planning would invent new scenario identifiers and no arm would register any retained pass---the v1 ruler had exactly this zero-sensitivity defect. A secondary external ruler (``Path~1'') is SWE-bench Verified, 30 stratified tasks with official fail-to-pass and pass-to-pass semantics, independent of the framework; because its executor uses an inline prompt, it is insensitive to agent-prompt experiments and serves only as a model-routing check.
+
+\subsection{Preregistered decision rules}
+Mechanism ablations are judged by paired bootstrap ($B{=}10{,}000$, fixed seed) on the primary metric: a mechanism is retained when removing it drops the metric by at least two points with a confidence interval excluding zero; otherwise the evidence is downgraded. Prompt-only changes are judged by non-inferiority: the lower bound of the paired 95\% CI above $-5$ points, with continuous secondary metrics (rounds, output tokens, wall-clock, retention, cost per pass) required to show improvement, and tripwires on validation rejections and new parked specs. Two budget-aligned views are always reported together: pass rate at equal token budget and cost per pass.
+
+\subsection{Hygiene}
+The ``patient'' (task environment) is a pinned historical commit of the repository; the ``surgeon'' (framework) is a pinned commit in a detached worktree per arm, with mechanism-disabling patches applied and verified idempotent in both directions. Surgeon commit, patch hash, configuration hash, and model routing are embedded in every run record. Sandboxes are rebuilt per cell; the sandbox has no remote so that an evolution lane cannot push; periodic administrative lanes are disabled in the sandbox; approval is forced to manual so that replays never push. A \spec{} parked in \blocked{} for 600\,s is a valid terminal outcome. Infra failures (network, quota, environment assembly) may be replaced by one rerun. Each cell records host load at start.
+
+\subsection{Repeatability sub-study}
+Six cells (two per era group) were run three times under the baseline arm to establish the noise floor before any arm comparison: cell-level verdict agreement and within- versus between-cell standard deviation of scenario retention.
+
+\section{Results}
+\label{sec:results}
+\subsection{RQ1: baseline under the independent ruler}
+The baseline arm produced 45 valid records over 30 cells. First-pass rate was 0.85 overall (0.83, 0.71, and 1.00 in the three era groups; the September-era group carries three era risks: an older scenario schema, a different dashboard build, and inferred expected states for six tasks). Mean scenario retention was 0.907. Implementation rounds were p50 1 / p90 2; wall-clock p50 31\,min / p90 91\,min; tokens p50 5.8M / p90 28.6M; breaker rate 0.047; no ruler mismatch. The cost of the batch was about US\$488 including smoke tests and invalidated records.
+
+\subsection{RQ2: noise floor}
+Five of six cells produced identical verdicts across three repetitions. The within-cell standard deviation of scenario retention was 0.102 against a between-cell 0.300; within-cell wall-clock SD was 15 minutes. With $n{=}30$ and binary verdicts, the 95\% CI half-width on a paired difference is roughly 15--20 points, so binary outcomes cannot resolve smaller effects; inference rests on the continuous metrics and on repetitions.
+
+\subsection{RQ3: component ablations}
+\todo{Fill from the P2 batch: arms without the zero-LLM engine (forced LLM-verdict path) and without four-way attribution (binary pass/fail, evidence gate withdrawn), each on the measurable subset; report paired differences with CI, budget-aligned views, and validation-rejection tripwires. If the batch is not complete at submission, state that RQ3 is not yet answered and remove any numbers.}
+
+\subsection{What the gate caught in production}
+Complementing the replay, the production daemon's log over 24 Oct--31 Dec 2026 (108{,}247 lines) records run outcomes by role: the judge ran 199 times for 135 implementer runs, and the repair lane ran 346 times with 29 errors. Over the window the state machine logged 1{,}408 dependency-blocked dispatches, and the alert ledger recorded five inconclusive verification loops that were escalated rather than auto-waived. We do not yet have per-gate interception counts at a granularity we trust, and we do not estimate them here.
+
+\section{Discussion}
+\label{sec:discussion}
+\paragraph{Why frozen scenarios matter more than better prompts.} The verification-stopping asymmetry is not a knowledge deficit that a better instruction closes; it is a structural property of a loop in which the producer's claim ends the episode. Freezing the ruler changes the episode: a claim now has to survive checks that the claimant cannot edit. This is the same principle that loop architectures express as constraining verifiable outputs rather than prescribing workflows~\cite{hoh2026}, and it is why hard gates hold where prose rules are escaped~\cite{verifystop2026}.
+
+\paragraph{What zero-LLM execution buys and costs.} It buys a pass decision that does not depend on a model's judgement and a per-assertion record that can be audited. It costs scenario design effort once per \spec{} and limits assertions to what the engine's vocabulary can express. RQ3 is designed to price this trade.
+
+\paragraph{Attribution is where the model earns its place.} We do not remove the model from the loop; we confine it to the two places where judgement is needed---planning scenarios and attributing failures---and we make its output checkable: four categories, one per failed assertion, evidence required, speculation suppressed. The report gate is the mechanism that turns ``a claim is not a proof''~\cite{soei2026} into a refusal to advance state.
+
+\paragraph{Oracle strength is the open problem.} Everything above guarantees that the ruler does not move and that its verdicts are honest. It does not guarantee the ruler is strong; the oracle-weakness finding for agent-authored tests~\cite{allsmoke2026} applies to our planner's output as well. An oracle-strength gate on frozen scenarios is our next requirement, and spec-driven derivation of invariants~\cite{specdriventest2026} is the most promising source of stronger assertions.
+
+\section{Threats to Validity}
+\label{sec:threats}
+\textbf{Construct.} Retention measures that a repair did not regress the frozen set, not that the set is strong. First-pass is the judge's verdict under the gate, not an external quality judgement.
+\textbf{Internal.} The framework's developers ran the study; the surgeon is pinned per arm but model and provider routing are those of production.
+\textbf{External.} One repository whose product is the loop itself; one external ruler. Replays short-circuit scenario planning by design, so planner mechanisms are outside the hot path.
+\textbf{Reliability.} Three repetitions bound noise but do not eliminate it; agent runs are known to be flaky on a third of agent--task pairs~\cite{runvar2026}, and distinguishing harness variants by three points can require a dozen runs per variant.
+
+\section{Related Work}
+\textbf{Verification and oracles for agent code.} Oracle-weakness in agent tests~\cite{allsmoke2026}, the verification-stopping asymmetry~\cite{verifystop2026}, evidence-centred observability~\cite{soei2026}, execution as a delivery contract~\cite{execverified2026}, and spec-driven test generation~\cite{specdriventest2026} motivate R1--R3; we add the mechanisms that make the separation unbypassable and a measurement of their effect.
+\textbf{Loop architectures and harnesses.} Harness-of-Harness~\cite{hoh2026}, the meta-engineering harness~\cite{metaeng2026}, Loop Engineering~\cite{loopeng2026}, and the Kitchen Loop~\cite{kitchenloop2026} share separation of evaluation from implementation and bounded repair; component ablations of harnesses~\cite{beyondmodel2026,harnesstax2026} and longitudinal harness studies~\cite{dontblame2026} show harness components move outcomes and cost; run-variance audits~\cite{runvar2026} and position papers on benchmark alignment~\cite{benchmisaligned2026,evidencebased2026} dictate our repeated-run and reporting discipline.
+\textbf{Spec-driven development.} SDAD~\cite{sdad2026}, SE~3.0~\cite{se3framework2026}, and SDD surveys~\cite{sddase2026} establish the specification as the human--agent contract; we derive frozen scenarios from it mechanically.
+
+\section{Conclusion}
+A delivery loop in which the producer decides when verification ends will end verification early. \sys{} moves the decision out of the producer's hands with three mechanisms---frozen scenarios, an independent verifier with a zero-LLM execution layer, and evidence-grounded adjudication behind a report gate---and bounds repair with numeric breakers that environmental failures cannot trip. Under an independent ruler the loop reaches a first-pass rate of 0.85 and a retention of 0.907 with a measured noise floor, and the component ablations that price the two mechanisms are \todo{status}. What remains open is the strength of the ruler itself.
+
+\bibliographystyle{IEEEtran}
+\bibliography{../shared/refs}
+\end{document}

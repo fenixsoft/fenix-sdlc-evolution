@@ -1,0 +1,95 @@
+{
+  "run_id": "evo-code-review-vendored-scope.baseline.20270101T060746Z",
+  "arm": "baseline",
+  "spec": "evo-code-review-vendored-scope",
+  "group": "A",
+  "patient_commit": "6b2dd9b3a0a26c7b6ce23fc92c3f0c9e127f34bb",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "none",
+  "patch_sha256": null,
+  "config_sha256": "6c569f84ea0ac7979b56c7f8453edb19157abdf54e5a3a842feff23dec7cd20d",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "done",
+  "daemon_rc": null,
+  "blocked_parked": false,
+  "parked_reason": null,
+  "harness_sha": "a72b57e",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 1576906,
+    "out": 35291
+  },
+  "cost_usd": null,
+  "wallclock": 583.1,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "pass",
+  "scenario_results": [
+    {
+      "scenario": "pytest-legacy-exclusion-regression",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "exclusion-table-single-source",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "full-collect-excludes-vendored",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "prompt-fenix-ignore-second-line",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "pytest-vendored-exclusion-cases",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "vendored-dir-segment-exact-match",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "prompt-honest-collection-scope",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "window-collect-excludes-vendored",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 8,
+  "replay_pass_n": 8,
+  "regressed_scenarios": [],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 8,
+    "executed_n": 8,
+    "consumed_n": 8,
+    "status_source": "engine_report.json"
+  },
+  "reason": null,
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-code-review-vendored-scope.baseline.20270101T060746Z.daemon.log",
+  "recorded_at": "2027-01-01T06:17:29Z"
+}

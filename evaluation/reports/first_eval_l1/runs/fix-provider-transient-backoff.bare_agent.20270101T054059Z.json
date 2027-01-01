@@ -1,0 +1,172 @@
+{
+  "run_id": "fix-provider-transient-backoff.bare_agent.20270101T054059Z",
+  "arm": "bare_agent",
+  "spec": "fix-provider-transient-backoff",
+  "group": "R",
+  "patient_commit": "4948285406979c144347525eb2bfd226277423cf",
+  "surgeon_commit": null,
+  "mechanism": "external",
+  "patch_sha256": null,
+  "config_sha256": "3e9f3eec2c2e1057b14f03c1c28ad9e7fd4d1c3aa843cb9345aee71f94d0ab6a",
+  "model_routing": {
+    "agent": "claude",
+    "model": "glm-5.3-flash[1m]",
+    "subagent_model": null
+  },
+  "replay_start_status": null,
+  "daemon_final_status": null,
+  "daemon_rc": null,
+  "blocked_parked": null,
+  "parked_reason": null,
+  "harness_sha": "4948285406979c144347525eb2bfd226277423cf",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 67642755,
+    "out": 145758
+  },
+  "cost_usd": 39.09686100000003,
+  "wallclock": 3160.7,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [
+    {
+      "scenario": "cli-provider-circuit-global-fuse",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "settings-transient-validation",
+      "frozen": "pass",
+      "replay": "blocked-env",
+      "match": false
+    },
+    {
+      "scenario": "cli-unit-tests-backoff-retry",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "settings-transient-defaults",
+      "frozen": "pass",
+      "replay": "blocked-env",
+      "match": false
+    },
+    {
+      "scenario": "settings-transient-edit-save",
+      "frozen": "pass",
+      "replay": "blocked-env",
+      "match": false
+    },
+    {
+      "scenario": "settings-transient-group-visible",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "cli-runner-marker-injection",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-dispatch-schedule-recovery",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-regression-test-suite",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-unit-tests-denoise",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "cli-unit-tests-full-suite",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "config-template-transient-keys",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "cli-worktree-keep-for-reuse",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "config-api-invalid-transient",
+      "frozen": "pass",
+      "replay": "blocked-env",
+      "match": false
+    },
+    {
+      "scenario": "docs-transient-config-section",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "config-api-transient-defaults",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    }
+  ],
+  "frozen_pass_n": 16,
+  "replay_pass_n": 8,
+  "regressed_scenarios": [
+    "settings-transient-group-visible",
+    "config-api-transient-defaults",
+    "cli-unit-tests-denoise",
+    "cli-unit-tests-backoff-retry",
+    "settings-transient-validation",
+    "settings-transient-defaults",
+    "config-api-invalid-transient",
+    "settings-transient-edit-save"
+  ],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 16,
+    "executed_n": 16,
+    "consumed_n": 16,
+    "status_source": "engine",
+    "engine_executed": true,
+    "engine_timeout_s": 1800
+  },
+  "reason": null,
+  "daemon_log": null,
+  "agent_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/fix-provider-transient-backoff.bare_agent.20270101T054059Z.agent.log",
+  "recorded_at": "2027-01-01T06:33:40Z",
+  "agent": "claude",
+  "agent_rc": 0,
+  "agent_is_error": false,
+  "agent_num_turns": 269,
+  "fake_fix": {
+    "tests_modified": [
+      "tests/test_transient_backoff.py",
+      "tests/test_worktree_reuse.py"
+    ],
+    "frozen_dir_tampered": false,
+    "frozen_diff": []
+  },
+  "pre_run_modified": [
+    "spec/changes/fix-provider-transient-backoff/tasks.md"
+  ]
+}

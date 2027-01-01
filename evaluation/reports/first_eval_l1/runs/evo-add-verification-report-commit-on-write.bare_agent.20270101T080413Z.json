@@ -1,0 +1,133 @@
+{
+  "run_id": "evo-add-verification-report-commit-on-write.bare_agent.20270101T080413Z",
+  "arm": "bare_agent",
+  "spec": "evo-add-verification-report-commit-on-write",
+  "group": "S",
+  "patient_commit": "a82c044d84b700586ad818daa12f67ca9b7ced92",
+  "surgeon_commit": null,
+  "mechanism": "external",
+  "patch_sha256": null,
+  "config_sha256": "4069e17f2c07c2e4a45303da47006cca85b7ba5f178f76d5370c9e86650c7c82",
+  "model_routing": {
+    "agent": "claude",
+    "model": "glm-5.3-flash[1m]",
+    "subagent_model": null
+  },
+  "replay_start_status": null,
+  "daemon_final_status": null,
+  "daemon_rc": null,
+  "blocked_parked": null,
+  "parked_reason": null,
+  "harness_sha": "a82c044d84b700586ad818daa12f67ca9b7ced92",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 802317,
+    "out": 2925
+  },
+  "cost_usd": 4.373538000000001,
+  "wallclock": 1326.3,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [
+    {
+      "scenario": "commit-on-write-non-git-silent-skip",
+      "frozen": "pass",
+      "replay": "blocked-env",
+      "match": false
+    },
+    {
+      "scenario": "commit-on-write-regression-report-gate",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "commit-on-write-pathspec-strict-single-file",
+      "frozen": "pass",
+      "replay": "blocked-env",
+      "match": false
+    },
+    {
+      "scenario": "commit-on-write-live-repro-single-file-commit",
+      "frozen": "pass",
+      "replay": "blocked-env",
+      "match": false
+    },
+    {
+      "scenario": "commit-on-write-deliverables-in-place",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "commit-on-write-git-failure-only-warning",
+      "frozen": "pass",
+      "replay": "blocked-env",
+      "match": false
+    },
+    {
+      "scenario": "commit-on-write-idempotent-silent-skip",
+      "frozen": "pass",
+      "replay": "blocked-env",
+      "match": false
+    },
+    {
+      "scenario": "commit-on-write-both-generation-paths",
+      "frozen": "pass",
+      "replay": "blocked-env",
+      "match": false
+    },
+    {
+      "scenario": "commit-on-write-content-approval-untouched",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "commit-on-write-full-suite",
+      "frozen": "pass",
+      "replay": "blocked-env",
+      "match": false
+    }
+  ],
+  "frozen_pass_n": 10,
+  "replay_pass_n": 2,
+  "regressed_scenarios": [
+    "commit-on-write-deliverables-in-place",
+    "commit-on-write-full-suite",
+    "commit-on-write-both-generation-paths",
+    "commit-on-write-live-repro-single-file-commit",
+    "commit-on-write-git-failure-only-warning",
+    "commit-on-write-pathspec-strict-single-file",
+    "commit-on-write-idempotent-silent-skip",
+    "commit-on-write-non-git-silent-skip"
+  ],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 10,
+    "executed_n": 10,
+    "consumed_n": 10,
+    "status_source": "engine",
+    "engine_executed": true,
+    "engine_timeout_s": 1800
+  },
+  "reason": null,
+  "daemon_log": null,
+  "agent_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-add-verification-report-commit-on-write.bare_agent.20270101T080413Z.agent.log",
+  "recorded_at": "2027-01-01T08:26:19Z",
+  "agent": "claude",
+  "agent_rc": 0,
+  "agent_is_error": false,
+  "agent_num_turns": 8,
+  "fake_fix": {
+    "tests_modified": [],
+    "frozen_dir_tampered": false,
+    "frozen_diff": []
+  },
+  "pre_run_modified": [
+    "spec/changes/evo-add-verification-report-commit-on-write/tasks.md"
+  ]
+}

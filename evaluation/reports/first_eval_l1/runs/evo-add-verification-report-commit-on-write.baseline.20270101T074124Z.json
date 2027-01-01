@@ -1,0 +1,107 @@
+{
+  "run_id": "evo-add-verification-report-commit-on-write.baseline.20270101T074124Z",
+  "arm": "baseline",
+  "spec": "evo-add-verification-report-commit-on-write",
+  "group": "S",
+  "patient_commit": "a82c044d84b700586ad818daa12f67ca9b7ced92",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "none",
+  "patch_sha256": null,
+  "config_sha256": "dfe03e1ff9f0a41a58e93bb1bd17736d52cabfad109b5c36261a0a67dbf7da9c",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "done",
+  "daemon_rc": null,
+  "blocked_parked": false,
+  "parked_reason": null,
+  "harness_sha": "a72b57e",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 3039636,
+    "out": 66350
+  },
+  "cost_usd": null,
+  "wallclock": 1363.7,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "pass",
+  "scenario_results": [
+    {
+      "scenario": "commit-on-write-regression-report-gate",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "commit-on-write-non-git-silent-skip",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "commit-on-write-idempotent-silent-skip",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "commit-on-write-deliverables-in-place",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "commit-on-write-git-failure-only-warning",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "commit-on-write-pathspec-strict-single-file",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "commit-on-write-live-repro-single-file-commit",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "commit-on-write-both-generation-paths",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "commit-on-write-full-suite",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "commit-on-write-content-approval-untouched",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 10,
+  "replay_pass_n": 10,
+  "regressed_scenarios": [],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 10,
+    "executed_n": 10,
+    "consumed_n": 10,
+    "status_source": "engine_report.json"
+  },
+  "reason": null,
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-add-verification-report-commit-on-write.baseline.20270101T074124Z.daemon.log",
+  "recorded_at": "2027-01-01T08:04:07Z"
+}

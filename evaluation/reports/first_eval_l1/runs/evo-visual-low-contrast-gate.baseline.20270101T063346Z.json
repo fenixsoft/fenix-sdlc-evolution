@@ -1,0 +1,137 @@
+{
+  "run_id": "evo-visual-low-contrast-gate.baseline.20270101T063346Z",
+  "arm": "baseline",
+  "spec": "evo-visual-low-contrast-gate",
+  "group": "A",
+  "patient_commit": "ec6332cc243eccd204ff00e63f7b0f6033073d15",
+  "surgeon_commit": "da737dd95467acd9050eba13370f6ef78907d55e",
+  "mechanism": "none",
+  "patch_sha256": null,
+  "config_sha256": "5bcd42c3327f414d0def3900d64f72ca4597dd932897e38e549253d14742718f",
+  "model_routing": {
+    "subagent_model": "claude-sonnet-5"
+  },
+  "replay_start_status": "ready",
+  "daemon_final_status": "done",
+  "daemon_rc": null,
+  "blocked_parked": false,
+  "parked_reason": null,
+  "harness_sha": "a72b57e",
+  "error": null,
+  "rounds": 2,
+  "tokens": {
+    "in": 6320967,
+    "out": 122457
+  },
+  "cost_usd": null,
+  "wallclock": 2134.5,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "pass",
+  "scenario_results": [
+    {
+      "scenario": "visual-compare-flow-intact-after-gate-changes",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "gate-classify-failure-defers-baseline",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "gate-undeclared-scenario-default-upper-unchanged",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "evidence-dump-spec-scoped-naming-and-nonblocking",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "gate-clean-first-frame-skips-recheck-and-evidence",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "lab-constants-and-helper-contract",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "pytest-screenshot-lab-suite-green",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "gate-recheck-still-polluted-rejects-with-single-retake",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "pytest-anti-pollution-suite-green",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "gate-recheck-converged-fixes-baseline-from-retake",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "gate-recheck-crash-fails-closed-to-first-frame",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "gate-blank-and-saturated-color-not-admitted-by-relaxation",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "gate-declared-scenario-relaxed-upper-rejects-near-band",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "classify-relaxed-band-mechanism",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "labeling-path-browser-screenshot-scenario-aware",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    }
+  ],
+  "frozen_pass_n": 15,
+  "replay_pass_n": 15,
+  "regressed_scenarios": [],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 15,
+    "executed_n": 15,
+    "consumed_n": 15,
+    "status_source": "engine_report.json"
+  },
+  "reason": null,
+  "daemon_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-visual-low-contrast-gate.baseline.20270101T063346Z.daemon.log",
+  "recorded_at": "2027-01-01T07:09:21Z"
+}

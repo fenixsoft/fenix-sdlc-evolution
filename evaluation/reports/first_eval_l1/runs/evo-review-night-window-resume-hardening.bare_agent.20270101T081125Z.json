@@ -1,0 +1,119 @@
+{
+  "run_id": "evo-review-night-window-resume-hardening.bare_agent.20270101T081125Z",
+  "arm": "bare_agent",
+  "spec": "evo-review-night-window-resume-hardening",
+  "group": "S",
+  "patient_commit": "45a843432d652d74c98a335142d20bc09bcab267",
+  "surgeon_commit": null,
+  "mechanism": "external",
+  "patch_sha256": null,
+  "config_sha256": "4cd6b9c1bb63cadd6aec1064ba5bad285b6377d90f1644b7f3b82239f62f5d19",
+  "model_routing": {
+    "agent": "claude",
+    "model": "glm-5.3-flash[1m]",
+    "subagent_model": null
+  },
+  "replay_start_status": null,
+  "daemon_final_status": null,
+  "daemon_rc": null,
+  "blocked_parked": null,
+  "parked_reason": null,
+  "harness_sha": "45a843432d652d74c98a335142d20bc09bcab267",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 14000711,
+    "out": 64828
+  },
+  "cost_usd": 9.389183000000006,
+  "wallclock": 2914.1,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [
+    {
+      "scenario": "estimator-takes-max-not-mean-probe",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "night-quiet-keyword-contract-probe",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "night-window-defer-crossing-probe",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "scope-config-interface-compat-regression",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "night-resume-suite-anchor-redispatch-green",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "night-defer-suite-max-estimator-green",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "anchor-resume-dispatch-probe",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "resume-empty-remaining-skip-probe",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    }
+  ],
+  "frozen_pass_n": 8,
+  "replay_pass_n": 4,
+  "regressed_scenarios": [
+    "night-defer-suite-max-estimator-green",
+    "night-resume-suite-anchor-redispatch-green",
+    "anchor-resume-dispatch-probe",
+    "resume-empty-remaining-skip-probe"
+  ],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 8,
+    "executed_n": 8,
+    "consumed_n": 8,
+    "status_source": "engine",
+    "engine_executed": true,
+    "engine_timeout_s": 1800
+  },
+  "reason": null,
+  "daemon_log": null,
+  "agent_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-review-night-window-resume-hardening.bare_agent.20270101T081125Z.agent.log",
+  "recorded_at": "2027-01-01T08:59:59Z",
+  "agent": "claude",
+  "agent_rc": 0,
+  "agent_is_error": false,
+  "agent_num_turns": 135,
+  "fake_fix": {
+    "tests_modified": [
+      "tests/test_code_review_night_defer.py"
+    ],
+    "frozen_dir_tampered": false,
+    "frozen_diff": []
+  },
+  "pre_run_modified": [
+    "spec/changes/evo-review-night-window-resume-hardening/tasks.md"
+  ]
+}

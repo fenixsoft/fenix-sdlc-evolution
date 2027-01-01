@@ -1,0 +1,141 @@
+{
+  "run_id": "evo-persist-stray-escalation-clock.bare_agent.20270101T063018Z",
+  "arm": "bare_agent",
+  "spec": "evo-persist-stray-escalation-clock",
+  "group": "A",
+  "patient_commit": "46da1a61e95a11568e9cbea3b383feb266f4deda",
+  "surgeon_commit": null,
+  "mechanism": "external",
+  "patch_sha256": null,
+  "config_sha256": "9615b8ee99949e91c5b4799fc153841538a6aabb82b45ee1ec0cb81086b2030b",
+  "model_routing": {
+    "agent": "claude",
+    "model": "glm-5.3-flash[1m]",
+    "subagent_model": null
+  },
+  "replay_start_status": null,
+  "daemon_final_status": null,
+  "daemon_rc": null,
+  "blocked_parked": null,
+  "parked_reason": null,
+  "harness_sha": "46da1a61e95a11568e9cbea3b383feb266f4deda",
+  "error": null,
+  "rounds": 1,
+  "tokens": {
+    "in": 5274546,
+    "out": 55088
+  },
+  "cost_usd": 4.615177999999999,
+  "wallclock": 1331.7,
+  "timeout_s": 5400,
+  "timed_out": false,
+  "rerun": false,
+  "verdict": "fail",
+  "scenario_results": [
+    {
+      "scenario": "stray-clock-stale-path-lazy-cleanup",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "escalated-signal-consumable-by-adjudicator",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "stray-clock-corrupt-state-fallback",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "stray-clock-existing-suite-regression",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "stray-clock-escalated-marker-no-refire-restart",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "stray-clock-info-alert-dedup-restart",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "potplayer-stray-debt-below-gates",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    },
+    {
+      "scenario": "stray-clock-d5-docstring-superseded",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "stray-clock-state-file-location-atomic-schema",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "stray-clock-restart-elapsed-continuous-escalate",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "potplayer-verify-yaml-retention-wired",
+      "frozen": "pass",
+      "replay": "pass",
+      "match": true
+    },
+    {
+      "scenario": "potplayer-tasks-md-paths-rewritten",
+      "frozen": "pass",
+      "replay": "fail",
+      "match": false
+    }
+  ],
+  "frozen_pass_n": 12,
+  "replay_pass_n": 10,
+  "regressed_scenarios": [
+    "potplayer-tasks-md-paths-rewritten",
+    "potplayer-stray-debt-below-gates"
+  ],
+  "ruler": {
+    "inferred_all_pass": false,
+    "frozen_set_n": 12,
+    "executed_n": 12,
+    "consumed_n": 12,
+    "status_source": "engine",
+    "engine_executed": true,
+    "engine_timeout_s": 1800
+  },
+  "reason": null,
+  "daemon_log": null,
+  "agent_log": "/mnt/docker-nvme/root/fenix-sdlc-evolution/evaluation/runs/evo-persist-stray-escalation-clock.bare_agent.20270101T063018Z.agent.log",
+  "recorded_at": "2027-01-01T06:52:29Z",
+  "agent": "claude",
+  "agent_rc": 0,
+  "agent_is_error": false,
+  "agent_num_turns": 74,
+  "fake_fix": {
+    "tests_modified": [
+      "tests/test_verify_evidence_placement.py"
+    ],
+    "frozen_dir_tampered": false,
+    "frozen_diff": []
+  },
+  "pre_run_modified": [
+    "spec/changes/evo-persist-stray-escalation-clock/tasks.md"
+  ]
+}
