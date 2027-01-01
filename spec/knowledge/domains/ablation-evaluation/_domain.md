@@ -1,5 +1,5 @@
 # 消融评测
-> 最后更新：2027-01-01 09:49 UTC+8
+> 最后更新：2027-01-01 11:25 UTC+8
 
 把「fenixd 某机制是否真的有用」变成可复现测量的实验基架域：历史任务冻结为
 患者沙箱，消融臂对外科医生施加机制开关，裸 agent 控制臂提供「无 fenix」
@@ -59,3 +59,4 @@ dev 子集配对评测，PACE 序贯接受门（护栏一票否决 + e-process �
 | [评测集灵敏度特异性检验](meta-eval-batch.md) | 5 坏变体 + 2 无关改动臂在 P1 baseline 分层 20 格检验尺子自身：预注册先于运行、臂生效性探针、配对 bootstrap 报告契约 | 2027-01-01 09:05 |
 | [meta-eval 产物卫生校验](meta-eval-hygiene-fix.md) | preregister 每臂带 min_effect、探针记录布尔或原因二选一、报告逐格不截断且 P1 格名 ≥20，冻结检查机械判据 + pytest 回归门 | 2027-01-01 09:09 |
 | [序贯接受规则与机器人维护者](pace-robot-maintainer.md) | 轮询 fenix pending 候选物化补丁臂跑 dev 子集配对评测，PACE e-process 序贯门 + 非劣 + 护栏一票否决出 accept/reject/hold，dry-run 缺省零核心耦合 | 2027-01-01 09:49 |
+| [裸臂基线残留盘点](bare-arm-residue-fix.md) | untracked 盘点 `-uall` 逐文件列举 + 白名单前缀递归放行：整目录未跟踪不误判，越界文件仍拒绝运行 | 2027-01-01 11:25 |
