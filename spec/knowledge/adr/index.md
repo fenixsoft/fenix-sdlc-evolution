@@ -20,3 +20,5 @@
 | [ADR-016](ADR-016-context-proxy-validation-caliber.md) | accepted | 上下文扰动层代理验证口径：B 代理预注册方向显著移动且 token 方向为正即 proxy_validated，AX 列回填前结论一律降标注「仅 B+token 口径」 |
 | [ADR-017](ADR-017-integration-runner-degradation-without-stubs.md) | accepted | 集成运行器缺席容忍：层失败或依赖缺席不阻断、显式标注 layer_error / skipped / null 占位，禁止为缺席依赖造桩 |
 | [ADR-018](ADR-018-evaluation-llm-provider-injection-seam.md) | accepted | evaluation LLM 调用统一经 provider 注入缝（--judge-stub 离线桩 / --provider-cmd 生产缝），工具不内嵌 SDK，tests 全桩不触网络 |
+| [ADR-019](ADR-019-robot-maintainer-zero-core-coupling.md) | accepted | 机器人维护者零核心耦合：对 fenix 只走既有 HTTP 接口、prediction 从草稿 `## Prediction` 围栏解析、写操作 dry-run 缺省显式 --live |
+| [ADR-020](ADR-020-robot-maintainer-reuse-arm-batch.md) | accepted | 机器人维护者候选评测复用既有臂与批次机制：草稿物化为补丁臂（robot_arms.yaml）经 run_batch --plan 配对执行，不新建运行器，无法物化标 unmaterialized |
