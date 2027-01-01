@@ -60,8 +60,8 @@
 
 ## 验证修复（原地打回第 1 轮）
 
-- [ ] 先复核失败有效性：逐条核对 `spec/changes/run-meta-eval-sensitivity-batch/verification-report.md` 中失败场景的期望断言（状态字面量/选择器/前置数据）与产品实际行为是否相符——断言与产品不符属场景缺陷，修场景文件；确属产品行为不符才修产品代码
-- [ ] 按复核结论修复：场景缺陷改场景文件，真实产品 Bug 改产品代码
-- [ ] 修复后重跑验证确认通过
+- [x] 先复核失败有效性：逐条核对 `spec/changes/run-meta-eval-sensitivity-batch/verification-report.md` 中失败场景的期望断言（状态字面量/选择器/前置数据）与产品实际行为是否相符——断言与产品不符属场景缺陷，修场景文件；确属产品行为不符才修产品代码。复核结论（2027-01-01）：preregister-structure 改判场景缺陷（preregister.yaml 已由 statistical_rule.min_effect 全局块逐指标登记最小效应；产物侧逐臂补键被预注册不可变条款与 preregister-precedes-runs 冻结零 diff 校验双重禁止，两场景对产物侧互斥）；arm-probe-mechanism-disabled 与 report-preregister-table 确属产品缺口。三场景派单指纹经 core.verdict_check.scenario_fingerprint 同源重算逐一精确命中
+- [x] 按复核结论修复：场景缺陷改场景文件，真实产品 Bug 改产品代码。preregister-structure 场景文件已在主树 verify-progress 成对修订（最小效应判定改「臂内键 ∪ 全局 statistical_rule 块键」联合命中，修订前备份落 verify-evidence）；BUG-02 生成器 + arm_probe.json 补特异性臂布尔结论与 observed 说明、log_format 以 API 级复跑补证（基点行首键 timestamp → patched component 实执行）；BUG-03 cmd_report §3 去「…」截断、judgable/不可判定格逐格具名并重新生成报告（P1 格名 20/30，零新运行）
+- [x] 修复后重跑验证确认通过。修复后产物探针：12/12 场景本地干跑全绿（主树修订后场景定义 × worktree 产物），三被修场景转 pass、九绿场景零回退、preregister-precedes-runs 冻结校验保持绿；tests/test_meta_eval.py 10 passed；指纹均为 pass 态签名（69070833aea9b038 / 111492debc089ecb / b2ffe3d9cc44714a），无一复现派单指纹
 - 派单失败指纹（受理比对基线）：preregister-structure=e63a6b9c6934、arm-probe-mechanism-disabled=9b1ed4e62047、report-preregister-table=870a21f93e19
 - 修复申报探针义务（judge-repair-claim-gate）：product 修复申报前MUST 对被修场景做最小真机探针（针对修复后产物——重建/重载后实例或构建，不得对未加载修复的旧实例取证），并按 .fenix-run-result.json `verification.repair_probe` 字段（scenario_id/fingerprint/matches_dispatch）附探针签名与上述派单指纹的一致性标注；探针复现派单指纹不得申报成功（受理指纹门将拒收）
