@@ -69,3 +69,16 @@ docs/paper/first-eval/main_*.log
 docs/paper/first-eval/main_*.out
 docs/paper/first-eval/main_*.toc
 docs/paper/first-eval/main_*.pdf
+
+# docs/research/papers/ 论文工作区的 TeX 构建产物（同上：只入库 .tex 源、
+# .bib 与构建脚本，产物由 build.sh 重编译再生；admin 收口 2027-01-01）
+docs/research/papers/**/*.aux
+docs/research/papers/**/*.bbl
+docs/research/papers/**/*.blg
+docs/research/papers/**/*.fdb_latexmk
+docs/research/papers/**/*.fls
+docs/research/papers/**/*.log
+docs/research/papers/**/*.out
+docs/research/papers/**/*.pdf
+docs/research/papers/**/*.xdv
+docs/research/papers/**/comment.cut
