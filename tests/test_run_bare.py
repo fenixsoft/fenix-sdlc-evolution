@@ -6,7 +6,9 @@
   ruler.status_source=engine（tasks 1.2）；
 - 退出码约定（tasks 1.3）：0 过 / 3 不过与 fake-fix / 1 基架 / 2 infra；
 - run_replay --rejudge 裸臂分支可消费裸臂记录（tasks 3.1）：注入冻结尺 + 引擎
-  脱离 daemon 直调 + 伪修复检测（tests/ 与冻结目录 diff）。
+  脱离 daemon 直调 + 伪修复检测（tests/ 与冻结目录 diff）；
+- 子进程环境自洽（fix-run-bare-sandbox-env）：父 env 无 IS_SANDBOX 时
+  裸 agent 子 env 仍含 IS_SANDBOX=1（显式设置，不依赖父环境继承）。
 
 形态：黑盒 subprocess 驱动（套件准入标准 D1/D3）；mock agent、stub 验证引擎、
 患者沙箱与 manifest 全部由夹具在 pytest tmp 自造，不触真实重放/真实沙箱/网络。
@@ -203,6 +205,46 @@ def _make_mock_agent(root_dir, name="mock-agent.py") -> str:
     return str(script)
 
 
+def _make_env_probe_agent(root_dir, name="env-probe-agent.py") -> str:
+    """env 探针 mock agent：把子进程实际收到的 IS_SANDBOX 值写入 cwd 探针文件
+    （未收到记 '<absent>'），stdout 打 claude 形态结果 JSON 供解析。"""
+    p = root_dir / "bin"
+    p.mkdir(exist_ok=True)
+    script = p / name
+    script.write_text(
+        "#!/usr/bin/env python3\n"
+        "import json, os, pathlib\n"
+        "pathlib.Path('is_sandbox_probe.txt').write_text("
+        "os.environ.get('IS_SANDBOX', '<absent>'), encoding='utf-8')\n"
+        "print(json.dumps({'type': 'result', 'is_error': False, 'num_turns': 1,\n"
+        "    'total_cost_usd': 0.0, 'usage': {}, 'result': 'probed'}))\n",
+        encoding="utf-8")
+    script.chmod(script.stat().st_mode | stat.S_IEXEC)
+    return str(script)
+
+
+def _probe_child_is_sandbox(root, monkeypatch, parent_value) -> str:
+    """直调 run_bare_agent 的子环境探针：以给定父 env 的 IS_SANDBOX 启动
+    探针 mock agent，返回子进程实收的 IS_SANDBOX 值。
+
+    parent_value=None 表示父 env 无该变量（评测器从任意 shell 启动的形态）。
+    """
+    rb = root["rb"]
+    if parent_value is None:
+        monkeypatch.delenv("IS_SANDBOX", raising=False)
+    else:
+        monkeypatch.setenv("IS_SANDBOX", parent_value)
+    sb = root["root"] / "env-probe-sb"
+    sb.mkdir(parents=True, exist_ok=True)
+    agent = _make_env_probe_agent(root["root"])
+    res = rb.run_bare_agent(sb, "env-probe-spec", 30, "claude", agent, None,
+                            {}, root["root"] / "env-probe-agent.log")
+    assert res["timed_out"] is False
+    probe = sb / "is_sandbox_probe.txt"
+    assert probe.is_file(), "探针 agent 未落盘"
+    return probe.read_text(encoding="utf-8")
+
+
 def _run_bare(root, extra_args=(), env_extra=None):
     rb = root["rb"]
     argv = ["--spec", SPEC, "--timeout", "60", "--fenixd-root",
@@ -391,6 +433,20 @@ def test_agent_command_shapes(root):
     assert "--output-format" in argv_claude and "json" in argv_claude
     argv_dsh = rb.agent_command("dsh", "PROMPT", "dsh", "m1")
     assert argv_dsh == ["dsh", "headless", "PROMPT", "--model", "m1"]
+
+
+# ── 子进程环境自洽（fix-run-bare-sandbox-env 1.2）──────────────────
+
+
+def test_child_env_has_is_sandbox_without_parent_var(root, monkeypatch):
+    # 父 env 无 IS_SANDBOX（评测器从任意 shell 启动的形态）→ 子 env 仍含
+    # IS_SANDBOX=1：显式设置而非依赖父环境继承
+    assert _probe_child_is_sandbox(root, monkeypatch, None) == "1"
+
+
+def test_child_env_overrides_parent_is_sandbox_value(root, monkeypatch):
+    # 父 env 已有 IS_SANDBOX=0 也被子进程 env 显式覆盖为 "1"（不依赖继承）
+    assert _probe_child_is_sandbox(root, monkeypatch, "0") == "1"
 
 
 # ── rejudge 裸臂分支（tasks 3.1）────────────────────────────────────
