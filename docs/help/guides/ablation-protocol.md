@@ -1,6 +1,6 @@
 # 消融实验协议（fenixd 机制级自证）
 
-> 状态：**v2.11**（2026-12-31，§11 新增 meta-evaluation 灵敏度与特异性；v2.10 同日新增 §4.10 一次评估的运行（集成层）、§10 AX 交接质量量表审计；v2.9 同日新增 §4.9 L2 需求卡端到端执行器；v2.8 同日新增 §9 腐化审计节律；v2.7 同日新增 §4.8 任务摄入与退役（P3 持续项）；v2.6 同日新增 §4.5 上下文扰动层（L3 第五层）、§4.6 新增 L4 私有金丝雀、§4.7 新增发布门；v2.5 同日新增 §4.4 月度回放回归检测；v2.4 同日新增 §4.3 参考 SPEC 金标对照；v2.3 同日新增 §4.2 L2 路 A 派生任务包；v2.2 同日新增 §4.1 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
+> 状态：**v2.12**（2027-01-01，§5.5 新增序贯接受规则与机器人维护者运行说明；v2.11 同日（2026-12-31）新增 §11 meta-evaluation 灵敏度与特异性；v2.10 同日新增 §4.10 一次评估的运行（集成层）、§10 AX 交接质量量表审计；v2.9 同日新增 §4.9 L2 需求卡端到端执行器；v2.8 同日新增 §9 腐化审计节律；v2.7 同日新增 §4.8 任务摄入与退役（P3 持续项）；v2.6 同日新增 §4.5 上下文扰动层（L3 第五层）、§4.6 新增 L4 私有金丝雀、§4.7 新增发布门；v2.5 同日新增 §4.4 月度回放回归检测；v2.4 同日新增 §4.3 参考 SPEC 金标对照；v2.3 同日新增 §4.2 L2 路 A 派生任务包；v2.2 同日新增 §4.1 L3 扰动注入 gym；v2.1 为 2026-12-14 P1 baseline 前置修订；v2 定稿于 2026-12-04）。
 > 目录/命令/字段名以 `evaluation/` 实现为准。v2.1 修订动机见 §0.1（尺子零灵敏度缺陷）与 §1.1（基点错位）。
 > 冒烟证据：`evaluation/smoke_report.md`（12-04，v2 尺子）· `evaluation/runs/batch_resmoke_v21/`（12-14，v2.1 尺子重冒烟）· `evaluation/reports/fault_gym_smoke/`（12-31，L3 扰动冒烟）· `evaluation/reports/l2a_derivation/`（12-31，L2 路 A 派生）· `evaluation/reports/reference_spec_gold/`（12-31，金标对照首批，n=0 基架验证）· `evaluation/reports/context_layer_p1/`（12-31，上下文扰动层首批，冒烟口径）· `evaluation/reports/eval_integration_smoke/`（12-31，集成运行器冒烟）。
 
@@ -412,6 +412,15 @@ python3 evaluation/run_evaluation.py --config evaluation/eval_config.yaml       
 - 区块集（顶栏含 schema 分辨率徽标与数据新鲜度、护栏条、Core 4 四卡、自主级别 A0–A4 五卡、产品层雷达占位、臂对照表 + `<details>` 抽屉、诊断折叠区）。臂对照表行 = 格，列 = 臂 + 配对 CI（复用 §5.1 的配对 bootstrap 口径，种子 42）。
 - 口径纪律：缺口显「—」不显 0（null / 缺字段一律「—」，禁止 0 伪装）；数值 tabular-nums；对 v2.1 与 v3 schema 均可渲染（schema 版本从 `metrics.json` 的 `schema_version` 字段读取，缺省 v2.1）；单文件 < 2MB（runs 过大时抽屉自动降级为每格摘要，仍超限则拒绝产出）。
 - 发布门面板属 v3 区块，已随 §4.7 交付（`report_html.py` 读最新门报告渲染发布门区块，缺口显「—」）；纵向趋势与基准健康仍不在当前范围；护栏与自主级别在 v3 字段接通前显「—」占位。
+
+### 5.5 序贯接受规则与机器人维护者（v2.12 新增）
+
+- 问题（PACE）：迭代几百次「分数涨了就留」等于用同一 noisy dev 估计做不受控的自适应多重检验，是自我 p-hacking；evo 候选的接受必须走序贯检验，控制每次决策的假提交概率，允许提前停。接受规则本体在 `evaluation/acceptance.py`（预注册参数冻结于文件头），与 §5.1 的固定样本配对 bootstrap 分工：机器人维护者的自动裁决走序贯 anytime-valid 口径，人工实验（§5.1 消融、§5.2 agent prompt 非劣）不变。
+- 序贯门（testing-by-betting e-process）：候选与现任在同一批实例上配对比较，配对差观测序列上累积资金 E_t = E_{t-1} × (1 + λ·d̃_t)，d̃ 为归一到 [−1,1] 的配对差（比率型指标天然满足；无界指标传 scale，clip 计数入证据轨迹）。H0（无改善）下 E 为公平赌局鞅，Ville 不等式给出 P_H0(∃t: E_t ≥ 1/α) ≤ α；预注册 α = 0.10（决策界限 10），λ = 0.5，累积配对预算 30（3 批 × dev 子集 10 格），预算耗尽仍无决定性证据 → no-commit（hold），不追问 p 值。冒烟通道：`python3 evaluation/acceptance.py --demo`（四结局自校验：真改进预算内 commit / 无效应 no-commit 且假提交率 ≤ α / 非劣不达 no-commit / 护栏越线一票否决）。
+- 非劣性（其余维度）：同一赌局机制平移检验，收益取 d̃ + m，预注册非劣界 m = 0.05（对齐 §5.2 的 N=5 点），非劣下注 λ_NI = 1.0；E_t ≥ 1/α 才判非劣，任一维度非劣不达 → no-commit，证据轨迹记明未过的维度。
+- 护栏一票否决：伪修复率 / 误修率 / 伪造率任一越线 → 直接 reject，先于序贯与非劣检验执行；线为全零（metrics 字典 A3 硬门口径），护栏值 null（检查机制不在场）不计越线、显「—」，禁 0 伪装。
+- 机器人维护者运行法：`python3 evaluation/robot_maintainer.py --base-url <dashboard 地址> [--project <项目>]`。dry-run 缺省开（决策与结果卡照常产出，零 POST）；生产化须显式 `--live`，按决策调用既有 `POST /api/evolution/accept|reject` 端点（不改 gates，fenix 侧「允许框架自改进」保持关闭）。周期流程：items 过滤 pending 且含草稿的条目 → proposal 解析 `## Prediction` 围栏 yaml（缺预测 → 结果卡标 `unpredicted`，dry-run 与 `--live` 均不发 POST）→ 草稿 design/proposal 中以 diff 语言标注的 git diff 围栏物化为候选补丁臂（登记 `evaluation/robot_maintainer/robot_arms.yaml` 视图，重放侧合并消费；无围栏 → 标 `unmaterialized` 跳过）→ dev 子集 10 格（`data/path1|path2` 各 5 格，种子 42 固定缓存）× 候选臂 + baseline 两臂配对批（委托 `run_batch.py --plan`，走既有批次机制）→ 序贯裁决 → 结果卡。`--eval-cmd` 为评测注入缝（占位符 `{item_id} {patch} {plan} {out}`，输出与内置通道同形态 JSON），供契约测试与替代评测通道。
+- 决策映射与结果卡：commit → accept；护栏否决 → reject；其余（无效应预算耗尽 / 非劣不达 / 配对不足）→ hold 继续累积不发 POST。每条候选一张结果卡：`evaluation/results/<item_id>.json`（schema 与字段见 `evaluation/results/README.md`；含 prediction / verified 回填 / unpredicted / unmaterialized 标记与证据轨迹；hold 条目跨轮累积配对差复算）。决策可离线复算：卡内累积序列组装为 `python3 evaluation/acceptance.py --run` 输入，复算结果应与卡内 decision 同源一致。
 
 ## 6. 分期
 
