@@ -28,6 +28,14 @@ evaluation/runs/
 evaluation/metrics.json
 .fenix-run-result.json
 
+# 机器人维护者运行时产物（SPEC add-pace-acceptance-and-robot-maintainer）：
+# 结果卡逐条目落 evaluation/results/<item_id>.json（schema 见 results/README.md，
+# 决策审计的运行时证据链，随轮询增量漂移，不入库）；维护者工作区（候选补丁 /
+# 配对 plan / robot_arms.yaml 臂视图 / dev_plan 缓存 / eval 注入缝输出）同为
+# runtime 生成不入库。
+evaluation/results/*.json
+evaluation/robot_maintainer/
+
 # 回归测试产物（junit.xml 每轮回归重写，防散件复发；SPEC
 # add-evaluation-regression-suite。.fenix/* 已整体排除，此处显式点名，
 # 防未来 ! 例外规则误放行）
